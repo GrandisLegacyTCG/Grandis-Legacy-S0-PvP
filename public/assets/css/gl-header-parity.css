@@ -32,11 +32,6 @@ body:has(> #sidebar) > header > a.brand img {
 body:has(> #sidebar) > #sidebar {top:var(--gl-site-header-h)!important}
 body:has(> #sidebar) > main {padding-top:var(--gl-site-header-h)!important}
 html:has(#sidebar){scroll-padding-top:calc(var(--gl-site-header-h) + 26px)}
-body:has(> #sidebar) > header #search-open {
-  box-sizing:border-box;min-width:0;flex:0 1 246px;
-  max-width:246px;margin-left:auto;white-space:nowrap;
-}
-body:has(> #sidebar) > header .search-short {display:none}
 
 /* DECK BUILDER - Style 1 + Style 2 are already size-matched;
    position both transparent logos on Homepage's identical x/y anchor. */
@@ -94,37 +89,6 @@ html:not(.gl-mobile-landscape-lobby) .gl-lobby-panel > .gl-lobby-head .gl-lobby-
   object-fit:contain!important;object-position:left center!important;
   filter:none!important;mix-blend-mode:lighten;
 }
-/* Standard application navigation: neutral outline + blue primary,
-   as already used by the Deck Builder and PvP. Override website nav shim. */
-.gl-lobby-head .gl-lobby-website-links {display:flex;align-items:center;gap:10px;margin-left:auto;flex:0 0 auto}
-.gl-lobby-head .gl-lobby-website-links > a {
-  box-sizing:border-box!important;display:inline-flex!important;
-  align-items:center!important;justify-content:center!important;
-  min-height:38px!important;padding:0 16px!important;
-  border:1px solid rgba(236,240,248,.48)!important;
-  border-radius:9px!important;background:rgba(4,9,16,.40)!important;
-  color:#f3f6fa!important;text-decoration:none!important;
-  font:900 11px/1.15 Noto,'Noto Sans',Arial,sans-serif!important;
-  letter-spacing:.025em!important;white-space:nowrap;
-}
-.gl-lobby-head .gl-lobby-website-links > a:last-child {
-  border-color:#075b86!important;background:#075b86!important;color:white!important;
-}
-/* Only the PvP (last) action is the blue primary button.
-   The Deck Builder (first) action remains neutral even on pointer hover.
-   Focus styling is for keyboard navigation, not pointer hover. */
-.gl-lobby-head .gl-lobby-website-links > a:first-child:hover {
-  border-color:rgba(236,240,248,.75)!important;
-  background:rgba(236,240,248,.08)!important;
-}
-.gl-lobby-head .gl-lobby-website-links > a:last-child:hover {
-  border-color:#1275a5!important; background:#1275a5!important;
-}
-.gl-lobby-head .gl-lobby-website-links > a:focus-visible {
-  outline:2px solid #84b9d7!important;outline-offset:3px!important;
-}
-html.gl-mobile-landscape-lobby .gl-lobby-website-links {display:none!important}
-
 @media(max-width:900px){
   :root {--gl-site-header-h:80px;--gl-site-logo-w:152px;--gl-site-header-gutter:24px}
   body:has(> #sidebar) > header {gap:12px!important}
@@ -151,21 +115,10 @@ html.gl-mobile-landscape-lobby .gl-lobby-website-links {display:none!important}
 @media(max-width:600px){
   :root {--gl-site-logo-w:150px;--gl-site-header-gutter:20px}
   body:has(> #sidebar) > header {gap:8px!important}
-  body:has(> #sidebar) > header #search-open {
-    flex:1 1 auto!important;width:auto;min-width:0!important;
-    padding:8px 9px!important;text-align:center;overflow:hidden;
-  }
-  body:has(> #sidebar) > header #search-open .search-full {display:none}
-  body:has(> #sidebar) > header #search-open .search-short {display:inline}
-  body:has(> #sidebar) > header #menu {flex:0 0 auto}
-  body:has(> #sidebar) > header .pdf {flex:0 0 auto}
   html:not(.gl-mobile-landscape-lobby) .gl-lobby-panel > .gl-lobby-head {
     margin:-20px -50px 0!important;padding:0 20px!important;
   }
   html:not(.gl-mobile-landscape-lobby) .gl-lobby-panel > .gl-lobby-head h1 {
     font-size:14px!important;white-space:nowrap!important;
   }
-}
-@media(max-width:800px){
-  .gl-lobby-head .gl-lobby-website-links {display:none!important}
 }

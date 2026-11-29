@@ -22,6 +22,7 @@
     const open = !!(lobby && lobby.classList.contains('open'));
     const enabled = handset() && open;
     root.classList.toggle('gl-pvp-mobile-desktop', enabled);
+    lobby?.querySelector('.gl-site-app-header')?.classList.toggle('gl-site-app-header-logical',enabled);
     if (!enabled) {
       root.style.removeProperty('--gl-pvp-mobile-transform');
       root.style.removeProperty('--gl-pvp-mobile-scale');

@@ -1,4 +1,4 @@
-/* Grandis Legacy PvP RC42 - Mobile-only long-press card inspection.
+/* Grandis Legacy RC42 - Mobile-only long-press card inspection.
    Tap remains selection; 400ms touch hold reveals a persistent enlarged preview.
    Capture-phase click suppression prevents a long press from playing/selecting a card.
    Horizontal/vertical swipes cancel the pending hold. Desktop has no behavior change. */
@@ -8,8 +8,9 @@
   const registrations = new WeakMap();
   let held = null;
   let suppressClick = null;
-  const mobile = () => document.documentElement.classList.contains('gl-pvp-mobile-gameplay') && document.documentElement.classList.contains('gl-adaptive-stage') &&
-    !document.documentElement.classList.contains('gl-mobile-landscape-stage');
+  let touchUntil=0;
+  // Gesture eligibility follows the actual pointer, not the viewport/orientation.
+  const mobile = () => !document.querySelector('.gl-lobby-overlay.open');
   const isTouch = e => e.pointerType === 'touch' || e.pointerType === 'pen';
   const marker = 'data-gl-mobile-preview-hold';
   const getTarget = e => e.target?.closest?.('['+marker+']') || null;
@@ -19,6 +20,7 @@
   }
   document.addEventListener('pointerdown', e => {
     cancelPending();
+    if(isTouch(e))touchUntil=Date.now()+800;else if(e.pointerType==='mouse')touchUntil=0;
     if (!mobile() || !isTouch(e) || e.button !== 0) return;
     const element = getTarget(e);
     if (!element || !registrations.has(element)) return;
@@ -61,6 +63,8 @@
       element.setAttribute(marker, '');
       registrations.set(element,show);
     },
+    recentTouch:()=>Date.now()<touchUntil,
+    isPreviewHoldTriggered:(pointerId)=>!!(held&&held.triggered&&(pointerId==null||held.pointerId===pointerId)),
     holdMs:HOLD_MS
   };
 })();

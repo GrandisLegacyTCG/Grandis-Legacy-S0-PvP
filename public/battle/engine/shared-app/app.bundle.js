@@ -17081,6 +17081,22 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     captureAuthoritativeRankUpMotion:captureAuthoritativeRankUpMotion,
     queueCapturedAuthoritativeRankUpMotion:queueCapturedAuthoritativeRankUpMotion,
     queueAuthoritativeRankUpMotion:function(side,lane,toCardId,expCardIds){ var ok=false; ok=queueLegacyDeckToFieldMotion(side,lane,toCardId)||ok; ok=queueRankUpDiscardMotion(side,lane,expCardIds||[])||ok; return ok; },
+    getPvpHandDropTargets:function(){
+      if(!pvpHeadlessFeedback()||!appState)return [];
+      var out={},hand=appState.playerHand||[];
+      getLegalActions('PLAYER',appState).forEach(function(a){
+        var play=a.type==='PLAY_CARD',tribute=a.type==='TRIBUTE_CARD';
+        if(!play&&!tribute||!Number.isInteger(a.hand_index)||hand[a.hand_index]!==a.card_id)return;
+        if(play&&Array.isArray(a.target_lanes)&&a.target_lanes.length>1)return;
+        var side=play&&a.source_lane?a.source_side:a.target_side;
+        var lane=play&&a.source_lane?a.source_lane:a.target_lane;
+        if((side!=='PLAYER'&&side!=='AI')||LANE_ORDER.indexOf(lane)<0||tribute&&side!=='PLAYER')return;
+        var key=a.hand_index+'|'+side+'|'+lane;
+        var row=out[key]||(out[key]={hand_index:a.hand_index,card_id:a.card_id,side:side,lane:lane,play:false,tribute:false});
+        if(play)row.play=true;if(tribute)row.tribute=true;
+      });
+      return Object.values(out);
+    },
     getActivatedLegacyAbilitiesFor:function(side,lane){ return clone(getActivatedLegacyAbilities(appState,side,lane)); },
     // Headless authority continuation, never a client intent or AI policy.
     settlePvpBattleCastings:function(){
@@ -17781,8 +17797,8 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       st.playerHeroes.CENTER={card_id:'S0-WAR-H001',hp:80,maxHp:80,attachments:[null,null],statuses:[],lane:'CENTER'};
       if(!optionalSwapAvailable(st,act)) return {ok:false,reason:'Source swap did not allow active Hero-to-Hero'};
       st.pending=null;
-      if(resolvePostAttackChoices(st,act,{optional_swap_after:true},{damage:0,dodged:true}) || st.pending) return {ok:false,reason:'Dodged attack opened post-attack swap',pending:st.pending};
-      return {ok:true,sourceStack:true,soulBlastDamage:'30/50',backSlashSwapRemoved:true,heroLegacySwap:true,dodgeStopsSwap:true,quickReloadPreserved:true};
+      if(!resolvePostAttackChoices(st,act,{optional_swap_after:true},{damage:0,dodged:true}) || st.pending?.type!=='optional_swap') return {ok:false,reason:'Dodged attack must offer legal source Swap',pending:st.pending};
+      return {ok:true,sourceStack:true,soulBlastDamage:'30/50',backSlashSwapRemoved:true,heroLegacySwap:true,dodgeAllowsSourceSwap:true,quickReloadPreserved:true};
     } finally { appState=oldApp; matchStarted=oldMatch; SUPPRESS_RENDER=oldSuppress; }
   }
   window.GL_V366_RUNTIME_UPDATE_QA_SELF_TEST=simulateV366RuntimeUpdateAudit;
@@ -17995,7 +18011,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
       if(heroIdFrom(s.playerHeroes.LEFT)!==coverId || heroIdFrom(s.playerHeroes.CENTER)!==protectedId) return {ok:false,reason:'Cover Up did not swap before redirect',heroes:s.playerHeroes};
 
       s=fresh(); setHero(s.playerHeroes.LEFT,'S0-THF-H001',100); setHero(s.playerHeroes.CENTER,'S0-WAR-H001',100); var dodgeAction={card_id:'S0-THF-002',source_side:'PLAYER',source_lane:'LEFT',target_side:'AI',target_lane:'CENTER'};
-      if(resolvePostAttackChoices(s,dodgeAction,{optional_swap_after:true},{damage:0,hp_damage:0,dodged:true}) || s.pending) return {ok:false,reason:'Dodged source-swap attack incorrectly opened reposition',pending:s.pending};
+      if(!resolvePostAttackChoices(s,dodgeAction,{optional_swap_after:true},{damage:0,hp_damage:0,dodged:true}) || s.pending?.type!=='optional_swap') return {ok:false,reason:'Dodged source-swap attack must open legal reposition',pending:s.pending};
       if(isChargeSwapCard(card('S0-THF-010'))) return {ok:false,reason:'Back Slash stale swap returned'};
       return {ok:true,stepIn:true,sourceFrontCards:sourceCards,flashSlashAnyAllied:true,soulBlastTargetAdjacent:true,coverUp:true,backSlashNoSwap:true,blockedToZeroStillSwaps:true,heroStateMovesWithInstance:true};
     } finally { appState=oldApp; matchStarted=oldMatch; SUPPRESS_RENDER=oldSuppress; closeResponseWindowUI(); closeChoice(); closeInfo(); }

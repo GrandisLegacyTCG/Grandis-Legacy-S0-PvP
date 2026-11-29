@@ -85,3 +85,29 @@ assert.ok(draft.payload(payment).error,'Response requires its additional discard
 assert.equal(draft.toggleDiscard(payment,1),true);
 assert.deepEqual(JSON.parse(JSON.stringify(draft.payload(payment))),{name:'commitExactResponsePaymentWithDiscardChoice',args:[[],[1]]});
 console.log('PASS exact Mana payment and Response discard smoke');
+
+// PvP touch-drop projection and follow-on ordinary actions for both seats.
+const {viewerSafeBoard,assertViewerSafeBoard}=await import('../server/viewer-safe.mjs');
+for(const actorSeat of [1,2]){
+ const a=new Authority(root);a.start({player1DeckKey:startingKeys[1],player2DeckKey:startingKeys[2]});a.completeOpening(actorSeat,'HEADS');
+ const raw=a._canonicalForServerOnly(),s=raw.appState,side=actorSeat===1?'PLAYER':'AI',prefix=actorSeat===1?'player':'ai',opp=actorSeat===1?2:1;
+ s.turn=side;s.phase='Battle';s.round=4;s.pending=null;s.responseWindow=null;s.gameOver=false;s.tributeUsedThisReform=false;
+ Object.assign(s[prefix+'Heroes'].LEFT,{card_id:'S0-WAR-H001',hp:100,maxHp:100,exhausted:false,statuses:[],exp_total:0,exp_cards:[],attachments:[null,null]});
+ s[prefix+'Hand']=['S0-WAR-001'];s[prefix+'ManaPoolCards']=Array.from({length:12},(_,i)=>({uid:'drop-'+actorSeat+'-'+i,kind:'GENERIC',class_name:'',owner_side:side}));s[actorSeat===1?'mana':'aiMana']=12;
+ a.injectTestFixture(raw);
+ const view=(seat)=>{const b=viewerSafeBoard(a._viewForMaskingOnly(seat),{seat,revision:a.revision,secret:Buffer.alloc(32)});assertViewerSafeBoard(b);return b.appState};
+ let v=view(actorSeat);
+ assert(v.pvpLocalHandDropTargets.some(x=>x.card_id==='S0-WAR-001'&&x.hand_index===0&&x.side==='PLAYER'&&x.lane==='LEFT'&&x.play));
+ assert.deepEqual(view(opp).pvpLocalHandDropTargets,[]);assert.equal(a._canonicalForServerOnly().appState.pvpLocalHandDropTargets,undefined);
+ const rev=a.revision;a.applyIntent(actorSeat,'beginPlayFromHand',[0]);v=view(actorSeat);
+ assert.equal(a.revision,rev+1);assert.equal(v.pending.type,'source_selection');assert.ok(v.pending.legal_sources.includes('LEFT'));assert.deepEqual(v.pvpLocalHandDropTargets,[]);
+ a.applyIntent(actorSeat,'chooseHeroFromBoard',['PLAYER','LEFT']);v=view(actorSeat);assert.equal(v.pending.type,'target_selection');assert.ok(v.pending.legal_targets.length>0);
+ a.applyIntent(actorSeat,'cancelPendingAction',[]);assert.equal(view(actorSeat).pending,null);assert.equal(view(actorSeat).playerHand[0],'S0-WAR-001');
+ const ref=a._canonicalForServerOnly();ref.appState.phase='Reform';ref.appState.tributeUsedThisReform=false;a.injectTestFixture(ref);v=view(actorSeat);
+ assert(v.pvpLocalHandDropTargets.some(x=>x.hand_index===0&&x.card_id==='S0-WAR-001'&&x.side==='PLAYER'&&x.lane==='LEFT'&&x.tribute));
+ a.applyIntent(actorSeat,'beginTributeFromHand',[0]);v=view(actorSeat);assert.equal(v.pending.type,'tribute_target');assert.equal(v.playerHeroes.LEFT.exp_total,0);
+ a.applyIntent(actorSeat,'cancelPendingAction',[]);v=view(actorSeat);assert.equal(v.pending,null);assert.equal(v.playerHand[0],'S0-WAR-001');assert.equal(v.playerHeroes.LEFT.exp_total,0);
+ a.applyIntent(actorSeat,'beginTributeFromHand',[0]);a.applyIntent(actorSeat,'chooseHeroFromBoard',['PLAYER','LEFT']);v=view(actorSeat);assert.equal(v.pending,null);assert.equal(v.playerHeroes.LEFT.exp_total,100);assert.equal(v.playerHand.length,0);
+ assert.throws(()=>a.applyIntent(actorSeat,'chooseHeroFromBoard',['PLAYER','LEFT']));
+ console.log('PASS touch-drop legality, privacy, play source, Tribute cancel and single EXP commit seat',actorSeat);
+}

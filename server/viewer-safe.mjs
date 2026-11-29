@@ -375,6 +375,19 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   if (!raw?.appState) throw new Error('No canonical board.');
   if (![1,2].includes(seat)) throw new Error('Invalid projection seat.');
   const board = clone(raw), st = board.appState;
+  const hand=st.playerHand||[];
+  const targets=new Map();
+  if(st.turn==='PLAYER'&&!st.pending&&!st.responseWindow&&!st.gameOver)
+    for(const row of (Array.isArray(st.pvpLocalHandDropTargets)?st.pvpLocalHandDropTargets:[]).slice(0,300)){
+      if(!row||!Number.isInteger(row.hand_index)||row.hand_index<0||row.hand_index>=hand.length||
+        hand[row.hand_index]!==row.card_id||!publicCardId(row.card_id)||!publicSide(row.side)||!publicLane(row.lane))continue;
+      const play=row.play===true,tribute=row.tribute===true&&row.side==='PLAYER';
+      if(!play&&!tribute)continue;
+      const key=row.hand_index+'|'+row.side+'|'+row.lane;
+      const prev=targets.get(key);
+      targets.set(key,{hand_index:row.hand_index,card_id:row.card_id,side:row.side,lane:row.lane,play:play||!!prev?.play,tribute:tribute||!!prev?.tribute});
+    }
+  st.pvpLocalHandDropTargets=[...targets.values()];
   for (const [prefix, hideHand] of [['player',false],['ai',true]]) {
     const kHand = `${prefix}Hand`,kDeck = `${prefix}Deck`,kLegacy = `${prefix}Legacy`;
     st[`${prefix}HandCount`] = Array.isArray(st[kHand]) ? st[kHand].length : Number(st[`${prefix}HandCount`]||0);
@@ -446,6 +459,11 @@ export function assertViewerSafeBoard(view) {
   const st = view?.appState;
   if (!st || !view.pvpPrivateStateMasked) throw new Error('Unmasked board.');
   if ((st.aiHand||[]).some(id=>id!==HIDDEN)) throw new Error('Opponent hand leaked.');
+  for(const row of st.pvpLocalHandDropTargets||[]){
+    if(!row||Object.keys(row).sort().join(',')!=='card_id,hand_index,lane,play,side,tribute'||
+       st.playerHand?.[row.hand_index]!==row.card_id||!publicCardId(row.card_id)||!publicSide(row.side)||!publicLane(row.lane)||
+       typeof row.play!=='boolean'||typeof row.tribute!=='boolean'||(row.tribute&&row.side!=='PLAYER'))throw new Error('Unsafe hand drop target.');
+  }
   if ((st.playerDeck||[]).some(id=>id!==HIDDEN) || (st.aiDeck||[]).some(id=>id!==HIDDEN)) throw new Error('Deck order leaked.');
   if ((st.aiLegacy||[]).some(id=>id!==HIDDEN)) throw new Error('Opponent Legacy leaked.');
   if(st.aiLegacyPackageSlots||st.aiManaClasses)throw new Error('Opponent deck construction leaked.');

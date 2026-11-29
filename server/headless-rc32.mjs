@@ -663,6 +663,13 @@ export class Season0HeadlessAuthority {
       for(const lane of Object.keys(legal)) legal[lane] = clone(this.#bridge.getActivatedLegacyAbilitiesFor('PLAYER',lane)||[]);
     }
     st.pvpLocalLegalLegacyAbilities = legal;
+    st.pvpLocalHandDropTargets = [];
+    if (this.#revision>=2 && st.turn==='PLAYER' && !st.pending && !st.responseWindow && !st.gameOver) {
+      this.#restore(seat);
+      // Optional UI hints must never prevent an authoritative snapshot or ACK.
+      try { st.pvpLocalHandDropTargets = clone(this.#bridge.getPvpHandDropTargets?.()||[]); }
+      catch { st.pvpLocalHandDropTargets = []; }
+    }
     return raw;
   }
   canSeatAct(seat) {

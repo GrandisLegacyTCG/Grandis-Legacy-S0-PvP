@@ -1,0 +1,38 @@
+/* RC44 v9: optional Hand drag/drop for the touch profile only. */
+html[data-gl-platform="mobile"] .hand.bottom .hand-card:not(.gl-presentation-hidden):not(.gl-draw-reservation-slot){
+  touch-action:none;
+}
+html[data-gl-platform="mobile"] .hand.bottom .hand-card.gl-dragging-source{opacity:.44!important;filter:grayscale(.25) brightness(.8)!important;}
+.gl-touch-drag-ghost{display:none;position:fixed;left:0;top:0;z-index:18020;pointer-events:none;transform:translate(-50%,-50%) scale(1.06);border-radius:8px;filter:drop-shadow(0 14px 18px rgba(0,0,0,.7));}
+.gl-touch-drag-ghost.open{display:block;}
+.gl-touch-drag-ghost.gl-ghost-portrait{transform:translate(-50%,-50%) rotate(90deg) scale(1.06);}
+.gl-touch-drag-ghost img{display:block;width:100%;height:100%;object-fit:fill;border-radius:8px;border:2px solid #ebc85d;}
+html[data-gl-platform="mobile"] .hero-lane.gl-drop-play-ready{outline:2px solid #48e18a!important;outline-offset:-3px;box-shadow:0 0 20px #22dd7299,inset 0 0 18px #20cc6650!important;}
+html[data-gl-platform="mobile"] .hero-lane.gl-drop-tribute-ready{outline:2px solid #f3cf58!important;outline-offset:-3px;box-shadow:0 0 20px #e6aa3688,inset 0 0 18px #de9e3150!important;}
+html[data-gl-platform="mobile"] .hero-lane.gl-drop-both-ready{outline:2px solid #f3cf58!important;outline-offset:-3px;box-shadow:-10px 0 20px #16bf6b88,10px 0 20px #e7bc3488,inset 0 0 18px #45d59c66!important;}
+html[data-gl-platform="mobile"] .hero-lane.gl-drop-over{outline-width:4px!important;filter:brightness(1.17);}
+.gl-touch-action-popup{display:none;position:fixed;z-index:18030;min-width:185px;max-width:min(260px,calc(100vw - 20px));padding:10px;border:1px solid #d2a94b;border-radius:12px;background:#081e31f5;box-shadow:0 12px 35px #000c;color:#ffdf8d;text-align:center;transform:translate(-50%,-50%);pointer-events:auto;}
+.gl-touch-action-popup.open{display:block;}
+.gl-touch-action-popup.gl-action-portrait{transform:translate(-50%,-50%) rotate(90deg);}
+.gl-touch-action-popup.gl-action-guiding{pointer-events:none;opacity:.85;}
+.gl-touch-action-popup>strong{display:block;margin-bottom:8px;font-size:12px;letter-spacing:.04em;}
+.gl-touch-action-buttons{display:flex;gap:8px;}
+.gl-touch-action-popup button{cursor:pointer;min-width:0;min-height:44px;border-radius:7px;border:1px solid #7b8e9b;background:#173044;color:#f6f9fa;font-size:13px;font-weight:900;}
+.gl-touch-action-buttons button{flex:1;}
+.gl-touch-action-popup .gl-touch-action-play{background:#16613b;border-color:#54b47d;}
+.gl-touch-action-popup .gl-touch-action-tribute{background:#6b510f;border-color:#e1c25b;color:#ffe994;}
+.gl-touch-action-popup .gl-touch-action-cancel{width:100%;margin-top:7px;min-height:35px;background:#1b2838;}
+.gl-tribute-confirm-overlay{display:none;position:fixed;inset:0;z-index:19000;align-items:center;justify-content:center;padding:16px;background:#020812cc;}
+.gl-tribute-confirm-overlay.open{display:flex;}
+.gl-tribute-confirm-panel{width:min(390px,100%);max-height:calc(100% - 12px);overflow:auto;padding:20px;border:1px solid #c6a050;border-radius:13px;background:linear-gradient(180deg,#152f43,#071725);box-shadow:0 20px 50px #000c;color:#f4f6fa;}
+.gl-tribute-confirm-panel h2{margin:0 0 9px;color:#ffe394;font-size:20px;line-height:1.25;}
+.gl-tribute-confirm-panel p{margin:0 0 13px;font-size:13px;line-height:1.45;color:#c9d5e0;}
+.gl-tribute-confirm-panel dl{margin:0 0 15px;display:grid;gap:8px;}
+.gl-tribute-confirm-panel dl>div{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;border-bottom:1px solid #4962736b;padding:6px 0;}
+.gl-tribute-confirm-panel dt{font-size:10px;font-weight:900;color:#a9bfd0;}
+.gl-tribute-confirm-panel dd{margin:0;max-width:60%;font-size:12px;font-weight:800;color:#fff1be;text-align:right;}
+.gl-tribute-confirm-panel footer{display:flex;gap:10px;justify-content:space-between;}
+.gl-tribute-confirm-panel button{min-height:44px;flex:1;cursor:pointer;border-radius:8px;border:1px solid #6f8da4;background:#1b3549;color:#fff;font-size:12px;font-weight:900;}
+.gl-tribute-confirm-panel .gl-tc-confirm{background:#76591c;border-color:#ebc35a;color:#fff1bf;}
+html[data-gl-platform="mobile"].gl-stage-portrait .gl-tribute-confirm-panel{transform:rotate(90deg);width:min(400px,calc(100dvh - 28px));max-height:calc(100dvw - 20px);}
+@media(prefers-reduced-motion:reduce){.gl-touch-drag-ghost,.gl-touch-action-popup{transition:none!important;animation:none!important;}}

@@ -51,7 +51,6 @@
   #pvpSetupOverlay .pvp-v260-heading h1{font-size:15px!important}
   #pvpSetupOverlay .pvp-v260-heading p{font-size:11px!important}
   #pvpSetupOverlay .pvp-v260-app-links.gl-site-app-nav{grid-column:1 / -1!important;justify-content:stretch!important;width:100%!important}
-  #pvpSetupOverlay .pvp-v260-app-links > a{flex:1 1 0!important;min-width:0!important}
 }
 
 /* Touch phones use a scaled 1180x590 LOGICAL desktop lobby. Do not apply
@@ -77,14 +76,9 @@ html.gl-pvp-mobile-desktop #pvpSetupOverlay .pvp-v260-heading{
 }
 html.gl-pvp-mobile-desktop #pvpSetupOverlay .pvp-v260-app-links.gl-site-app-nav{
   grid-column:auto!important;width:auto!important;
-  flex-wrap:nowrap!important;justify-content:flex-end!important;gap:8px!important;
+  flex-wrap:nowrap!important;justify-content:flex-end!important;gap:10px!important;
 }
-html.gl-pvp-mobile-desktop #pvpSetupOverlay .pvp-v260-app-links > a{
-  flex:0 0 auto!important;width:auto!important;
-  /* A rotated logical desktop stage must retain 38px desktop nav size. */
-  height:38px!important;min-height:38px!important;max-height:38px!important;
-  padding:0 18px!important;font-size:11px!important;
-}
+
 
 /* The header keeps the canonical Homepage logo position, while the lobby
  * panels can use the full viewport width (not the old centered 1600px cap).
@@ -118,7 +112,7 @@ html.gl-pvp-mobile-desktop #pvpSetupOverlay .pvp-v260-app-links > a{
     margin-left:0!important;margin-right:0!important;
     grid-template-columns:var(--gl-brand-width,174px) minmax(0,1fr) max-content!important;
     padding-left:var(--gl-brand-left-gutter,24px)!important;
-    padding-right:29px!important;
+    padding-right:var(--gl-brand-left-gutter,24px)!important;
   }
   html:not(.gl-pvp-mobile-desktop):not(.gl-adaptive-stage) #pvpSetupOverlay .pvp-v260-app-links.gl-site-app-nav{
     grid-column:3!important;justify-self:end!important;justify-content:flex-end!important;
@@ -191,4 +185,22 @@ html.gl-pvp-mobile-desktop #pvpSetupOverlay .pvp-v260-app-links > a{
 }
 #pvpSetupOverlay #pvpRankNext::before{
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m6 3 5 5-5 5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Shared v9 header opt-in: geometry only, gold navigation tokens from site CSS. */
+#pvpSetupOverlay .pvp-v260-topbar.gl-site-app-header:not(.gl-site-app-header-logical){height:var(--gl-app-header-h)!important;min-height:var(--gl-app-header-h)!important;padding-top:0!important;padding-bottom:0!important;gap:var(--gl-app-header-gap)!important;}
+#pvpSetupOverlay .pvp-v260-topbar .gl-site-nav-v2{flex-wrap:nowrap!important;gap:10px!important;}
+#pvpSetupOverlay .pvp-v260-topbar .gl-site-nav-v2>a{flex:0 0 auto!important;}
+html.gl-pvp-mobile-desktop #pvpSetupOverlay .pvp-v260-topbar.gl-site-app-header-logical{grid-template-rows:auto!important;height:64px!important;min-height:64px!important;}
+@media(max-width:800px){
+ html:not(.gl-pvp-mobile-desktop) #pvpSetupOverlay .pvp-v260-topbar.gl-site-app-header:not(.gl-site-app-header-logical){height:auto!important;padding-bottom:8px!important;gap:4px 10px!important;}
+ html:not(.gl-pvp-mobile-desktop) #pvpSetupOverlay .pvp-v260-topbar .gl-site-brand{height:48px!important;}
+}
+
+#pvpHeaderMenu{display:none!important;}
+@media(max-width:800px){
+ html:not(.gl-pvp-mobile-desktop) #pvpSetupOverlay .pvp-v260-topbar.gl-site-app-header:not(.gl-site-app-header-logical){grid-template-columns:var(--gl-app-header-logo) minmax(0,1fr) max-content!important;grid-template-rows:auto!important;min-height:var(--gl-app-header-h)!important;height:var(--gl-app-header-h)!important;padding-bottom:0!important;position:relative!important;z-index:2;}
+ html:not(.gl-pvp-mobile-desktop) #pvpSetupOverlay #pvpHeaderMenu{display:inline-flex!important;align-items:center;justify-content:center;min-height:40px;padding:0 12px;background:var(--gl-nav-dark);color:#e9e9ee;border:1px solid var(--gl-nav-border);border-radius:8px;font:650 14px/1.4 Noto,Arial,sans-serif;}
+ html:not(.gl-pvp-mobile-desktop) #pvpSetupOverlay #pvpHeaderNav{display:none!important;position:absolute!important;right:var(--gl-app-header-right);top:calc(100% - 4px);width:max-content!important;grid-column:auto!important;padding:10px;background:#1e1e27;border:1px solid var(--gl-nav-border);border-radius:10px;z-index:100;}
+ html:not(.gl-pvp-mobile-desktop) #pvpSetupOverlay #pvpHeaderNav.gl-pvp-menu-open{display:flex!important;flex-direction:column!important;}
 }

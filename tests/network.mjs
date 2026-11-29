@@ -60,6 +60,9 @@ try{
   const spectatorView=await spec.until(m=>m.match?.revision===initialRevision+1);
   assert.equal(spectatorView.match.board.appState.aiHand.every(x=>x==='__HIDDEN_CARD_BACK__'),true);
   assert.equal(spectatorView.match.board.appState.pvpLocalLegalLegacyAbilities,undefined,'Spectators must not receive private Legacy legality');
+  assert.equal(spectatorView.match.board.appState.pvpLocalHandDropTargets,undefined,'Spectators must not receive private hand-drop legality');
+  assert.deepEqual(mirror.match.board.appState.pvpLocalHandDropTargets,[]);
+  for(const row of ack.snapshot.match.board.appState.pvpLocalHandDropTargets)assert.equal(row.card_id,ack.snapshot.match.board.appState.playerHand[row.hand_index]);
   for(const v of [ack.snapshot,mirror])assert.deepEqual(Object.keys(v.match.board.appState.pvpLocalLegalLegacyAbilities).sort(),['CENTER','LEFT','RIGHT']);
   console.log('PASS actor ACK + viewer-safe opponent/spectator snapshots share the committed revision');
   actor.send('runtime-intent',req);

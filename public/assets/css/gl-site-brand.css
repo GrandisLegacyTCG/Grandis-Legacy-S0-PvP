@@ -99,12 +99,14 @@ html:not(.gl-mobile-landscape-lobby) .gl-lobby-panel > .gl-lobby-head {
    rules; keep it and prevent alternate mobile rules from shifting the logo. */
 html:not(.gl-mobile-landscape-lobby) body .app-shell > header.topbar {
   padding-left: var(--gl-brand-left-gutter) !important;
+  padding-right: var(--gl-brand-left-gutter) !important;
   /* Prevent 13px padding shifting Style 1's logo at 901-1100px. */
   padding-top:0!important;
   padding-bottom:0!important;
 }
 html:not(.gl-mobile-landscape-lobby) body:has(> #sidebar) > header {
   padding-left: var(--gl-brand-left-gutter) !important;
+  padding-right: var(--gl-brand-left-gutter) !important;
 }
 html:not(.gl-mobile-landscape-lobby) .gl-lobby-panel > .gl-lobby-head {
   padding-left: var(--gl-brand-left-gutter) !important;

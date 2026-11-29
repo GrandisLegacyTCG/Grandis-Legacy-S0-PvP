@@ -1,9 +1,35 @@
-/* Grandis Legacy S0 | Shared website header navigation v1 | 2026-11-20.
-   Style reference: Deck Builder v1.67 .global-nav-link. Used by Deck Builder
-   Style 1/2 and VS AI Lobby. PvP excluded; developer can opt-in later.
-   All non-PvP navigation hover/focus is styled from this single source. */
-.gl-site-app-nav > a.gl-site-nav-btn,
-.gl-lobby-head .gl-lobby-website-links > a.gl-site-nav-btn {
+/* Shared navigation: Rulebook R5 dimensions and palette. One width for the
+   longest standard label (Deck Builder); logical mobile lobby keeps the same size.
+   PvP retains its existing styling until its separate release opts into v2. */
+:root {--gl-nav-button-w:120px;--gl-nav-button-h:42px;--gl-nav-gold:#efd183;--gl-nav-dark:#292934;--gl-nav-border:#494952;}
+.gl-site-nav-v2:not(.gl-site-nav-menu) {gap:10px!important;}
+.gl-site-nav-v2:not(.gl-site-nav-menu) > a.gl-site-nav-btn {
+  box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  width:var(--gl-nav-button-w)!important;min-width:var(--gl-nav-button-w)!important;max-width:var(--gl-nav-button-w)!important;
+  height:var(--gl-nav-button-h)!important;min-height:var(--gl-nav-button-h)!important;max-height:var(--gl-nav-button-h)!important;
+  padding:0 16px!important;border:1px solid var(--gl-nav-border)!important;border-radius:8px!important;
+  background:var(--gl-nav-dark)!important;color:#e9e9ee!important;text-decoration:none!important;
+  font:650 14px/1.4 Noto,'Noto Sans',Arial,sans-serif!important;letter-spacing:0!important;white-space:nowrap!important;
+  text-transform:none!important;transform:none!important;box-shadow:none!important;transition:filter .15s ease!important;flex:0 0 auto!important;
+}
+@media(min-width:951px){
+ .gl-site-nav-v2.gl-site-nav-menu > a.gl-site-nav-btn {
+  box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  width:var(--gl-nav-button-w)!important;min-width:var(--gl-nav-button-w)!important;max-width:var(--gl-nav-button-w)!important;
+  height:var(--gl-nav-button-h)!important;padding:0 16px!important;border:1px solid var(--gl-nav-border)!important;border-radius:8px!important;
+  background:var(--gl-nav-dark)!important;color:#e9e9ee!important;text-decoration:none!important;
+  font:650 14px/1.4 Noto,'Noto Sans',Arial,sans-serif!important;letter-spacing:0!important;white-space:nowrap!important;
+  text-transform:none!important;transform:none!important;box-shadow:none!important;transition:filter .15s ease!important;
+ }
+ .gl-site-nav-v2.gl-site-nav-menu > a.gl-site-nav-btn--primary {background:var(--gl-nav-gold)!important;border-color:var(--gl-nav-gold)!important;color:#191921!important;}
+}
+.gl-site-nav-v2:not(.gl-site-nav-menu) > a.gl-site-nav-btn--primary {background:var(--gl-nav-gold)!important;border-color:var(--gl-nav-gold)!important;color:#191921!important;}
+.gl-site-nav-v2 > a.gl-site-nav-btn:hover {filter:brightness(1.08)!important;transform:none!important;box-shadow:none!important;}
+.gl-site-nav-v2 > a.gl-site-nav-btn:focus-visible {outline:2px solid var(--gl-nav-gold)!important;outline-offset:3px!important;}
+/* Legacy PvP-only compatibility: still referenced by live /pvp/. Remove
+   after PvP adopts gl-site-nav-v2 in its own deployment. */
+:where(#pvpSetupOverlay) .gl-site-app-nav:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn,
+:where(#pvpSetupOverlay) .gl-lobby-head .gl-lobby-website-links:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn {
   box-sizing:border-box!important;
   display:inline-flex!important;align-items:center!important;justify-content:center!important;
   height:38px!important;min-height:38px!important;
@@ -16,38 +42,38 @@
   filter:none!important;
   transition:filter .15s ease!important;
 }
-.gl-site-app-nav > a.gl-site-nav-btn--outline,
-.gl-lobby-head .gl-lobby-website-links > a.gl-site-nav-btn--outline,
-.gl-lobby-head .gl-lobby-website-links > a.gl-site-nav-btn:first-child {
+:where(#pvpSetupOverlay) .gl-site-app-nav:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn--outline,
+:where(#pvpSetupOverlay) .gl-lobby-head .gl-lobby-website-links:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn--outline,
+:where(#pvpSetupOverlay) .gl-lobby-head .gl-lobby-website-links:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn:first-child {
   border-color:rgba(236,240,248,.42)!important;
   background:rgba(4,9,16,.35)!important;
   color:#fff!important;
 }
-.gl-site-app-nav > a.gl-site-nav-btn--primary,
-.gl-lobby-head .gl-lobby-website-links > a.gl-site-nav-btn--primary,
-.gl-lobby-head .gl-lobby-website-links > a.gl-site-nav-btn:last-child {
+:where(#pvpSetupOverlay) .gl-site-app-nav:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn--primary,
+:where(#pvpSetupOverlay) .gl-lobby-head .gl-lobby-website-links:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn--primary,
+:where(#pvpSetupOverlay) .gl-lobby-head .gl-lobby-website-links:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn:last-child {
   min-width:132px!important;
   border-color:#075b86!important;background:#075b86!important;color:#fff!important;
 }
-.gl-site-app-nav > a.gl-site-nav-btn:hover,
-.gl-lobby-head .gl-lobby-website-links > a.gl-site-nav-btn:hover,
-.gl-lobby-head .gl-lobby-website-links > a.gl-site-nav-btn:first-child:hover,
-.gl-lobby-head .gl-lobby-website-links > a.gl-site-nav-btn:last-child:hover {
+:where(#pvpSetupOverlay) .gl-site-app-nav:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn:hover,
+:where(#pvpSetupOverlay) .gl-lobby-head .gl-lobby-website-links:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn:hover,
+:where(#pvpSetupOverlay) .gl-lobby-head .gl-lobby-website-links:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn:first-child:hover,
+:where(#pvpSetupOverlay) .gl-lobby-head .gl-lobby-website-links:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn:last-child:hover {
   filter:brightness(1.08)!important;
   transform:none!important;box-shadow:none!important;
   outline:none!important;
 }
-.gl-site-app-nav > a.gl-site-nav-btn:focus-visible,
-.gl-lobby-head .gl-lobby-website-links > a.gl-site-nav-btn:focus-visible {
+:where(#pvpSetupOverlay) .gl-site-app-nav:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn:focus-visible,
+:where(#pvpSetupOverlay) .gl-lobby-head .gl-lobby-website-links:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn:focus-visible {
   outline:2px solid #76c6ee!important;
   outline-offset:3px!important;
 }
 @media(max-width:900px){
-  .gl-site-app-nav > a.gl-site-nav-btn,
-  .gl-lobby-head .gl-lobby-website-links > a.gl-site-nav-btn {
+  :where(#pvpSetupOverlay) .gl-site-app-nav:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn,
+  :where(#pvpSetupOverlay) .gl-lobby-head .gl-lobby-website-links:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn {
     height:34px!important;min-height:34px!important;padding:0 11px!important;
     font-size:9px!important;
   }
-  .gl-site-app-nav > a.gl-site-nav-btn--primary,
-  .gl-lobby-head .gl-lobby-website-links > a.gl-site-nav-btn--primary {min-width:100px!important}
+  :where(#pvpSetupOverlay) .gl-site-app-nav:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn--primary,
+  :where(#pvpSetupOverlay) .gl-lobby-head .gl-lobby-website-links:where(:not(.gl-site-nav-v2)) > a.gl-site-nav-btn--primary {min-width:100px!important}
 }

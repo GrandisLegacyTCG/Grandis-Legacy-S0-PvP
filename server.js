@@ -25,8 +25,8 @@ const BASE=path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC=path.join(BASE,'public');
 const PORT=Number(process.env.PORT||3000);
 const HOST=String(process.env.HOST||'0.0.0.0').trim()||'0.0.0.0';
-const VERSION='S0-RC44-PVP-NET-RC6-STAGE2-INTEGRATION-1';
-const BUILD_ID='gl-s0-pvp-rc44-r40-r40-20261127-clean1';
+const VERSION='S0-RC44-PVP-V9';
+const BUILD_ID='gl-s0-pvp-rc44-r40-r40-20261129-v9';
 const BUILD_LABEL=`Grandis Legacy PvP · Season 0 RC44 · Main R4.0 / Legacy R4.0 · Rulebook v3.6 · Network RC6 Stage 2 · Local QA Candidate`;
 const AUTHORITY_BUNDLE_SHA256=createHash('sha256').update(readFileSync(path.join(PUBLIC,'battle/engine/shared-app/app.bundle.js'))).digest('hex');
 // Parse the approved Season 0 RC42 engine BEFORE the server accepts players. This
@@ -229,6 +229,7 @@ class Season0BattleAuthority {
     stripPrivateHistoryEffectsForSpectator(safe);
     delete st.cardSwapNotices;
     delete st.pvpLocalLegalLegacyAbilities;
+    delete st.pvpLocalHandDropTargets;
     // A spectator must not see EITHER player's unpublished hand or Mana.
     st.playerHand=Array.from({length:st.playerHandCount||st.playerHand?.length||0},()=> '__HIDDEN_CARD_BACK__');
     st.playerLegacy=Array.from({length:st.playerLegacyCount||st.playerLegacy?.length||0},()=> '__HIDDEN_CARD_BACK__');

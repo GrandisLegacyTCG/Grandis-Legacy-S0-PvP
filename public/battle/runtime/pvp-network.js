@@ -433,6 +433,7 @@ registry.use('s0-pvp');
 window.GL_PVP_SHARED_BOARD_ACTIVE=true;
 window.GL_PVP_LOCAL_ROLE='player';
 function update(snap,{force=false,receivedAt=null,skipFeedbackHistory=false}={}){
+ if(force){state.lastImportedRevision=null;try{window.dispatchEvent(new CustomEvent('gl-pvp-local-choice-reset',{detail:null}))}catch{}}
  const m=snap?.match||{},me=snap?.local||{};
  state.status=m.status||'setup';state.role=me.role||'spectator';state.seat=me.seat||null;
  window.GL_PVP_IDENTITY={playerName:String(me.name||'PLAYER'),opponentName:String((snap.players||[]).find(p=>Number(p.seat)!==Number(me.seat))?.name||'OPPONENT'),playerDeck:String(me.deckName||'Player Deck'),opponentDeck:String((snap.players||[]).find(p=>Number(p.seat)!==Number(me.seat))?.deckName||'Opponent Deck')};
@@ -472,7 +473,9 @@ function update(snap,{force=false,receivedAt=null,skipFeedbackHistory=false}={})
    window.GL_PVP_LOCAL_ROLE=state.role;
    try{
      const renderStarted=clock();
-     bridge.importSnapshot(board,{skipImportAnimations:true});
+     state.lastImportedRevision=null;
+     if(bridge.importSnapshot(board,{skipImportAnimations:true})===false)throw Error('Authoritative board import rejected.');
+     state.lastImportedRevision=state.revision;
      if(skipFeedbackHistory)window.GL_GAME_UI?.resetRc44FeedbackHistory?.(board.appState);
      state.lastBoardImportMs=Math.round((clock()-renderStarted)*10)/10;
      // Reconcile the browser-only selection with each authoritative revision.
@@ -542,6 +545,10 @@ const receivedAt=clock();let msg;try{msg=JSON.parse(ev.data)}catch{return}
      clearInFlight();
      if(msg.snapshot)update(msg.snapshot,{force:!msg.ok});
      if(!msg.ok){state.queue.length=0;pvpIntentError(msg.message);showError(msg.message||'Action rejected.');window.GL_PVP_MANA_DRAFT?.clear?.()}
+     // Optional UI continuation: never runs on duplicate, unrelated or rejected ACK.
+     const choiceReady=!!(msg.ok && msg.snapshot?.match?.board && Number(msg.appliedRevision)===state.revision &&
+        Number(msg.snapshot.match.revision)===state.revision && state.lastImportedRevision===state.revision);
+     try{window.dispatchEvent(new CustomEvent('gl-pvp-committed-ack',{detail:{clientActionId:String(msg.clientActionId),revision:state.revision,ok:choiceReady}}))}catch{}
    }else if(msg.type==='pong'){
      const sent=Number(msg.clientTime||0),now=Date.now();
      if(sent>0&&sent<=now&&now-sent<60000){const value=now-sent;state.rttMs=state.rttMs==null?value:Math.round(state.rttMs*.65+value*.35)}
@@ -568,7 +575,7 @@ function connectEmbedded(){
     if(message.type==='bridge-transport'){
       state.connected=!!message.connected;
       proxy.readyState=state.connected?WebSocket.OPEN:0;
-      if(!state.connected){localChoiceDraft=null;cardSearchDraft=null;updateOpponentResponseNotice(null);clearInFlight();state.queue.length=0;showError('Connection interrupted. Reconnecting through lobby...')}
+      if(!state.connected){state.lastImportedRevision=null;try{window.dispatchEvent(new CustomEvent('gl-pvp-local-choice-reset',{detail:null}))}catch{}localChoiceDraft=null;cardSearchDraft=null;updateOpponentResponseNotice(null);clearInFlight();state.queue.length=0;showError('Connection interrupted. Reconnecting through lobby...')}
       return;
     }
     if(message.type==='snapshot')state.connected=true;
@@ -594,7 +601,7 @@ function connect(){
  // Do not ask for a redundant second full state on a healthy connection.
  ws.onopen=()=>{if(ws!==state.ws)return;state.connected=true;state.disconnects=0};
  ws.onmessage=ev=>{if(ws!==state.ws)return;onServerMessage(ev)};
- ws.onclose=ev=>{if(ws!==state.ws)return;pvpIntentError('Connection lost.');state.connected=false;localChoiceDraft=null;cardSearchDraft=null;updateOpponentResponseNotice(null);clearInFlight();state.queue.length=0;
+ ws.onclose=ev=>{if(ws!==state.ws)return;pvpIntentError('Connection lost.');state.connected=false;state.lastImportedRevision=null;localChoiceDraft=null;cardSearchDraft=null;updateOpponentResponseNotice(null);clearInFlight();state.queue.length=0;
    if(ev.code===4003){showError('Server/client version mismatch. Refresh the app.');return}
    if(ev.code===4004||ev.code===4006){showError('Your seat session was replaced. Return to lobby to reconnect.');return}
    showError('Connection lost. Reconnecting…');const delay=Math.min(10000,800*Math.pow(1.5,Math.min(5,++state.disconnects)));

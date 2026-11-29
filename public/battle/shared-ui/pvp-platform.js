@@ -11,10 +11,17 @@
  const mobileDevice=nav.userAgentData?.mobile===true||ipadOS||
    /iPhone|iPod|iPad|Android|Windows Phone|IEMobile|Opera Mini|BlackBerry|BB10|Tablet|PlayBook|Silk\/|Kindle|\bKF[A-Z0-9]+\b/i.test(ua);
  const touch=touchOverride||(requested!=='desktop'&&mobileDevice);
+ // A tablet and a phone share touch behavior, but only a phone requires
+ // an extra Tribute confirmation. Never infer this from viewport dimensions.
+ const ipad=/iPad/i.test(ua)||ipadOS;
+ const phoneUA=/iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|BB10/i.test(ua)||/Android[^)]*Mobile|Android.*Mobile/i.test(ua);
+ const deviceOverride=String(new URLSearchParams(location.search).get('device')||'').toLowerCase();
+ const phone=touch&&(deviceOverride==='phone'||(deviceOverride!=='tablet'&&!ipad&&(phoneUA||nav.userAgentData?.mobile===true)));
  const platform=touch?'mobile':'desktop';
+ root.dataset.glFormFactor=touch?(phone?'phone':'tablet'):'desktop';
  root.dataset.glPlatform=platform;
  root.dataset.glInteraction=touch?'touch':'cursor';
- window.GL_PLATFORM=Object.freeze({name:platform,interaction:touch?'touch':'cursor',isMobile:()=>touch,isTouch:()=>touch,manual});
+ window.GL_PLATFORM=Object.freeze({name:platform,formFactor:touch?(phone?'phone':'tablet'):'desktop',interaction:touch?'touch':'cursor',isMobile:()=>touch,isTouch:()=>touch,isPhone:()=>phone,manual});
  // Browser bars, split-screen and keyboard may reduce the visible CSS area.
  // Coordinates are CSS pixels; DPR must never be applied to a touch stage.
  window.GL_VIEWPORT=Object.freeze({read(){
