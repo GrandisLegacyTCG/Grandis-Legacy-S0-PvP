@@ -57,7 +57,7 @@
  * physical-device @max-width 600px wrap rules to the rotated logical stage;
  * that made header/nav span the entire portrait screen height. */
 html.gl-pvp-mobile-desktop #pvpSetupOverlay .pvp-v260-page{
-  padding:12px 26px 14px!important;
+  padding:0 26px 14px!important;
 }
 html.gl-pvp-mobile-desktop #pvpSetupOverlay .pvp-v260-topbar{
   display:grid!important;

@@ -1,8 +1,10 @@
+/* Same safe-area inputs consumed by the shared viewport helper. */
+:root{--gl-safe-left:env(safe-area-inset-left,0px);--gl-safe-right:env(safe-area-inset-right,0px);--gl-safe-top:env(safe-area-inset-top,0px);--gl-safe-bottom:env(safe-area-inset-bottom,0px)}
 /* Mobile PvP Lobby = exact desktop DOM and layout, scaled as a single stage.
    Mode is enabled only when lobby is open on a touch handset. No new UI. */
 html.gl-pvp-mobile-desktop #pvpSetupOverlay.pvp-v260-lobby.open{
   position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;
-  inset:auto!important;width:1180px!important;height:590px!important;min-height:0!important;
+  inset:auto!important;width:var(--gl-pvp-mobile-width,1180px)!important;height:var(--gl-pvp-mobile-height,545px)!important;min-height:0!important;
   max-height:none!important;overflow:auto!important;display:block!important;
   transform:var(--gl-pvp-mobile-transform)!important;
   transform-origin:0 0!important;background-attachment:scroll!important;
@@ -10,8 +12,8 @@ html.gl-pvp-mobile-desktop #pvpSetupOverlay.pvp-v260-lobby.open{
 }
 html.gl-pvp-mobile-desktop #pvpSetupOverlay .pvp-v260-page{
   position:relative!important;left:auto!important;top:auto!important;
-  width:1180px!important;max-width:1180px!important;min-height:590px!important;
-  height:auto!important;margin:0!important;padding:12px 26px 14px!important;
+  width:var(--gl-pvp-mobile-width,1180px)!important;max-width:none!important;min-height:var(--gl-pvp-mobile-height,545px)!important;
+  height:auto!important;margin:0!important;padding:0 26px 14px!important;
   display:flex!important;flex-direction:column!important;transform:none!important;
 }
 html.gl-pvp-mobile-desktop #pvpSetupOverlay .pvp-v260-topbar{
@@ -101,18 +103,17 @@ html.gl-pvp-mobile-desktop #pvpSetupOverlay .pvp-v260-actions{
 /* Review uses the same desktop Deck Builder dialog in the logical canvas. */
 html.gl-pvp-mobile-desktop #pvpS0CardPreview.gl-card-review-overlay.open{
   display:flex!important;position:fixed!important;inset:auto!important;
-  left:0!important;top:0!important;width:1180px!important;height:590px!important;
+  left:0!important;top:0!important;width:var(--gl-pvp-mobile-width,1180px)!important;height:var(--gl-pvp-mobile-height,545px)!important;
   transform:var(--gl-pvp-mobile-transform)!important;transform-origin:0 0!important;
   padding:9px!important;overflow:hidden!important;
   z-index:27000!important;
 }
 html.gl-pvp-mobile-desktop #pvpS0CardPreview .gl-card-review-panel{
   width:1120px!important;max-width:1120px!important;
-  max-height:570px!important;
+  max-height:min(570px,calc(var(--gl-pvp-mobile-height,545px) - 18px))!important;
 }
 html.gl-pvp-mobile-desktop #pvpS0CardPreview .gl-db158-review-frame{
-  width:100%!important;max-width:none!important;height:570px!important;
+  width:100%!important;max-width:none!important;height:min(570px,calc(var(--gl-pvp-mobile-height,545px) - 18px))!important;
 }
 
-/* Mobile keeps the native desktop deck SELECT and visible IMPORT DECK button.
- * The three-column picker above is the sole source of mobile layout; no hamburger. */
+/* Deck selection and import retain the canonical three-column picker. */

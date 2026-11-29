@@ -5,18 +5,17 @@
 (() => {
   'use strict';
   const WIDTH = 1180;
-  const HEIGHT = 590;
+  const HEIGHT = 545; // VS AI v9 logical landscape reference
   const root = document.documentElement;
   let lobby = null;
   let lobbyObserver = null;
   let frameScheduled = false;
 
   function handset() {
-    const w = window.innerWidth || 0, h = window.innerHeight || 0;
-    let touch = (navigator.maxTouchPoints || 0) > 0;
-    try { touch = touch || window.matchMedia('(pointer:coarse)').matches; } catch (_) {}
-    return touch && Math.min(w, h) <= 680 && Math.max(w, h) <= 1350;
+    // Same phone/tablet profile as the Battlefield and current VS AI lobby.
+    return window.GL_PLATFORM?.isMobile()===true;
   }
+  let lastOrientation=null;
 
   function position() {
     const open = !!(lobby && lobby.classList.contains('open'));
@@ -26,21 +25,32 @@
     if (!enabled) {
       root.style.removeProperty('--gl-pvp-mobile-transform');
       root.style.removeProperty('--gl-pvp-mobile-scale');
+      root.style.removeProperty('--gl-pvp-mobile-width');
+      root.style.removeProperty('--gl-pvp-mobile-height');
       return;
     }
-    const width = Math.max(window.innerWidth || 1, 1);
-    const height = Math.max(window.innerHeight || 1, 1);
-    const portrait = height > width;
+    // The editor tracks the IME separately; do not resize the rotated Lobby
+    // underneath the keyboard. A real orientation change still repositions it.
+    const editing=!!document.getElementById('pvpNameEditor')&&!document.getElementById('pvpNameEditor').hidden;
+    const orientation=window.screen.orientation?.type||null;
+    if(editing&&lastOrientation===orientation&&root.style.getPropertyValue('--gl-pvp-mobile-transform'))return;
+    lastOrientation=orientation;
+    const vp=editing?{width:window.innerWidth,height:window.innerHeight,x:0,y:0}:window.GL_VIEWPORT.read();
+    const width=Math.max(vp.width||1,1),height=Math.max(vp.height||1,1);
+    const portrait=height>width;
     const availableWidth = portrait ? height : width;
     const availableHeight = portrait ? width : height;
-    const scale = Math.min(1, (availableWidth - 4) / WIDTH, (availableHeight - 4) / HEIGHT);
-    const offsetX = (availableWidth - WIDTH * scale) / 2;
-    const offsetY = (availableHeight - HEIGHT * scale) / 2;
+    // Use the same uniform, expanding landscape canvas as VS AI v9.
+    // The native name editor is outside this canvas; keyboard changes do not
+    // change its orientation or participate in the Lobby's geometry.
+    const scale = Math.min(availableWidth / WIDTH, availableHeight / HEIGHT);
     const transform = portrait
-      ? `translate(${offsetY + HEIGHT * scale}px, ${offsetX}px) rotate(90deg) scale(${scale})`
-      : `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      ? `translate(${vp.x+width}px, ${vp.y}px) rotate(90deg) scale(${scale})`
+      : `translate(${vp.x}px, ${vp.y}px) scale(${scale})`;
     root.style.setProperty('--gl-pvp-mobile-transform', transform);
     root.style.setProperty('--gl-pvp-mobile-scale', String(scale));
+    root.style.setProperty('--gl-pvp-mobile-width', `${availableWidth / scale}px`);
+    root.style.setProperty('--gl-pvp-mobile-height', `${availableHeight / scale}px`);
   }
 
   function requestPosition() {
@@ -65,7 +75,12 @@
     new MutationObserver(attach).observe(document.body, {childList: true});
     window.addEventListener('resize', requestPosition, {passive: true});
     window.addEventListener('orientationchange', requestPosition, {passive: true});
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', requestPosition, {passive: true});
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', requestPosition, {passive: true});
+      window.visualViewport.addEventListener('scroll', requestPosition, {passive: true});
+    }
+    window.screen.orientation?.addEventListener('change',requestPosition);
+    window.addEventListener('gl-pvp-name-editor-closed',requestPosition);
     attach();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin, {once: true});

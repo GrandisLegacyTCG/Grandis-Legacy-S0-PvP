@@ -1,0 +1,42 @@
+/* Rotatable deck picker with the same look as the native control.
+   The original select is retained as a noninteractive data/change adapter. */
+#pvpSetupDeck[hidden],#pvpDeckPickerOptions[hidden],#pvpNameEditor[hidden]{display:none!important}
+#pvpSetupOverlay .pvp-v260-select::after{display:none!important}
+#pvpDeckPickerButton{
+  position:relative;display:flex;align-items:center;width:100%;height:48px;
+  min-width:0;text-align:left;padding:0 42px 0 17px;cursor:pointer;
+  border:1px solid var(--pvp-line-strong,#535965);border-radius:12px;
+  color:var(--pvp-white,#f5f6fa);background:rgba(4,8,14,.55);
+  font-size:15px!important;font-weight:750!important;
+}
+#pvpDeckPickerText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pvpDeckPickerButton::after{content:'';position:absolute;right:17px;top:50%;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+#pvpDeckPickerButton[aria-expanded="true"]::after{transform:translateY(-25%) rotate(225deg)}
+#pvpDeckPickerButton[aria-expanded="true"],#pvpDeckPickerButton:focus-visible{border-color:#f1d481;outline:none;box-shadow:0 0 0 3px rgba(241,212,129,.09)}
+#pvpSetupOverlay .pvp-v260-select:has(#pvpDeckPickerButton[aria-expanded="true"]){z-index:10}
+#pvpDeckPickerOptions{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;background:#141a24;border:1px solid #535965;border-radius:12px;padding:5px;box-shadow:0 12px 36px #0009;max-height:min(320px,60vh);overflow:auto;overscroll-behavior:contain}
+#pvpDeckPickerOptions button{display:block;width:100%;text-align:left;border:0;background:transparent;color:#f5f6fa;border-radius:7px;padding:11px 13px;min-height:43px;font-weight:650;cursor:pointer;overflow-wrap:anywhere}
+#pvpDeckPickerOptions button[aria-selected="true"]{color:#f4d87e;background:#353024}
+#pvpDeckPickerOptions button:hover,#pvpDeckPickerOptions button:focus-visible{background:#273442;outline:2px solid #f1d481;outline-offset:-2px}
+#pvpDeckPickerOptions button:disabled{opacity:.5;cursor:default}
+html.gl-pvp-mobile-desktop #pvpDeckPickerOptions{max-height:320px}
+/* Native keyboard must not target a CSS-rotated input. The touch lobby uses
+   a button with identical field geometry and a top-level native name editor. */
+#pvpNameEditTrigger{display:none}
+html.gl-pvp-mobile-desktop #pvpSetupName{display:none!important}
+html.gl-pvp-mobile-desktop #pvpNameEditTrigger{display:block;width:100%;height:46px;min-width:0;padding:0 42px 0 14px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--pvp-line-strong,#535965);border-radius:12px;background:rgba(4,8,14,.55);color:#f5f6fa;font-size:15px!important;font-weight:750!important;cursor:pointer}
+#pvpNameStateIcon{pointer-events:none}
+#pvpNameEditor{position:fixed;z-index:29000;box-sizing:border-box;display:flex;align-items:flex-start;justify-content:center;padding:clamp(8px,3vw,20px);background:rgba(3,7,13,.84);overflow:auto;overscroll-behavior:contain;font-family:"Noto Sans",Arial,sans-serif;color:#f5f6fa}
+#pvpNameEditor *{box-sizing:border-box;font-family:inherit}
+.pvp-name-editor-panel{margin:auto 0;width:min(100%,420px);background:#181e29;border:1px solid #4c5260;border-radius:14px;padding:18px;display:grid;gap:11px;box-shadow:0 16px 50px #0008}
+.pvp-name-editor-panel h2{font-size:17px;color:#f1d481;margin:0}
+.pvp-name-editor-panel label{font-size:13px;color:#c8cbd3}
+#pvpNameEditorInput{width:100%;min-width:0;min-height:46px;border:1px solid #646b78;border-radius:9px;background:#090f18;color:#fff;padding:10px 13px;font-size:16px;outline:none}
+#pvpNameEditorInput:focus{border-color:#f1d481}
+.pvp-name-editor-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.pvp-name-editor-panel button{min-height:42px;border-radius:8px;border:1px solid #e6c46e;background:#111722;color:#f1d481;font-size:13px;font-weight:750;cursor:pointer}
+.pvp-name-editor-panel button[type="submit"]{background:#efd180;color:#14181e}
+#pvpNameLandscape{border-color:#535965;background:transparent;color:#d6d9e0;font-weight:600}
+#pvpNameLandscape:disabled{opacity:.5}
+#pvpNameEditorStatus{font-size:12px;margin:0;color:#f1d481;line-height:1.4}
+#pvpNameEditorStatus:empty{display:none}
