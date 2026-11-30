@@ -71,7 +71,7 @@ function ensureBattleFrame({warm=false}={}){
   startupPerf.prewarmed=!!warm;
   startupPerf.frameCreatedAt=perfNow();
   // No other-origin content or cross-window socket control is permitted.
-  frame.src=(String(location.pathname||'').startsWith('/pvp/')?'/pvp/battle/':'/battle/')+'?embedded=1'+(new URLSearchParams(location.search).has('pvpPerf')?'&pvpPerf=1':'');
+  frame.src=(String(location.pathname||'').startsWith('/pvp/')?'/pvp/battle/':'/battle/')+'?embedded=1&ui=20261201-p24'+(new URLSearchParams(location.search).has('pvpPerf')?'&pvpPerf=1':'');
   battleReady=false;battleFrame=frame;document.body.appendChild(frame);
   if(!warm)revealBattleFrame();
 }
@@ -437,7 +437,14 @@ function syncPresentation(prevStatus,opts={}){
     app?.classList.remove('gl-lobby-hidden');if(app)app.inert=false;p?.releaseGate?.();return;
   }
 }
+function syncPvpTabTitle(snapshot){
+  const status=snapshot?.match?.status;
+  const active=['coin-flip','coin-result','started','finished'].includes(status);
+  const title=(active?(snapshot?.local?.role==='spectator'?'PvP Spectator':'PvP Match'):'PvP Lobby')+' · Grandis Legacy';
+  if(document.title!==title)document.title=title;
+}
 function onSnapshot(msg,opts={}){
+  syncPvpTabTitle(msg);
   const previousSnapshot=state.snapshot,prevStatus=match()?.status||'setup',prevRev=Number(match()?.revision||0);if(msg?.match?.status==='setup')primeEarlyBattleFeedback(previousSnapshot,msg);state.snapshot=msg;state.connected=true;if(msg.local?.role==='player')state.idleNotice='';
   confirmImportedDeckFromSnapshot(msg);
   if(msg.local?.seatToken){state.seatToken=msg.local.seatToken;persistSession('seat',state.seatToken)}
@@ -488,13 +495,13 @@ function connect(force=false){
   ws.onmessage=ev=>{if(state.ws!==ws)return;let m;try{m=JSON.parse(ev.data)}catch{return}
     if(m.type==='snapshot')onSnapshot(m,{force:!!m.forceImport});
     else if(m.type==='intent-result'){
-      if(battleFrame&&!battleFrameWarm){if(m.snapshot)state.snapshot=m.snapshot;toBattle(m);return}
+      if(battleFrame&&!battleFrameWarm){if(m.snapshot){state.snapshot=m.snapshot;syncPvpTabTitle(m.snapshot)}toBattle(m);return}
       const result=ensureIntentChannel().handleResult(m);
       if(m.snapshot)onSnapshot(m.snapshot,{force:true});
       if(!result.matched&&m.ok===false)intentError(m.message||'Authoritative PvP request failed.');
     }
     else if(m.type==='intent-ack'){/* Legacy rolling-deploy compatibility only. v3.80.16 completes actions with intent-result + snapshot. */}
-    else if(m.type==='error'){if(pendingDeckImport&&['REQUEST_REJECTED','DECK_INVALID','CLIENT_BUILD_MISMATCH'].includes(String(m.code||''))){cancelPendingDeckImport();reportDeckImportStatus('error','Import rejected by server: '+String(m.message||'Unknown error'));}if(battleFrame&&!battleFrameWarm){if(m.snapshot)state.snapshot=m.snapshot;toBattle(m);return}const message=String(m.message||'Authoritative PvP request failed.');if(m.code==='CLIENT_BUILD_MISMATCH'||/CLIENT_BUILD_MISMATCH/.test(message)){recoverBuildMismatch();return}if(m.code==='SEAT_TOKEN_MISMATCH'){/* close code 4004 will fork this tab into a fresh session */state.connectionError='Seat session changed. Opening a fresh tab session…'}clearIntent(message);console.warn('[PvP]',m.code,message);if(m.snapshot)onSnapshot(m.snapshot,{force:true});else{renderLobby();window.GL_GAME_UI?.render?.()}}
+    else if(m.type==='error'){if(pendingDeckImport&&['REQUEST_REJECTED','DECK_INVALID','CLIENT_BUILD_MISMATCH'].includes(String(m.code||''))){cancelPendingDeckImport();reportDeckImportStatus('error','Import rejected by server: '+String(m.message||'Unknown error'));}if(battleFrame&&!battleFrameWarm){if(m.snapshot){state.snapshot=m.snapshot;syncPvpTabTitle(m.snapshot)}toBattle(m);return}const message=String(m.message||'Authoritative PvP request failed.');if(m.code==='CLIENT_BUILD_MISMATCH'||/CLIENT_BUILD_MISMATCH/.test(message)){recoverBuildMismatch();return}if(m.code==='SEAT_TOKEN_MISMATCH'){/* close code 4004 will fork this tab into a fresh session */state.connectionError='Seat session changed. Opening a fresh tab session…'}clearIntent(message);console.warn('[PvP]',m.code,message);if(m.snapshot)onSnapshot(m.snapshot,{force:true});else{renderLobby();window.GL_GAME_UI?.render?.()}}
     else if(m.type==='idle-timeout'){if(battleFrame)toBattle(m);state.idleNotice=String(m.message||'');if(m.scope==='lobby'){state.role='spectator';state.seatToken='';persistSession('role','spectator');persistSession('seat','')}renderLobby();}
     else if(m.type==='pong'){if(battleFrame)toBattle(m);const sent=Number(m.clientTime||state.pingSentAt||0);if(sent>0){const rtt=Math.max(0,Date.now()-sent);state.rttMs=state.rttMs==null?rtt:Math.round(state.rttMs*.65+rtt*.35)}state.peerConnections.clear();for(const row of (m.connections||[])){if(Number.isFinite(Number(row?.seat)))state.peerConnections.set(Number(row.seat),{connected:!!row.connected,rttMs:Number.isFinite(Number(row.rttMs))?Number(row.rttMs):null})}publishConnection()}
     else console.warn('[PvP] Unknown server message',m)

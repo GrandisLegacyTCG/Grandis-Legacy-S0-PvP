@@ -906,10 +906,16 @@ function closePlayedDetail(){playedDetailOverlay.classList.remove('open');played
 // PvP viewer. Render only committed, recipient-projected gameplay facts.
 // PvP adapter: re-shape ONLY the public, viewer-filtered server journal into the
 // source VS AI event schema. NO bespoke HTML/text presentation is produced here.
+function pvpPlayedPerspective(){
+  if(window.GL_PVP_LOCAL_ROLE!=='spectator')return {PLAYER:{label:'YOU',short:'YOU'},AI:{label:'OPPONENT',short:'OPPONENT'}};
+  const identity=window.GL_PVP_IDENTITY||{};
+  const row=(seat,name)=>{const label='Player '+seat,actual=String(name||'').trim();return {label:actual&&actual!==label?label+' · '+actual:label,short:'P'+seat};};
+  return {PLAYER:row(1,identity.playerName),AI:row(2,identity.opponentName)};
+}
 function pvpCanonicalPlayedEvent(e){
   if(!e||!e.id||!e.card_id)return null;
   const event={};
-  const keys=['id','card_id','side','label','title','source_side','source_lane','target_side',
+  const keys=['id','card_id','side','label','title','action_line','source_side','source_lane','target_side',
     'target_lane','timestamp','played_event_order','resolution_state','result_lines',
     'response_lines','damage_type','damage_summary','damage_modifiers','card_movements',
     'card_played_chain_id','card_played_chain_step','response_to_event_id','response_to_side',
@@ -955,7 +961,7 @@ function openPlayedDetail(side,eventId){
   if(!resolvedHistory.some(x=>x.id===eventId&&x.side===side))return;
   // No custom PvP renderer/fallback: use the EXACT VS AI RC40 engine formatter.
   const viewerSafe=resolvedHistory.map(pvpCanonicalPlayedEvent).filter(Boolean);
-  const detail=E()?.getPublicCardPlayedDetail?.(side,eventId,viewerSafe);
+  const detail=E()?.getPublicCardPlayedDetail?.(side,eventId,viewerSafe,pvpPlayedPerspective());
   if(!detail?.html){console.warn('[PvP] No canonical Card Played detail for committed event',eventId);return;}
   playedDetailOverlay.querySelector('#glPlayedDetailTitle').textContent=detail.title;
   playedDetailOverlay.querySelector('.gl-played-detail-body').innerHTML=detail.html;
@@ -4601,10 +4607,11 @@ function renderHistory(s,chain){
   resolvedHistory.sort(playedChronology);
   if(resolvedHistory.length>260)resolvedHistory.splice(0,resolvedHistory.length-260);
   historyKnown=new Set(resolvedHistory.map(e=>e.id||[e.side,e.card_id,e.timestamp].join('|')));
+  const perspective=pvpPlayedPerspective();
   const draw=(host,arr,slots=0)=>{
-    const sig=JSON.stringify(arr.map(e=>[e.id||'',e.side||'',e.card_id||'',Number(e.timestamp||0),e.resolution_state||'',e.result_lines||[],e.damage_summary||null,e.healing_by_hero||[],e.effect_results||[],e.card_movements||[],e.mana_result||null,e.card_movement_only||false,e.card_played_chain_id||'']))+'|slots:'+String(slots);
+    const sig=JSON.stringify(perspective)+'|'+JSON.stringify(arr.map(e=>[e.id||'',e.side||'',e.card_id||'',Number(e.timestamp||0),e.resolution_state||'',e.result_lines||[],e.damage_summary||null,e.healing_by_hero||[],e.effect_results||[],e.card_movements||[],e.mana_result||null,e.card_movement_only||false,e.card_played_chain_id||'']))+'|slots:'+String(slots);
     if(host.dataset.glHistorySig===sig)return false;hideSidebarHoverPreview();host.dataset.glHistorySig=sig;host.innerHTML='';
-    arr.forEach(e=>{const v=cv(e.card_id);if(!v)return;const d=document.createElement('button');d.type='button';d.className='played-card gl-played-clickable';d.title='View Card Played detail';const im=document.createElement('img');im.src=art(e.card_id);im.alt=v.name;im.draggable=false;d.appendChild(im);const badge=document.createElement('span');badge.className='gl-played-result-badge gl-played-owner-badge '+(e.side==='PLAYER'?'is-you':'is-opponent');badge.textContent=e.side==='PLAYER'?'YOU':'OPPONENT';d.appendChild(badge);
+    arr.forEach(e=>{const v=cv(e.card_id);if(!v)return;const d=document.createElement('button');d.type='button';d.className='played-card gl-played-clickable';d.title='View Card Played detail';const im=document.createElement('img');im.src=art(e.card_id);im.alt=v.name;im.draggable=false;d.appendChild(im);const badge=document.createElement('span');badge.className='gl-played-result-badge gl-played-owner-badge '+(e.side==='PLAYER'?'is-you':'is-opponent');const owner=perspective[e.side];badge.textContent=owner?.short||'';badge.title=owner?.label||'';d.title=(owner?.label||'')+' · '+v.name;d.setAttribute('aria-label',d.title);d.appendChild(badge);
       if(e.card_movement_only){const tag=document.createElement('span');tag.className='gl-played-discarded-tag';tag.textContent='DISCARDED';d.appendChild(tag);d.classList.add('gl-played-discarded-tile');}
       d.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();hideSidebarHoverPreview();openPlayedDetail(e.side,e.id)});host.appendChild(d);bindSidebarPreview(im)});
     if(slots){for(let i=host.children.length;i<slots;i++){const ph=document.createElement('div');ph.className='played-card gl-played-placeholder';host.appendChild(ph)}}
@@ -4665,13 +4672,13 @@ function returnToHandSearchSessionKey(s,p){
       [c.card_id||'',c.deck_index??c.discard_index??c.hand_index??-1])
   });
 }
-let handSpotlightFrame=0,handSpotlightSignature='';
+let handSpotlightFrame=0,handSpotlightSignature='',lastCollectionHandTop=NaN;
 function resetReturnToHandSearchDisplay(){
   glHandSearchSessionKey='';glPvpMobileListScrollSession='';
   choiceOverlay.classList.remove('gl-choice-to-hand');
   document.body.classList.remove('gl-choice-to-hand-active');
   if(handSpotlightFrame)cancelAnimationFrame(handSpotlightFrame);
-  handSpotlightFrame=0;handSpotlightSignature='';
+  handSpotlightFrame=0;handSpotlightSignature='';lastCollectionHandTop=NaN;
   choiceHandWindow.querySelector('.gl-hand-mask-cards').replaceChildren();
 }
 function handSearchArtwork(){
@@ -4717,7 +4724,10 @@ function watchHandSpotlight(){
     if(!choiceOverlay.classList.contains('open')||!choiceOverlay.classList.contains('gl-choice-to-hand'))return;
     positionReturnToHandSearch();
     const panel=choiceOverlay.querySelector('.choice-panel'),edge=parseFloat(choiceOverlay.style.getPropertyValue('--gl-choice-hand-y'));
-    if(panel.offsetTop+panel.offsetHeight>edge-2)fitCollectionPopup();
+    // Hand cards can shift without a viewport resize. Re-center the popup
+    // within the new upper band, not only after a collision with the Hand.
+    if(panel.offsetTop+panel.offsetHeight>edge-2||
+       (Number.isFinite(edge)&&Math.abs(edge-lastCollectionHandTop)>2))fitCollectionPopup();
     handSpotlightFrame=requestAnimationFrame(tick);
   };
   handSpotlightFrame=requestAnimationFrame(tick);
@@ -4806,10 +4816,17 @@ function fitCollectionPopup(){
   const targetRowHeight=visibleRowCount?rows[visibleRowCount-1]:0;
   set(grid,'max-height',Math.max(1,Math.min(maxGridH,Math.ceil(targetRowHeight+1)))+'px');
   const panelH=panel.offsetHeight;
-  set(choiceOverlay,'padding-top',(rows.length<=1?Math.max(top,Math.floor((top+bottom-panelH)/2)):top)+'px');
+  // RC44 v10: all collection heights (one or two rows) share the same
+  // vertical center of the SAFE band above Hand. Two-row popups no longer
+  // stick to the screen's top edge. Keep the measured Hand clearance and
+  // capped two-row internal scroll rather than translating the panel.
+  const centeredTop=Math.max(top,Math.floor((top+bottom-panelH)/2));
+  set(choiceOverlay,'padding-top',centeredTop+'px');
+  lastCollectionHandTop=handTop;
   choiceOverlay.dataset.collectionColumns=String(cols);
 }
 function resetCollectionPopup(){
+  lastCollectionHandTop=NaN;
   choiceOverlay.classList.remove('gl-collection-popup');delete choiceOverlay.dataset.collectionColumns;
   for(const k of ['align-items','padding-top','padding-bottom'])choiceOverlay.style.removeProperty(k);
   const panel=choiceOverlay.querySelector('.choice-panel'),body=panel.querySelector('.choice-body');

@@ -2559,7 +2559,12 @@
     return evt.target_label || '';
   }
   function lockEventTargetSnapshot(state,evt){
-    if(!state||!evt||!evt.target_side||!evt.target_lane)return evt;
+    if(!state||!evt)return evt;
+    if(state.pvpHumanVsHuman&&!evt.source_snapshot&&evt.source_side&&evt.source_lane){
+      var source=heroEventSnapshot(state,evt.source_side,evt.source_lane);
+      if(source)evt.source_snapshot={card_id:source.card_id,name:source.name};
+    }
+    if(!evt.target_side||!evt.target_lane)return evt;
     if(!evt.target_snapshot) evt.target_snapshot=clone(evt.metric_before||heroEventSnapshot(state,evt.target_side,evt.target_lane));
     return evt;
   }
@@ -2863,8 +2868,9 @@
     if(pc.target_side&&locked) lines.push('Target position: '+(pc.target_side==='AI'?'Opponent':'Player')+' '+locked+'.');
     lines=lines.concat(castingSnapshotLines(pc));
     var common={action_line:'Action: '+(side==='PLAYER'?'You':'AI')+' started casting '+name+'.',source_side:side,source_lane:pc.original_source_lane||pc.source_lane,target_side:pc.target_side,target_lane:locked,result_lines:lines,casting_action_id:pc.commit_token||null,casting_stage:'STARTED'};
+    if(state.pvpHumanVsHuman&&pc.source_hero_card_id)common.source_hero_card_id=pc.source_hero_card_id;
     var evt=side==='PLAYER'?recordLocalPlayerAction(state,'CAST',pc.card_id,'Casting Started — '+name,lines.join('\n'),common):recordOpponentAction(state,'CAST',pc.card_id,'Casting Started — '+name,lines.join('\n'),common);
-    if(state.pvpHumanVsHuman) recordPvpSideAction(state,side,'CAST',pc.card_id,'Casting Started — '+name,lines.join('\n'),common);
+    if(state.pvpHumanVsHuman) recordPvpSideAction(state,side,'CAST',pc.card_id,'Casting Started — '+name,lines.join('\n'),Object.assign({},common,{local_event_id:evt&&evt.id||null}));
     return evt;
   }
   function recordCastingExitEvent(state,pc,outcome,reason,extraLines){
@@ -2877,8 +2883,9 @@
     if(reason) lines.push((resolved?'Result: ':'Cancel reason: ')+reason);
     lines=lines.concat(normalizeLines(extraLines));
     var common={action_line:'Action: '+(side==='PLAYER'?'Your':'AI')+' casting '+name+' '+(resolved?'resolved.':'was canceled.'),source_side:side,source_lane:pc.original_source_lane||pc.source_lane,target_side:pc.target_side,target_lane:locked,result_lines:lines,reason_lines:resolved?[]:(reason?[reason]:[]),casting_action_id:pc.commit_token||null,related_casting_start_event_id:pc.casting_start_event_id||null,casting_stage:resolved?'RESOLVED':'CANCELED'};
+    if(state.pvpHumanVsHuman&&pc.source_hero_card_id)common.source_hero_card_id=pc.source_hero_card_id;
     var evt=side==='PLAYER'?recordLocalPlayerAction(state,label,pc.card_id,title,lines.join('\n'),common):recordOpponentAction(state,label,pc.card_id,title,lines.join('\n'),common);
-    if(state.pvpHumanVsHuman) recordPvpSideAction(state,side,label,pc.card_id,title,lines.join('\n'),common);
+    if(state.pvpHumanVsHuman) recordPvpSideAction(state,side,label,pc.card_id,title,lines.join('\n'),Object.assign({},common,{local_event_id:evt&&evt.id||null}));
     return evt;
   }
   function recordPvpSideAction(state, side, label, cardId, title, summary, extra){
@@ -11564,7 +11571,7 @@ function getActivatedHeroAbilities(state, side, lane){
     }
     if(state.pvpHumanVsHuman && !isCastingCard(c)){
       var pvpLabel=pvpCardActionLabel(c);
-      recordPvpSideAction(state,side,pvpLabel,cardId,cardName(c),baseLog,{action_line:'Action: '+side+' played '+cardName(c)+'.', source_side:action.source_side||side, source_lane:action.source_lane||null, target_side:action.target_side, target_lane:action.target_lane, result_lines:[baseLog],card_played_chain_id:action.card_played_chain_id||null,card_played_chain_step:action.card_played_chain_id?0:null});
+      recordPvpSideAction(state,side,pvpLabel,cardId,cardName(c),baseLog,{local_event_id:(playerEvent||aiEvent||{}).id||null,action_line:'Action: '+side+' played '+cardName(c)+'.', source_side:action.source_side||side, source_lane:action.source_lane||null, target_side:action.target_side, target_lane:action.target_lane, result_lines:[baseLog],card_played_chain_id:action.card_played_chain_id||null,card_played_chain_step:action.card_played_chain_id?0:null});
     }
     if(isWarpScrollCard(c)){
       var wl=(action.target_lanes||[]).slice(0,2), legalNow=warpScrollLegalHeroLanes(state,side);
@@ -12999,7 +13006,26 @@ function getActivatedHeroAbilities(state, side, lane){
         (h.detail?'<li>'+esc(h.detail)+'</li>':'')+'</ul></section>';
     }).join('')+'</div>';
   }
-  function v94EventDetailHtml(entry,side){
+  function publicPlayedOwner(side,perspective,short){
+    if(side!=='PLAYER'&&side!=='AI')return '';
+    var row=perspective&&perspective[side];
+    return String((row&&(short?row.short:row.label))||(side==='PLAYER'?'YOU':'OPPONENT'));
+  }
+  function publicPlayedResponse(evt,text,perspective){
+    // Attack narration describes the other side's Response. Defense/Reaction
+    // narration describes the card owner. Never swap incidental card names.
+    var type=String(evt.label||'').toUpperCase(),actor=evt.side||evt.source_side;
+    if(type==='ATK')actor=actor==='PLAYER'?'AI':actor==='AI'?'PLAYER':null;
+    else if(['DEF','REACTION','RESPONSE','COUNTER'].indexOf(type)===-1)return text;
+    var who=publicPlayedOwner(actor,perspective,false);
+    if(!who)return text;
+    if(who==='YOU')who='You';else if(who==='OPPONENT')who='Opponent';
+    if(/^(?:You|Opponent|PLAYER|AI) (?:used|uses|responded with|responds with|played|passed)\b/i.test(text))
+      return who+text.slice(text.indexOf(' '));
+    if(type!=='ATK')return who+' \u2014 '+text;
+    return text;
+  }
+  function v94EventDetailHtml(entry,side,perspective){
     var group=entry&&entry.event?entry:{side:side,event:entry,chainEvents:[]},evt=group&&group.event;
     if(!evt)return '<p>No played action yet.</p>';
     side=group.side||side;
@@ -13037,8 +13063,13 @@ function getActivatedHeroAbilities(state, side, lane){
     if(/\bCasting\b/i.test(action)&&!specialMove)action='Casting Attack';
     add('Action',action);
     var usedBy=evt.source_snapshot&&evt.source_snapshot.name||'';
-    if(!usedBy&&evt.source_side&&evt.source_lane&&appState){var sh=sideHeroes(appState,evt.source_side)[evt.source_lane];if(sh&&sh.card_id)usedBy=cardName(card(sh.card_id));}
-    if(!specialMove&&!tribute&&!legacy&&usedBy)add('Used By',usedBy);
+    if(!perspective&&!usedBy&&evt.source_side&&evt.source_lane&&appState){var sh=sideHeroes(appState,evt.source_side)[evt.source_lane];if(sh&&sh.card_id)usedBy=cardName(card(sh.card_id));}
+    if(perspective){
+      var owner=publicPlayedOwner(side,perspective,false);
+      if(specialMove)add('Owner',owner);
+      else if(tribute)add('Tributed By',owner);
+      else add('Used By',usedBy?usedBy+' \u00b7 '+owner:owner);
+    }else if(!specialMove&&!tribute&&!legacy&&usedBy)add('Used By',usedBy);
     // F23: post-Response Swap may complete after the damage Card Played entry
     // was created. Read the authoritative committed outcome, not the print.
     (evt.swap_results||[]).forEach(function(sw){
@@ -13047,7 +13078,8 @@ function getActivatedHeroAbilities(state, side, lane){
       else if(sw.status==='CANCELED')add('Swap Result','CANCELED - '+(sw.reason||'No legal Swap available.'));
     });
     var target=evt.target_snapshot&&evt.target_snapshot.name||evt.metric_before&&evt.metric_before.name||'';
-    if(!target&&evt.target_side&&evt.target_lane&&appState){var th=sideHeroes(appState,evt.target_side)[evt.target_lane];if(th&&th.card_id)target=cardName(card(th.card_id));}
+    if(!perspective&&!target&&evt.target_side&&evt.target_lane&&appState){var th=sideHeroes(appState,evt.target_side)[evt.target_lane];if(th&&th.card_id)target=cardName(card(th.card_id));}
+    if(perspective&&evt.target_side){var targetOwner=publicPlayedOwner(evt.target_side,perspective,false);if(targetOwner)target=target?target+' \u00b7 '+targetOwner:targetOwner;}
     if(tribute){if(target)add('Hero',target);}else if(!specialMove&&target&&!(evt.damage_breakdown_by_hero||[]).length&&!evt.damage_summary&&!(evt.healing_breakdown||[]).length&&!(evt.status_breakdown||[]).length&&!(evt.effect_breakdown_by_hero||[]).length)add('Target',target);
     var raw=normalizeLines(evt.result_lines||evt.summary),read=raw.join(' | ');
     if(tribute){
@@ -13058,7 +13090,7 @@ function getActivatedHeroAbilities(state, side, lane){
       var rank=read.match(/Rank Up:\s*(.*?)\s+Rank\s+(I{1,3}|[1-3])\s*(?:->|→)\s*(.*?)\s+Rank\s+(I{1,3}|[1-3])/i);
       if(rank)add('Rank Up','Rank '+rank[2]+' → Rank '+rank[4]);
     }
-    var damageEntries=Array.isArray(evt.damage_breakdown_by_hero)&&evt.damage_breakdown_by_hero.length?evt.damage_breakdown_by_hero:(evt.damage_summary?[{name:target||'Target',side:evt.target_side||evt.target_snapshot&&evt.target_snapshot.side||'',lane:evt.target_lane||evt.target_snapshot&&evt.target_snapshot.lane||'',modifiers:evt.damage_modifiers||[],summary:evt.damage_summary}]:[]);
+    var damageEntries=Array.isArray(evt.damage_breakdown_by_hero)&&evt.damage_breakdown_by_hero.length?evt.damage_breakdown_by_hero:(evt.damage_summary?[{name:(perspective?(evt.target_snapshot&&evt.target_snapshot.name||'Target Hero'):target)||'Target',side:evt.target_side||evt.target_snapshot&&evt.target_snapshot.side||'',lane:evt.target_lane||evt.target_snapshot&&evt.target_snapshot.lane||'',modifiers:evt.damage_modifiers||[],summary:evt.damage_summary}]:[]);
     damageEntries.forEach(function(h){
       var ds=h.summary||{},dtype=ds.damage_type||evt.damage_type||(category==='Magical Attack'||category==='Casting Attack'?'Magical':'Physical');
       var base=knownNumber(ds.base_damage),modified=knownNumber(ds.damage_after_modifiers),dealt=knownNumber(ds.actual_hp_damage);
@@ -13142,18 +13174,19 @@ function getActivatedHeroAbilities(state, side, lane){
       else if(/\bDraw\b/i.test(read)){var draw2=read.match(/\bDraw\s+(\d+)/i);if(draw2)add('Cards Drawn',draw2[1]);}
       useful.slice(0,2).forEach(function(t){if(!/\b(?:card(?:s)?|Draw|Heal|Healing|Status|Mana|Racial Token|EXP)\b/i.test(t))return;if(!/\b(?:draw|heal|gain|add|remove|inflict|return|discard|swap|cleanse)\b/i.test(t))return;add('Effect',t.replace(/^Result:\s*/i,''));});
     }
-    var state=String(evt.resolution_state||'').toUpperCase(),trace=group.chainTrace||playedCancelTrace(appState,evt.card_played_chain_id);
+    var state=String(evt.resolution_state||'').toUpperCase(),trace=group.chainTrace||(!perspective&&playedCancelTrace(appState,evt.card_played_chain_id));
     if(trace&&Array.isArray(trace.steps)){var index=Number(evt.card_played_chain_step||0),step=trace.steps[index];if(step&&step.card_id===evt.card_id)state=String(step.outcome||state).toUpperCase();}
     if(state==='NEGATED'||state==='CANCELED'||state==='COUNTERED')add('Outcome',state);
     // Only meaningful Response results; never repeat routine PASS or raw stack lines.
-    if(!trace&&(evt.response_lines||[]).length){var responses=normalizeLines(evt.response_lines).filter(function(x){return /\b(block(?:s|ed|ing)?|dodg(?:e|es|ed|ing)?|negat(?:e|es|ed|ing)?|counter(?:s|ed|ing)?|prevent(?:s|ed|ing)?|reflect(?:s|ed|ing)?)\b/i.test(x)&&!/without a response|no response|pass(?:ed)?/i.test(x);});if(responses.length)add('Response Detail',responses[0]);}
+    if(!trace&&(evt.response_lines||[]).length){var responses=normalizeLines(evt.response_lines).filter(function(x){return /\b(block(?:s|ed|ing)?|dodg(?:e|es|ed|ing)?|negat(?:e|es|ed|ing)?|counter(?:s|ed|ing)?|prevent(?:s|ed|ing)?|reflect(?:s|ed|ing)?)\b/i.test(x)&&!/without a response|no response|pass(?:ed)?/i.test(x);});if(responses.length){if(perspective)responses.forEach(function(x){add('Response Detail',publicPlayedResponse(evt,x,perspective));});else add('Response Detail',responses[0]);}}
     // Related card THUMBNAILS only, no repeated texts or chain chronology.
     var members=trace&&trace.steps&&trace.steps.length>1?trace.steps.map(function(step,i){var exact=(v94EventsForSide(appState,step.side)||[]).find(function(e){return e&&e.card_played_chain_id===trace.id&&Number(e.card_played_chain_step||0)===i&&e.card_id===step.card_id;});return{step:step,event:exact,index:i};}):[];
     if(!members.length&&(group.chainEvents||[]).length)members=[{step:{side:group.fullChainRootSide||group.side,card_id:(group.fullChainRoot||group.event).card_id},event:group.fullChainRoot||group.event}].concat((group.chainEvents||[]).map(function(x){return{step:{side:x.side,card_id:x.event.card_id},event:x.event};}));
     var related=members.filter(function(x){return x.event&&x.event.id!==evt.id;});
-    var links=related.length?'<div class="played-related"><strong>Related Cards</strong><div class="played-related-thumbs">'+related.map(function(x){var sid=x.step.side||x.event.source_side||'PLAYER',cid=x.step.card_id||x.event.card_id;return '<button type="button" class="played-related-card" data-gl-linked-side="'+esc(sid)+'" data-gl-linked-event="'+esc(x.event.id)+'" title="'+esc(cardName(card(cid)))+'"><img src="'+esc(thumbFor(cid))+'" alt="'+esc(cardName(card(cid)))+'"></button>';}).join('')+'</div></div>':'';
+    var links=related.length?'<div class="played-related"><strong>Related Cards</strong><div class="played-related-thumbs">'+related.map(function(x){var sid=x.step.side||x.event.source_side||'PLAYER',cid=x.step.card_id||x.event.card_id;var owner=perspective?publicPlayedOwner(sid,perspective,false):'',caption=perspective?'<span class="gl-related-owner">'+esc(publicPlayedOwner(sid,perspective,true))+'</span>':'';return '<button type="button" class="played-related-card" data-gl-linked-side="'+esc(sid)+'" data-gl-linked-event="'+esc(x.event.id)+'" title="'+esc(cardName(card(cid))+(owner?' \u00b7 '+owner:''))+'"><img src="'+esc(thumbFor(cid))+'" alt="'+esc(cardName(card(cid)))+'">'+caption+'</button>';}).join('')+'</div></div>':'';
     var heroHtml=heroBuckets.some(function(h){return h.lines.length>0;})?'<div class="played-audit-block played-damage-block"><strong>'+(damageEntries.length?'Damage Resolution \u2014 by Hero':'Effect Resolution \u2014 by Hero')+'</strong>'+heroBuckets.filter(function(h){return h.lines.length>0;}).map(function(h){
-      var label=h.lane?'<span>'+esc(h.lane)+'</span>':'';
+      var location=perspective?[publicPlayedOwner(h.side,perspective,false),h.lane].filter(Boolean).join(' \u00b7 '):h.lane;
+      var label=location?'<span>'+esc(location)+'</span>':'';
       return '<section class="played-result-hero"><div class="played-result-hero-head"><h4>'+esc(h.name)+'</h4>'+label+'</div><ul>'+h.lines.map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul></section>';
     }).join('')+'</div>':'';
     var retrievedArtwork=publicPickupIds.length?'<div class="played-public-pickups"><strong>Card Added to Hand (Search / Return)</strong><div class="played-public-pickups-art">'+publicPickupIds.map(function(id){return '<div class="played-public-pickup"><img src="'+esc(fullFor(id))+'" alt="'+esc(cardName(card(id)))+'"><small>'+esc(cardName(card(id)))+'</small></div>';}).join('')+'</div></div>':'';
@@ -17441,7 +17474,7 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     // PvP reader-only adapter: the server has ALREADY projected the public
     // journal for this recipient. Never inspect the opponent's private deck,
     // Hand or hidden chain state to build Card Played detail.
-    getPublicCardPlayedDetail:function(side,eventId,publicJournal){
+    getPublicCardPlayedDetail:function(side,eventId,publicJournal,perspective){
       side=side==='AI'?'AI':'PLAYER';
       if(!Array.isArray(publicJournal)||publicJournal.length>600)return null;
       var records=publicJournal.filter(function(e){return e&&e.id&&e.card_id&&(e.side==='AI'||e.side==='PLAYER');});
@@ -17459,8 +17492,9 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
         (g.chainEvents||[]).some(function(x){return x.side===side&&x.event&&x.event.id===eventId;});});
       if(group&&group.event!==evt)group=Object.assign({},group,{side:side,event:evt,fullChainRoot:group.event,fullChainRootSide:group.side});
       if(!group)group={side:side,event:evt,chainEvents:[]};
-      return{title:evt.card_movement_only?'Card Discarded':'Card Played — '+v204PlayedActor(side,false),
-        html:v94EventDetailHtml(group,side)};
+      perspective=perspective||{};
+      return{title:(evt.card_movement_only?'Card Discarded':'Card Played')+' — '+publicPlayedOwner(side,perspective,false),
+        html:v94EventDetailHtml(group,side,perspective)};
     },
     getCardPlayedDetail:function(side,eventId){
       side=side==='AI'?'AI':'PLAYER';

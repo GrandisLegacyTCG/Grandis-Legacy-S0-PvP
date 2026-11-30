@@ -2541,3 +2541,7 @@ html.gl-pvp-mobile-gameplay .gl-vsai-choice-overlay.gl-choice-swap .choice-body{
 html[data-gl-platform] .attachment-card.left > .attachment-turn{
   left:-4px!important;right:auto!important;top:-4px!important;bottom:auto!important;
 }
+
+/* Card Played ownership follows the authoritative recipient view. */
+.gl-played-detail-body .gl-related-owner{display:block;padding:3px 1px;color:#e5edf4;font:800 8px/1.2 Noto,Arial,sans-serif;text-align:center;overflow-wrap:anywhere;}
+.gl-played-detail-body .played-result-hero-head span{text-align:right;overflow-wrap:anywhere;}

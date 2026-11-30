@@ -129,6 +129,17 @@ const safePlayedResultLine = line => {
   if(/\b(hand|main deck|shard deck|search|reveal|look at|top card|bottom card|deck order|random card|private)\b/i.test(line)||/S0-[A-Z0-9]+-[A-Z0-9]+/i.test(line))return false;
   return /\b(damag\w*|hp\s*:|block\w*|dodg\w*|counter\w*|negat\w*|cancel\w*|status\w*|heal\w*|poison\w*|burn\w*|bleed\w*|freez\w*|stun\w*|sleep\w*|invincib\w*|prevent\w*|resolv\w*|defeat\w*|reflect\w*)\b/i.test(line);
 };
+// These are the engine's fixed Response narration templates. Actor prefixes
+// originated in the resolving seat's local frame and are not mirrored by the
+// side-value projection. Derive the actor from the committed journal owner.
+function publicResponseLine(line,label,side){
+  const text=publicScalar(line,300);
+  const prefix=/^(?:You|Opponent|PLAYER|AI) (used|uses|responded with|responds with|played|passed)\b/i;
+  if(!prefix.test(text))return text;
+  const actor=label==='ATK'?(side==='PLAYER'?'AI':'PLAYER'):['DEF','REACTION','RESPONSE','COUNTER'].includes(label)?side:null;
+  if(!actor)return text;
+  return (actor==='PLAYER'?'You':'Opponent')+text.slice(text.indexOf(' '));
+}
 function safePlayedAction(event,side,committedPickups=[]) {
   if(!event||typeof event!=='object'||!publicCardId(event.card_id))return null;
   if(!publicSide(side))return null;
@@ -148,12 +159,16 @@ function safePlayedAction(event,side,committedPickups=[]) {
     result_lines:(Array.isArray(event.result_lines)?event.result_lines:[])
       .filter(safePlayedResultLine).slice(0,14).map(line=>publicScalar(line,300)),
     response_lines:(Array.isArray(event.response_lines)?event.response_lines:[])
-      .filter(safePlayedResultLine).slice(0,8).map(line=>publicScalar(line,300))
+      .filter(safePlayedResultLine).slice(0,8).map(line=>publicResponseLine(line,label,side))
   };
   // Hero identity and EXP gained are public once the action was played.
   // Never include snapshots, raw detail_lines, hidden inventory or audit traces.
   for(const key of ['source_hero_card_id','target_hero_card_id','defended_hero_card_id'])
     if(publicCardId(event[key]))out[key]=event[key];
+  for(const which of ['source','target']){
+    const id=event[which+'_snapshot']?.card_id;
+    if(!out[which+'_hero_card_id']&&publicCardId(id))out[which+'_hero_card_id']=id;
+  }
   if(label==='TRIBUTE'){
     const tributeLine=(Array.isArray(event.result_lines)?event.result_lines:[])
       .find(line=>typeof line==='string'&&/\bgained\s+\d+\s+EXP\b/i.test(line));
@@ -265,8 +280,27 @@ function publicPlayedJournal(st) {
   const raw=st.pvpActionEventsBySide||{};
   const picked=(Array.isArray(st.presentationEvents)?st.presentationEvents:[])
     .filter(e=>e?.type==='CARD_PUBLIC_PICKUP');
-  return {PLAYER:(Array.isArray(raw.PLAYER)?raw.PLAYER:[]).map(e=>safePlayedAction(e,'PLAYER',picked)).filter(Boolean).slice(0,120),
-    AI:(Array.isArray(raw.AI)?raw.AI:[]).map(e=>safePlayedAction(e,'AI',picked)).filter(Boolean).slice(0,120)};
+  const journal={PLAYER:[],AI:[]},aliases={PLAYER:new Map(),AI:new Map()};
+  for(const side of ['PLAYER','AI']){
+    for(const event of (Array.isArray(raw[side])?raw[side]:[])){
+      const projected=safePlayedAction(event,side,picked);
+      if(!projected)continue;
+      journal[side].push(projected);
+      // The committed public event and its local audit record have distinct
+      // IDs. Translate exact aliases only; never infer ownership by card name.
+      const local=event.local_event_id;
+      if(typeof local==='string'&&local){const key=publicScalar(local,120),map=aliases[side];map.set(key,map.has(key)?null:projected.id);}
+      if(journal[side].length>=120)break;
+    }
+  }
+  for(const side of ['PLAYER','AI'])for(const event of journal[side]){
+    const parentSide=event.response_to_side,id=event.response_to_event_id;
+    if(id&&publicSide(parentSide)&&!journal[parentSide].some(e=>e.id===id)){
+      const linked=aliases[parentSide].get(id);
+      if(linked)event.response_to_event_id=linked;
+    }
+  }
+  return journal;
 }
 
 function ownerOf(p) { return p?.decision_side || p?.response_owner || p?.side || p?.source_side || null; }

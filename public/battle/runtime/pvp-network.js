@@ -436,7 +436,13 @@ function update(snap,{force=false,receivedAt=null,skipFeedbackHistory=false}={})
  if(force){state.lastImportedRevision=null;try{window.dispatchEvent(new CustomEvent('gl-pvp-local-choice-reset',{detail:null}))}catch{}}
  const m=snap?.match||{},me=snap?.local||{};
  state.status=m.status||'setup';state.role=me.role||'spectator';state.seat=me.seat||null;
- window.GL_PVP_IDENTITY={playerName:String(me.name||'PLAYER'),opponentName:String((snap.players||[]).find(p=>Number(p.seat)!==Number(me.seat))?.name||'OPPONENT'),playerDeck:String(me.deckName||'Player Deck'),opponentDeck:String((snap.players||[]).find(p=>Number(p.seat)!==Number(me.seat))?.deckName||'Opponent Deck')};
+ const active=['coin-flip','coin-result','started','finished'].includes(state.status);
+ document.title=(active?(state.role==='spectator'?'PvP Spectator':'PvP Match'):'PvP Lobby')+' · Grandis Legacy';
+ const spectator=state.role==='spectator',rows=snap.players||[];
+ const lower=spectator?rows.find(p=>Number(p.seat)===1):me;
+ const upper=rows.find(p=>Number(p.seat)===(spectator?2:Number(me.seat)===1?2:1));
+ window.GL_PVP_IDENTITY={playerName:String(lower?.name||(spectator?'Player 1':'PLAYER')),opponentName:String(upper?.name||(spectator?'Player 2':'OPPONENT')),playerDeck:String(lower?.deckName||'Player Deck'),opponentDeck:String(upper?.deckName||'Opponent Deck')};
+ window.GL_PVP_LOCAL_ROLE=state.role;
  if(state.status==='setup'){localChoiceDraft=null;cardSearchDraft=null;updateOpponentResponseNotice(null);window.GL_PVP_MANA_DRAFT?.clear?.();if(!EMBEDDED)location.replace(location.pathname.startsWith('/pvp/')?'/pvp/':'/');return}
  const coin=window.GL_S0_RC32_PVP_COIN;
  if(m.status==='coin-flip'){localChoiceDraft=null;updateOpponentResponseNotice(null);window.GL_PVP_MANA_DRAFT?.clear?.();
