@@ -1,7 +1,7 @@
-/* RC44 v11 - optional touch Hand drag/drop.
+/* Hand drag/drop for touch and legal desktop damage Responses / committed Event Tribute.
  * The existing PLAY/TRIBUTE buttons stay in place. Gameplay legality and
  * resolution are exclusively the existing server-authoritative PvP projection.
- * Desktop/cursor profile is intentionally untouched.
+ * Ordinary desktop PLAY/TRIBUTE is intentionally unchanged.
  */
 (()=>{'use strict';
   const bridge=window.GL_PVP_HAND_DROP;
@@ -29,14 +29,15 @@
   function sameFrame(d){const n=sessionKey();return d.revision===bridge.getRevision()&&d.session?.seat===n.seat&&d.session?.ws===n.ws&&d.session?.role===n.role;}
   function gameReady(){
     const state=bridge.getSnapshot();
-    return !!state&&!document.querySelector('.gl-lobby-overlay.open,.gl-result-overlay.open,.gl-center-choice-stage.open,.gl-inspect-overlay.open,.gl-card-review-overlay.open,.gl-played-detail-overlay.open');
+    return !!state&&!document.querySelector('.gl-lobby-overlay.open,.gl-result-overlay.open,.gl-center-choice-stage.open,.gl-inspect-overlay.open,.gl-card-review-overlay.open,.gl-played-detail-overlay.open,.gl-phone-ability-overlay.open,.gl-vsai-choice-overlay.open,.gl-exp-inspector-overlay.open,.gl-progression-overlay.open,.gl-coin-overlay.open,.app.gl-phone-sidebar-open');
   }
   function computeTargets(index,cardId){
     const out=new Map();
-    if(!touchProfile()||!gameReady())return out;
+    if(!gameReady())return out;
     for(const row of bridge.getTargets(index,cardId)){
+      if(!touchProfile()&&!row.response&&!row.effectTribute)continue;
       const key=targetKey(row.side,row.lane);
-      out.set(key,{side:row.side,lane:row.lane,play:row.play===true,tribute:row.tribute===true});
+      out.set(key,{side:row.side,lane:row.lane,play:row.play===true,tribute:row.tribute===true,response:row.response===true,effectTribute:row.effectTribute===true});
     }
     return out;
   }
@@ -102,7 +103,7 @@
     if(!d.card.isConnected||!gameReady())return false;
     const now=computeTargets(d.index,d.cardId);
     if(!now.size)return false;
-    d.targets=now;d.dragging=true;d.card.classList.add('gl-dragging-source');
+    d.targets=now;d.dragging=true;window.dispatchEvent(new Event('gl-phone-hand-drag-start'));d.card.classList.add('gl-dragging-source');
     const r=d.card.getBoundingClientRect(),portrait=root.classList.contains('gl-stage-portrait');
     ghost.classList.toggle('gl-ghost-portrait',portrait);
     ghost.style.width=Math.max(20,portrait?r.height:r.width)+'px';
@@ -127,7 +128,7 @@
   tributeButton.addEventListener('click',()=>commitChoice('TRIBUTE'));
   cancelButton.addEventListener('click',hideSelection);
   document.addEventListener('pointerdown',e=>{
-    if(!touchProfile()||e.button!==0||!(e.pointerType==='touch'||e.pointerType==='pen'))return;
+    if(e.button!==0||!(touchProfile()?(e.pointerType==='touch'||e.pointerType==='pen'):e.pointerType==='mouse'))return;
     if(menuSelection&&!menu.contains(e.target))hideSelection();
     if(gesture)return;
     cancelledPointer=null;
@@ -139,6 +140,7 @@
     if(!targets.size)return; // Ordinary tap/hold preview remains unchanged.
     gesture={pointerId:e.pointerId,card,index,cardId,downX:e.clientX,downY:e.clientY,dragging:false,targets,over:null,revision:bridge.getRevision(),session:sessionKey()};
   },true);
+  document.addEventListener('dragstart',e=>{if(gesture)e.preventDefault();},true);
   document.addEventListener('pointermove',e=>{
     const d=gesture;
     if(!d||d.pointerId!==e.pointerId)return;
@@ -168,6 +170,7 @@
     const candidate=hit?.entry||null;
     suppressClick={x:e.clientX,y:e.clientY,until:Date.now()+420};
     clearGesture();
+    if(e.cancelable)e.preventDefault();
     if(!candidate){hideMenu();return;}
     if(candidate.play&&candidate.tribute){
       menuSelection={index:d.index,cardId:d.cardId,hit:candidate,revision:d.revision,session:d.session};

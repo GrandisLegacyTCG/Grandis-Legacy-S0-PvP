@@ -1,5 +1,6 @@
-/* Grandis Legacy RC42 - Mobile-only long-press card inspection.
-   Tap remains selection; 400ms touch hold reveals a persistent enlarged preview.
+/* Grandis Legacy touch card inspection.
+   400ms hold remains available; the touchscreen prototype also accepts a short
+   tap on eligible battlefield card faces. Legal action clicks retain priority.
    Capture-phase click suppression prevents a long press from playing/selecting a card.
    Horizontal/vertical swipes cancel the pending hold. Desktop has no behavior change. */
 (() => {
@@ -11,6 +12,8 @@
   let touchUntil=0;
   // Gesture eligibility follows the actual pointer, not the viewport/orientation.
   const mobile = () => !document.querySelector('.gl-lobby-overlay.open');
+  const phone = () => window.GL_PLATFORM?.isTouch?.() === true;
+  const visibleCard = el => el?.isConnected && !el.closest('.gl-presentation-hidden,.gl-draw-reservation-slot,.gl-blind-shard-layout') && !el.closest('[inert]');
   const isTouch = e => e.pointerType === 'touch' || e.pointerType === 'pen';
   const marker = 'data-gl-mobile-preview-hold';
   const getTarget = e => e.target?.closest?.('['+marker+']') || null;
@@ -20,27 +23,37 @@
   }
   document.addEventListener('pointerdown', e => {
     cancelPending();
+    if(phone())suppressClick=null;
     if(isTouch(e))touchUntil=Date.now()+800;else if(e.pointerType==='mouse')touchUntil=0;
     if (!mobile() || !isTouch(e) || e.button !== 0) return;
     const element = getTarget(e);
-    if (!element || !registrations.has(element)) return;
-    const item = { element, pointerId:e.pointerId, x:e.clientX, y:e.clientY, timer:null, triggered:false };
+    if (!element || !registrations.has(element) || (phone() && !visibleCard(element))) return;
+    const item = { element, pointerId:e.pointerId, x:e.clientX, y:e.clientY, timer:null, triggered:false, tolerance:element.closest('.gl-vsai-choice-overlay.open .choice-grid')?7:MOVE_TOLERANCE };
     held = item;
     item.timer = setTimeout(() => {
-      if (held !== item || !element.isConnected || !mobile()) return;
+      if (held !== item || !element.isConnected || !mobile() || (phone() && !visibleCard(element))) return;
       item.triggered = true;
       suppressClick = {element, until:Date.now() + 1000};
-      registrations.get(element)?.();
+      registrations.get(element)?.show();
     }, HOLD_MS);
   }, true);
   document.addEventListener('pointermove', e => {
     if (!held || held.pointerId !== e.pointerId) return;
     const distance = Math.hypot(e.clientX-held.x, e.clientY-held.y);
-    if (distance > MOVE_TOLERANCE && !held.triggered) cancelPending();
+    if (distance >= held.tolerance && !held.triggered) cancelPending();
   }, true);
   ['pointerup','pointercancel','lostpointercapture'].forEach(type =>
     document.addEventListener(type, e => {
       if (!held || held.pointerId !== e.pointerId) return;
+      const item=held;
+      if(phone()&&item.triggered&&type==='pointerup')suppressClick={element:item.element,until:Date.now()+1000};
+      // A short touchscreen tap is inspection, never an action-selection override.
+      // Keep native click for legal target/payment selections and existing review gestures.
+      if(type==='pointerup' && phone() && !item.triggered && visibleCard(item.element) &&
+         Math.hypot(e.clientX-item.x,e.clientY-item.y)<item.tolerance){
+        const registration=registrations.get(item.element);
+        registration?.tap?.();
+      }
       cancelPending();
     }, true)
   );
@@ -58,10 +71,10 @@
   }, true);
   document.addEventListener('visibilitychange', () => {if (document.hidden) cancelPending();});
   window.GL_MOBILE_PREVIEW_HOLD = {
-    bind(element,show) {
+    bind(element,show,tap) {
       if (!element || typeof show!=='function') return;
       element.setAttribute(marker, '');
-      registrations.set(element,show);
+      registrations.set(element,{show,tap});
     },
     recentTouch:()=>Date.now()<touchUntil,
     isPreviewHoldTriggered:(pointerId)=>!!(held&&held.triggered&&(pointerId==null||held.pointerId===pointerId)),

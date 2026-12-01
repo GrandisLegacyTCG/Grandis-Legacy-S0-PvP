@@ -21,6 +21,27 @@ const activeStage=document.querySelector('.active-card-stage');
 const turnBox=document.querySelector('.sidebar > .sidebox:first-child');
 const battleLogPanel=document.getElementById('battleLogPanel');
 const appRoot=document.querySelector('.app');
+const phonePrototype=()=>window.GL_PLATFORM?.isTouch?.()===true;
+const phoneSidebarToggle=document.createElement('button');phoneSidebarToggle.type='button';phoneSidebarToggle.className='gl-phone-sidebar-toggle';phoneSidebarToggle.textContent='☰';phoneSidebarToggle.setAttribute('aria-label','Open match sidebar');phoneSidebarToggle.setAttribute('aria-expanded','false');
+const phoneSidebarClose=document.createElement('button');phoneSidebarClose.type='button';phoneSidebarClose.className='gl-phone-sidebar-close';phoneSidebarClose.textContent='×';phoneSidebarClose.setAttribute('aria-label','Close match sidebar');
+const phoneFullscreenButton=document.createElement('button');phoneFullscreenButton.type='button';phoneFullscreenButton.className='gl-phone-fullscreen';phoneFullscreenButton.hidden=true;phoneFullscreenButton.textContent='⛶';phoneFullscreenButton.setAttribute('aria-label','Enter fullscreen');
+const phoneSidebarBackdrop=document.createElement('div');phoneSidebarBackdrop.className='gl-phone-sidebar-backdrop';phoneSidebarBackdrop.setAttribute('aria-hidden','true');
+if(phonePrototype()){
+ sidebar.id=sidebar.id||'glMatchSidebar';phoneSidebarToggle.setAttribute('aria-controls',sidebar.id);nextBtn.parentElement.appendChild(phoneSidebarToggle);appRoot.appendChild(phoneSidebarBackdrop);sidebar.append(phoneFullscreenButton,phoneSidebarClose);sidebar.inert=true;sidebar.setAttribute('aria-hidden','true');
+}
+const phoneAbilityOverlay=document.createElement('div');phoneAbilityOverlay.className='gl-phone-ability-overlay';
+function abilityConfirmationMarkup(titleId,extraClass=''){
+  return '<section class="gl-phone-ability-panel '+extraClass+'" role="dialog" aria-modal="true" aria-labelledby="'+titleId+'"><header><h2 id="'+titleId+'"></h2><div class="gl-phone-ability-kind"></div></header><div class="gl-phone-ability-body"><img alt=""><div class="gl-phone-ability-copy"><p class="gl-phone-ability-description"></p><p class="gl-phone-ability-question"></p></div></div><footer class="gl-phone-ability-actions"><button type="button" class="gl-phone-ability-no">NO</button><button type="button" class="gl-phone-ability-yes">YES</button></footer></section>';
+}
+phoneAbilityOverlay.innerHTML=abilityConfirmationMarkup('glPhoneAbilityTitle');
+let phoneAbilityConfirmation=null;
+// A non-blocking view of the existing Response Window. It has no independent
+// choice state. PASS lives in the original phase action, not this notification.
+const touchResponseOverlay=document.createElement('div');touchResponseOverlay.className='gl-touch-response-overlay';
+touchResponseOverlay.innerHTML='<section class="gl-touch-response-panel" role="region" aria-label="Response Window"><div class="gl-touch-response-body"><div class="gl-touch-response-content"><img alt="" hidden><div class="gl-touch-response-copy"><h2></h2><strong class="gl-touch-response-damage"></strong><p class="gl-touch-response-modifier" hidden></p><p class="gl-touch-response-effect"></p></div></div></div></section>';
+let touchResponseKey='',touchResponseSignature='';
+
+document.body.append(phoneAbilityOverlay,touchResponseOverlay);
 const soundBtn=document.getElementById('glSoundButton');
 const soundControl=document.getElementById('glSoundControl');
 const soundPanel=document.getElementById('glSoundPanel');
@@ -33,7 +54,7 @@ const payBtn=document.createElement('button');payBtn.className='gl-pay-button';p
 const focusDimmer=document.createElement('div');focusDimmer.className='gl-focus-dimmer';focusDimmer.setAttribute('aria-hidden','true');appRoot.appendChild(focusDimmer);
 const responseRouteGuide=document.createElement('div');responseRouteGuide.className='gl-response-route-guide';responseRouteGuide.setAttribute('aria-live','polite');responseRouteGuide.setAttribute('aria-hidden','true');BF.appendChild(responseRouteGuide);
 const centerFocusBackdrop=document.createElement('div');centerFocusBackdrop.className='gl-center-focus-backdrop';centerFocusBackdrop.setAttribute('aria-hidden','true');document.body.appendChild(centerFocusBackdrop);
-const centerChoiceStage=document.createElement('div');centerChoiceStage.className='gl-center-choice-stage';centerChoiceStage.setAttribute('aria-hidden','true');centerChoiceStage.innerHTML='<div class="gl-center-choice-copy"><h2 class="gl-center-choice-title"></h2><p class="gl-center-choice-helper"></p><strong class="gl-center-choice-status"></strong></div><div class="gl-center-choice-cards"></div><div class="gl-center-choice-actions"></div>';document.body.appendChild(centerChoiceStage);
+const centerChoiceStage=document.createElement('div');centerChoiceStage.className='gl-center-choice-stage';centerChoiceStage.setAttribute('aria-hidden','true');centerChoiceStage.innerHTML='<div class="gl-center-choice-copy"><h2 class="gl-center-choice-title"></h2><p class="gl-center-choice-helper"></p><strong class="gl-center-choice-status"></strong></div><div class="gl-center-choice-cards"></div><div class="gl-center-choice-actions"></div>';document.body.appendChild(centerChoiceStage);centerChoiceStage.insertAdjacentHTML('beforeend',abilityConfirmationMarkup('glStonebloodAbilityTitle','gl-stoneblood-panel'));
 const battlefieldHoverPreview=document.createElement('div');battlefieldHoverPreview.className='gl-battlefield-hover-preview';battlefieldHoverPreview.setAttribute('aria-hidden','true');const battlefieldHoverImg=document.createElement('img');battlefieldHoverPreview.appendChild(battlefieldHoverImg);document.body.appendChild(battlefieldHoverPreview);
 const matchTimer=document.getElementById('matchTimer');
 const swapLayer=document.createElement('div');swapLayer.className='gl-swap-layer';BF.appendChild(swapLayer);
@@ -393,11 +414,97 @@ function promoteTemporaryCardPreview(active){
   if(active&&active.parentElement===document.body)document.body.appendChild(active);
 }
 let battlefieldHoverSource=null;
+let phoneSidebarDecisionKey='';
+function phoneSidebarOpen(){return appRoot.classList.contains('gl-phone-sidebar-open');}
+function setPhoneSidebar(open){
+ if(!phonePrototype())return;
+ appRoot.classList.toggle('gl-phone-sidebar-open',!!open);sidebar.inert=!open;sidebar.setAttribute('aria-hidden',String(!open));phoneSidebarToggle.setAttribute('aria-expanded',String(!!open));
+ hideBattlefieldHoverPreview();hideSidebarHoverPreview();hideModalHoverPreview();
+ if(!open){sidebar.classList.remove('history-open','battlelog-open');if(soundPanel)soundPanel.hidden=true;soundBtn?.setAttribute('aria-expanded','false');}
+}
+function syncPhoneFullscreenButton(){
+ if(!phonePrototype())return;const root=document.documentElement;
+ const show=((typeof root.requestFullscreen==='function'&&document.fullscreenEnabled!==false)||(typeof root.webkitRequestFullscreen==='function'&&document.webkitFullscreenEnabled!==false))&&!document.fullscreenElement&&!document.webkitFullscreenElement;
+ phoneFullscreenButton.hidden=!show;sidebar.classList.toggle('gl-phone-can-fullscreen',show);
+}
+function initPhoneSidebar(){
+ if(!phonePrototype())return;
+ phoneSidebarToggle.onclick=()=>setPhoneSidebar(!phoneSidebarOpen());phoneSidebarClose.onclick=()=>{setPhoneSidebar(false);phoneSidebarToggle.focus({preventScroll:true});};phoneSidebarBackdrop.onclick=()=>setPhoneSidebar(false);
+ phoneFullscreenButton.onclick=async()=>{try{const root=document.documentElement,request=root.requestFullscreen||root.webkitRequestFullscreen;if(request)await request.call(root);}catch(_){}finally{syncPhoneFullscreenButton();}};
+ for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,syncPhoneFullscreenButton);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&phoneSidebarOpen()&&!document.querySelector('.gl-card-review-overlay.open,.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open,.gl-exp-inspector-overlay.open,.gl-played-detail-overlay.open,.gl-result-overlay.open'))setPhoneSidebar(false);});
+ syncPhoneFullscreenButton();
+}
+function phonePreviewSourceVisible(source){const img=source?.matches?.('img')?source:source?.querySelector?.('img');return !!(source?.isConnected&&img?.getAttribute('src')&&!img.closest('.gl-presentation-hidden,.gl-draw-reservation-slot,.gl-blind-shard-layout,[inert]')&&!img.closest('[data-gl-blind="1"],[data-gl-hand-card-id="__HIDDEN_CARD_BACK__"],[data-gl-opponent-hidden="1"]'));}
+function phoneBlockingOverlay(ignoreAbility=false){return (!ignoreAbility&&phoneAbilityOverlay.classList.contains('open'))||!!document.querySelector('.gl-lobby-overlay.open,.gl-coin-overlay.open,.gl-result-overlay.open,.gl-card-review-overlay.open,.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open,.gl-exp-inspector-overlay.open,.gl-played-detail-overlay.open,.gl-progression-overlay.open,.gl-touch-action-popup.open:not(.gl-action-guiding)');}
+
+function phoneAbilityContext(s,lane){
+  const h=sideHeroes(s,'PLAYER')?.[lane];
+  const n=window.GL_S0_PVP_NETWORK?.state;
+  return JSON.stringify([n?.revision,n?.seat,s?.turn,s?.phase,s?.round,s?.turnNumber,s?.gameOver,heroImageId(h),s?.pending||null,s?.responseWindow||null]);
+}
+function closePhoneAbilityConfirmation(restoreFocus=false){
+  const old=phoneAbilityConfirmation;phoneAbilityConfirmation=null;phoneAbilityOverlay.classList.remove('open');
+  if(restoreFocus&&old?.button?.isConnected)old.button.focus({preventScroll:true});
+}
+function phoneAbilityStillCurrent(s=st()){
+  const c=phoneAbilityConfirmation,n=window.GL_S0_PVP_NETWORK?.state;
+  return !!(c&&n?.connected&&n.role==='player'&&n.status==='started'&&!n.inflight&&n.lastImportedRevision===n.revision&&c.ws===n.ws&&s&&!s.gameOver&&!lobbyIsOpen&&c.button.isConnected&&!c.button.disabled&&
+    phoneAbilityContext(s,c.lane)===c.context&&!phoneBlockingOverlay(true)&&!phoneSidebarOpen());
+}
+// Presentation-only: omit an already-satisfied activation-phase prefix.
+// Preserve effect duration, cost, target conditions and non-phase triggers.
+function compactAbilityDescription(text){
+  const original=String(text||'').trim();
+  const compact=original.replace(/^During (?:your |the |this )?(?:Draw|Deploy|Battle|Reform|End) Phase,\s*(?:you may\s+)?/i,'');
+  return compact===original||!compact?original:compact.charAt(0).toUpperCase()+compact.slice(1);
+}
+function openPhoneAbilityConfirmation(button,action,hero,lane){
+  const s=st();const n=window.GL_S0_PVP_NETWORK?.state;if(!n?.connected||n.role!=='player'||n.status!=='started'||n.inflight||n.revision!==n.lastImportedRevision||!s||s.gameOver||phoneBlockingOverlay()||phoneSidebarOpen()||phoneAbilityConfirmation||button.disabled)return;
+  hideBattlefieldHoverPreview();hideSidebarHoverPreview();hideModalHoverPreview();closeHeroActionTip();closeMobileStatusTip();
+  const kind=action.kind==='racial'?'Racial Trait':'Class Ability';
+  const description=action.tooltip||heroActionHelp(action.kind,hero)||'Review the ability on this Hero card before activating it.';
+  phoneAbilityConfirmation={button,action,lane,ws:n.ws,context:phoneAbilityContext(s,lane)};
+  phoneAbilityOverlay.querySelector('h2').textContent=action.label;
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-kind').textContent=kind;
+  const image=phoneAbilityOverlay.querySelector('img');setPvpNoticeArtwork(image,heroImageId(hero));image.alt=cv(heroImageId(hero))?.name||'Hero card';
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-description').textContent=compactAbilityDescription(description);
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-question').textContent='Activate '+action.label+'?';
+  phoneAbilityOverlay.classList.add('open');
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-no').focus({preventScroll:true});
+}
+function confirmPhoneAbility(){
+  if(!phoneAbilityStillCurrent()){closePhoneAbilityConfirmation();return;}
+  const c=phoneAbilityConfirmation,s=st();
+  // Refresh the legal action list before using the original intent. A removed
+  // or changed button cannot commit a stale choice or response index.
+  const laneEl=uiLaneElement('PLAYER',c.lane);
+  if(!laneEl){closePhoneAbilityConfirmation();return;}
+  renderHeroActions(laneEl,'PLAYER',c.lane,s);
+  if(!phoneAbilityStillCurrent(st())){closePhoneAbilityConfirmation();return;}
+  closePhoneAbilityConfirmation();c.action.fn();
+}
+function setPvpNoticeArtwork(img,id){
+  if(!id||!cv(id)){img.hidden=true;img.removeAttribute('src');return;}
+  img.hidden=false;glPvpStableHeroArtwork(img,art(id),'/pvp/assets/ui/back-main.webp');
+}
+function initAbilityControls(){
+  window.addEventListener('gl-phone-hand-drag-start',hideBattlefieldHoverPreview);
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-no').onclick=()=>closePhoneAbilityConfirmation(true);
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-yes').onclick=confirmPhoneAbility;
+  phoneAbilityOverlay.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePhoneAbilityConfirmation(true);}
+    if(e.key==='Tab'){const buttons=[...phoneAbilityOverlay.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);e.preventDefault();buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus();}
+  });
+  for(const event of ['gl-pvp-intent-error','gl-pvp-local-choice-reset'])window.addEventListener(event,()=>{closePhoneAbilityConfirmation();centerChoiceRenderSig='';resetCenterChoiceVisualState();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)closePhoneAbilityConfirmation();});
+}
+
 function isPvpMobilePreviewStage(){
   const c=document.documentElement.classList;
   return c.contains('gl-adaptive-stage')&&c.contains('gl-pvp-mobile-gameplay')&&!c.contains('gl-mobile-landscape-stage');
 }
-function registerPvpMobileCardHold(element,show){window.GL_MOBILE_PREVIEW_HOLD?.bind(element,show)}
+function registerPvpMobileCardHold(element,show,tap){window.GL_MOBILE_PREVIEW_HOLD?.bind(element,show,tap)}
 function normalizePvpPortraitCardPreview(layer){
   const cls=document.documentElement.classList;
   if(!isPvpMobilePreviewStage()||!layer)return false;
@@ -493,6 +600,16 @@ function placeMobileBattlefieldPreview(kind,anchor,layer){
   normalizePvpPortraitCardPreview(layer);
   const met=mobilePreviewMetrics(true),ar=mobilePopupLogicalRect(anchor);
   if(!ar)return false;
+  if(phonePrototype()&&layer===battlefieldHoverPreview){
+    const opponent=kind==='opponentShard'||!!anchor.closest('.opponent-field,.hand.top');
+    const phase=mobilePopupLogicalRect(BF.querySelector('.phase'));
+    const W=met.logicalW,H=met.logicalH,scale=Math.max(.001,parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale'))||1),g=6/scale;
+    const half=Math.max(1,Math.min(phase?.top??H/2,H-(phase?.bottom??H/2))-20);
+    const width=Math.max(1,Math.min(half*1.50*5/7,W-2*g,(H-2*g)*5/7));
+    const height=width*7/5;
+    for(const [k,v] of Object.entries({x:opponent?W-g-width:g,y:opponent?H-g-height:g,width,height}))layer.style.setProperty('--gl-field-preview-'+k,v+'px');
+    return true;
+  }
   const dock=mobilePreviewPlacement(met.logicalW-met.width-met.gap,
     (met.logicalH-met.height)/2,met);
   const hero=kind==='hero',mana=kind==='shard'||kind==='opponentShard',hand=kind==='hand';
@@ -561,13 +678,16 @@ function pvpMouseHoverEvent(e){
 }
 function bindBattlefieldPreview(img,kind,anchor){
   if(!img)return;const key='glBattlefieldPreview'+String(kind||'card');if(img.dataset[key]==='1')return;img.dataset[key]='1';
-  const show=()=>{if(anchor?.dataset?.glBlind==='1'||backgroundPreviewSuppressed(anchor||img))return;promoteTemporaryCardPreview(battlefieldHoverPreview);battlefieldHoverSource=img;battlefieldHoverPreview.classList.toggle('is-hero',kind==='hero');battlefieldHoverImg.src=img.src;placeBattlefieldHoverPreview(kind,anchor||img);battlefieldHoverPreview.classList.add('open');battlefieldHoverPreview.setAttribute('aria-hidden','false')};
+  const show=()=>{if(anchor?.dataset?.glBlind==='1'||backgroundPreviewSuppressed(anchor||img)||!phonePreviewSourceVisible(img)||(phonePrototype()&&phoneSidebarOpen()))return;promoteTemporaryCardPreview(battlefieldHoverPreview);battlefieldHoverSource=img;battlefieldHoverPreview.classList.toggle('is-hero',kind==='hero');battlefieldHoverImg.src=img.src;placeBattlefieldHoverPreview(kind,anchor||img);battlefieldHoverPreview.classList.add('open');battlefieldHoverPreview.setAttribute('aria-hidden','false')};
   img.addEventListener('mouseenter',e=>{if(pvpMouseHoverEvent(e))show()});
   img.addEventListener('mousemove',e=>{if(pvpMouseHoverEvent(e)&&battlefieldHoverSource===img&&!backgroundPreviewSuppressed(anchor||img))placeBattlefieldHoverPreview(kind,anchor||img)});
   img.addEventListener('mouseleave',e=>{if(pvpMouseHoverEvent(e)&&battlefieldHoverSource===img)hideBattlefieldHoverPreview()});
-  // A touch tap still selects normally. Only a 400ms hold can inspect a
-  // visible card; the donor controller prevents a hold from firing its click.
-  registerPvpMobileCardHold(img,show);
+  registerPvpMobileCardHold(img,show,()=>{
+    if(!phonePrototype()||!phonePreviewSourceVisible(img)||phoneSidebarOpen()||(phoneBlockingOverlay()&&!(kind==='hand'&&choiceOverlay.classList.contains('gl-choice-to-hand'))))return;
+    const target=anchor||img;
+    if(['hero','shard','opponentShard'].includes(kind)&&typeof target.onclick==='function')return;
+    if(battlefieldHoverSource===img&&battlefieldHoverPreview.classList.contains('open'))hideBattlefieldHoverPreview();else show();
+  });
 }
 function formatMatchTime(ms){const total=Math.max(0,Math.floor(Number(ms||0)/1000)),m=Math.floor(total/60),sec=total%60;return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')}
 function updateMatchTimer(){if(!matchTimer)return;const elapsed=matchStartedAt?(matchStoppedElapsed||Date.now()-matchStartedAt):0;matchTimer.textContent=formatMatchTime(elapsed);matchTimer.setAttribute('aria-label','Match time '+matchTimer.textContent)}
@@ -677,13 +797,14 @@ function placeModalHoverPreview(anchor){
   top=Math.max(g,Math.min(top,vh-h-g));
   modalHoverPreview.style.left=Math.round(left)+'px';modalHoverPreview.style.top=Math.round(top)+'px';
 }
+function togglePvpChoicePreview(img,show){if(!phonePreviewSourceVisible(img))return;if(pvpModalPreviewSource===img&&modalHoverPreview.classList.contains('open'))hideModalHoverPreview();else show();}
 function bindModalPreview(img){
   if(!img||img.dataset.glModalPreviewBound==='1')return;img.dataset.glModalPreviewBound='1';
   const show=()=>{if(backgroundPreviewSuppressed(img))return;pvpModalPreviewSource=img;promoteTemporaryCardPreview(modalHoverPreview);modalHoverPreview.classList.remove('is-context-hero');modalHoverImg.src=img.src;placeModalHoverPreview(img);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
   img.addEventListener('mouseenter',e=>{if(pvpMouseHoverEvent(e))show()});
   img.addEventListener('mousemove',e=>{if(pvpMouseHoverEvent(e)&&!backgroundPreviewSuppressed(img))placeModalHoverPreview(img)});
   img.addEventListener('mouseleave',e=>{if(pvpMouseHoverEvent(e))hideModalHoverPreview()});
-  registerPvpMobileCardHold(img,show);
+  registerPvpMobileCardHold(img,show,()=>togglePvpChoicePreview(img,show));
 }
 function placeContextualModalHoverPreview(anchor,compactHero){
   if(!anchor||!modalHoverPreview)return;
@@ -796,7 +917,7 @@ function bindContextualModalPreview(img,cardId){
   img.addEventListener('mouseleave',e=>{if(pvpMouseHoverEvent(e)){modalHoverPreview.classList.remove('is-context-hero');hideModalHoverPreview()}});
   // Center-choice buttons own their gesture. List images and other inspectable
   // cards use the same donor hold controller with no click-side effects.
-  if(!img.closest('.gl-center-choice-card'))registerPvpMobileCardHold(img,show);
+  if(!img.closest('.gl-center-choice-card'))registerPvpMobileCardHold(img,show,img.closest('.gl-exp-inspector-card')?undefined:()=>togglePvpChoicePreview(img,show));
 }
 function bindChoicePreview(img,cardId,mode){
   // Preview behavior follows the candidate zone, never the action/caller type.
@@ -1098,6 +1219,7 @@ function openInspectCards(title,ids,instruction,previewMode='contextual'){
   inspectState={title,ids:(ids||[]).filter(Boolean),instruction:instruction||'',previewMode};modalRenderKey='';renderInspectModal();
 }
 function closeInspectModal(){resetCollectionPopup();hideModalHoverPreview();inspectState=null;activeModalType='';modalRenderKey='';choiceOverlay.classList.remove('open','gl-choice-main-deck-preview')}
+choiceOverlay.addEventListener('click',e=>{if(e.target===choiceOverlay&&activeModalType==='inspect'&&inspectState&&!st()?.pending){e.preventDefault();e.stopPropagation();closeInspectModal();}});
 function renderInspectModal(){
   if(!inspectState)return;
   choiceOverlay.classList.remove('gl-choice-main-deck-preview');choiceOverlay.classList.add('open','gl-collection-popup');activeModalType='inspect';
@@ -1303,7 +1425,7 @@ function s0PvpCoinRelease(){coinOverlay.classList.remove('open','gl-pvp-coin-res
 window.GL_S0_RC32_PVP_COIN={showChoice:s0PvpCoinChoice,showResult:s0PvpCoinResult,release:s0PvpCoinRelease};
 const rc44SeenFeedback=new Set();
 function resetRc44FeedbackHistory(board){E()?.resetBattleFeedback?.();rc44SeenFeedback.clear();for(const e of board?.pvpRc44FeedbackEvents||[])if(e?.id&&!e.await_cleanse)rc44SeenFeedback.add(e.id);}
-function resetPresentationState(){resetRc44FeedbackHistory(null);glPresentationEpoch++;for(const batch of [...glTrialReturnBatches])batch.cancel();glTrialHandFlightKeys.clear();if(expInspectorOverlay.classList.contains('open'))closeExpInspector();document.querySelectorAll('.gl-mana-loss-notice').forEach(el=>el.remove());pvpDeferredRankTransitions.length=0;pvpDeferredExpReturns.length=0;pvpPresentedExpReturnIds.clear();pvpPendingAttackVisual=null;pvpSeenCombatCommitIds.clear();seenCounterMessages.clear();shownCompletedCounterChains.clear();clearTimeout(counterChainHoldTimer);counterChainBanner.replaceChildren();counterChainBanner.classList.remove('show');seenRacialMessages.clear();seenPlayedActionEvents.clear();seenDiscardNotifications.clear();pvpSeenHealingResultKeys.clear();presentationNoticeQueue.length=0;presentationNoticeActive=false;clearTimeout(counterBannerTimer);counterBanner.classList.remove('show','is-racial','is-mana');counterBanner.style.removeProperty('--gl-notice-duration');presentationPrimed=false;previousVisualState=null;seenPresentationEvents.clear();resolvedHistory=[];historyKnown.clear();activeCardHold=null;glPendingDrawReservations.PLAYER.length=0;glPendingDrawReservations.AI.length=0;glHiddenCommittedDrawSlots.PLAYER.clear();glHiddenCommittedDrawSlots.AI.clear();glOpeningHiddenShardUids.clear();glExternalDrawSequence=Promise.resolve();glExternalManaDrawSequence=Promise.resolve();glExternallyPresentedShardUids.clear();resultShown=false;resultOverlay.classList.remove('open');syncMatchActionButton(null);closeLobbyProgression();resetMatchTimer()}
+function resetPresentationState(){setPhoneSidebar(false);resetRc44FeedbackHistory(null);glPresentationEpoch++;for(const batch of [...glTrialReturnBatches])batch.cancel();glTrialHandFlightKeys.clear();if(expInspectorOverlay.classList.contains('open'))closeExpInspector();document.querySelectorAll('.gl-mana-loss-notice').forEach(el=>el.remove());pvpDeferredRankTransitions.length=0;pvpDeferredExpReturns.length=0;pvpPresentedExpReturnIds.clear();pvpPendingAttackVisual=null;pvpSeenCombatCommitIds.clear();seenCounterMessages.clear();shownCompletedCounterChains.clear();clearTimeout(counterChainHoldTimer);counterChainBanner.replaceChildren();counterChainBanner.classList.remove('show');seenRacialMessages.clear();seenPlayedActionEvents.clear();seenDiscardNotifications.clear();pvpSeenHealingResultKeys.clear();presentationNoticeQueue.length=0;presentationNoticeActive=false;clearTimeout(counterBannerTimer);counterBanner.classList.remove('show','is-racial','is-mana');counterBanner.style.removeProperty('--gl-notice-duration');presentationPrimed=false;previousVisualState=null;seenPresentationEvents.clear();resolvedHistory=[];historyKnown.clear();activeCardHold=null;glPendingDrawReservations.PLAYER.length=0;glPendingDrawReservations.AI.length=0;glHiddenCommittedDrawSlots.PLAYER.clear();glHiddenCommittedDrawSlots.AI.clear();glOpeningHiddenShardUids.clear();glExternalDrawSequence=Promise.resolve();glExternalManaDrawSequence=Promise.resolve();glExternallyPresentedShardUids.clear();resultShown=false;resultOverlay.classList.remove('open');syncMatchActionButton(null);closeLobbyProgression();resetMatchTimer()}
 function startMatchFromLobby(){
   lobbyErrorText='';const r=E().prepareLocalMatch?.();if(!r?.ok){lobbyErrorText=r?.error||'Could not start match.';renderLobby();return}
   resetPresentationState();lobbyIsOpen=false;lobbyOverlay.classList.remove('open');appRoot?.classList.add('gl-lobby-hidden');renderCoinChoice();
@@ -1381,7 +1503,7 @@ function flyBetween(src,fromEl,toEl,duration=380,onFinish,playSound=true,ghost=f
   im.src=src;im.alt='';if(reveal)flyer.appendChild(im);
   if(ghost)flyer.style.opacity='.55';flyer.style.left=fr.left+'px';flyer.style.top=fr.top+'px';flyer.style.width=fr.width+'px';flyer.style.height=fr.height+'px';animationLayer.appendChild(flyer);
   if(playSound)E()?.playCardMotionSound?.();
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{flyer.style.transition='transform '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease';flyer.style.transform='translate('+(tr.left-fr.left)+'px,'+(tr.top-fr.top)+'px)';flyer.style.width=tr.width+'px';flyer.style.height=tr.height+'px';flyer.style.opacity=ghost?'.42':'.88'}));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{flyer.style.transition='left '+duration+'ms cubic-bezier(.2,.75,.2,1),top '+duration+'ms cubic-bezier(.2,.75,.2,1),opacity '+duration+'ms ease,width '+duration+'ms ease,height '+duration+'ms ease';flyer.style.left=tr.left+'px';flyer.style.top=tr.top+'px';flyer.style.width=tr.width+'px';flyer.style.height=tr.height+'px';flyer.style.opacity=ghost?'.42':'.88'}));
   if(reveal){
     const half=Math.max(35,Math.min(65,Math.round(duration*.17))),start=Math.max(25,Math.round(duration*.38));
     const launchedAt=performance.now();
@@ -2320,7 +2442,7 @@ function clearStaleResponseRoute(s){
 function beginDropResponse(index,cardId,side,lane,revision){
   const n=window.GL_S0_PVP_NETWORK?.state,s=st(),rw=s?.responseWindow,live=n?.snapshot?.appState;
   if(!responseRouteFrame(s)||uiResponseSourceChoice||n.revision!==revision||side!=='PLAYER'||
-     rw.kind!=='incoming_attack'||rw.target_side!==side||rw.target_lane!==lane||
+     !['incoming_attack','incoming_ability_damage'].includes(rw.kind)||rw.target_side!==side||rw.target_lane!==lane||
      (s.pending&&s.pending.type!=='response_window')||s.playerHand?.[index]!==cardId||
      live?.playerHand?.[index]!==cardId||live.responseWindow?.target_side!==side||live.responseWindow?.target_lane!==lane||
      live.responseWindow?.kind!==rw.kind||live.responseWindow?.card_id!==rw.card_id||
@@ -2329,6 +2451,21 @@ function beginDropResponse(index,cardId,side,lane,revision){
   const options=responseOptionsForHand(rw,index).filter(i=>rw.options[i].card_id===cardId);
   if(!options.length)return false;
   beginResponseFromHand(index,options);return true;
+}
+function beginDropEffectTribute(index,cardId,side,lane,revision,choiceIndex,token){
+  const n=window.GL_S0_PVP_NETWORK?.state,s=st(),p=s?.pending,live=n?.snapshot?.appState?.pending;
+  if(!n?.connected||n.role!=='player'||n.status!=='started'||n.inflight||n.revision!==revision||n.lastImportedRevision!==revision||s?.gameOver||s?.turn!=='PLAYER'||s.responseWindow||side!=='PLAYER'||
+     live?.decision_side!=='PLAYER'||live.type!=='card_search_choice'||live.zone!=='hand'||live.source_card_id!=='S0-EVT-004'||live.resolve_to!=='source_exp'||live.multi_select||
+     (live.host_side||live.source_side||live.side)!==side||(live.host_lane||live.source_lane)!==lane||String(live.commit_token||'')!==token||String(p?.commit_token||'')!==token||
+     s.playerHand?.[index]!==cardId||n.snapshot.appState.playerHand?.[index]!==cardId||live.candidates?.[choiceIndex]?.hand_index!==index||live.candidates?.[choiceIndex]?.card_id!==cardId)return false;
+  const selected=intent('selectCardSearchChoice',[choiceIndex]);
+  if(!selected?.ok||!selected.local||n.revision!==revision||n.inflight)return false;
+  const next=st()?.pending;
+  if(!directTributeHeroReady(next,side,lane)||selectedChoiceIndex(next)!==choiceIndex||String(next.commit_token||'')!==token)return false;
+  // The network adapter sends one atomic commit with exact candidate indices.
+  const result=intent('handleChoiceConfirm',[]);
+  if(result?.ok){try{queueBattlefieldSourceExpMotion(next,lane)}catch{}return true;}
+  return false;
 }
 function responseChoiceLanes(s){
   const choice=uiResponseSourceChoice,rw=s?.responseWindow;
@@ -2370,49 +2507,56 @@ function selectResponseRouteHero(side,lane){
 // Always present the single incoming Skill, not separate banners per Hero.
 // Formula inputs are viewer-safe values published by the server. Printed 0 or
 // nonprinted damage is never shown as a fake 0 -> X modifier transition.
-function pvpIncomingDamageWording(attack){
-  const amount=Math.max(0,Number(attack?.damage)||0);
-  const kind=String(attack?.damage_type||'Damage');
-  const type=/magical/i.test(kind)?'Magical':/physical/i.test(kind)?'Physical':kind;
-  const shown=n=>n+' '+type+(/damage/i.test(type)?'':' Damage');
-  const raw=attack?.base_damage??attack?.post?.printed_damage;
-  const printed=raw==null?NaN:Number(raw);
-  const base=Number.isFinite(printed)&&printed>0?printed:amount;
-  let wording=base!==amount?shown(base)+' → '+shown(amount):shown(amount);
-  const formula=attack?.damage_formula;
-  if(formula&&Number(formula.unit_damage)>0&&Number(formula.count)>0){
-    const computed=Math.max(0,Number(formula.scaled_damage)||0),label=String(formula.unit_label||'');
-    const expression=Number(formula.unit_damage)+' × '+Number(formula.count)+' '+label+' = '+shown(computed);
-    wording=expression+(computed!==amount?' → '+shown(amount):'');
-  }
-  return wording;
+function touchResponseWindowKey(s){
+  const rw=s?.responseWindow;
+  if(!rw||rw.response_owner!=='PLAYER'||s.gameOver)return '';
+  return JSON.stringify([rw.response_window_token||rw.commit_token||rw.card_played_chain_id||'',rw.kind,rw.card_id,rw.ability_id,rw.source_side,rw.source_lane,rw.target_side,rw.target_lane,rw.damage,rw.card_played_chain_target_step,s.round,s.phase,rw.options||[]]);
 }
-function renderPvpIncomingDamage(s){
-  if(window.GL_APP_MODE!=='PVP')return;
-  const ability=s?.responseWindow?.kind==='incoming_ability_damage'?s.responseWindow:null;
-  const attack=ability||findActiveAttackWindow(s);
-  let notice=document.getElementById('glPvpIncomingDamage');
-  if(!attack||!s?.responseWindow||(!attack.card_id&&!attack.ability_name)||!Number.isFinite(Number(attack.damage))){
-    notice?.classList.remove('show');return;
+function closeTouchResponse(){
+  touchResponseKey='';touchResponseSignature='';touchResponseOverlay.classList.remove('open');
+  document.body.classList.remove('gl-touch-response-active');
+  document.querySelectorAll('.gl-combat-card.gl-response-duplicate').forEach(el=>el.classList.remove('gl-response-duplicate'));
+}
+function renderTouchResponse(s){
+  const key=touchResponseWindowKey(s);
+  // Payment, source selection, mandatory choices, Review, Lobby and other
+  // existing dialogs own their own controls. Restore this view when their
+  // original Response Window resumes, never create a new window.
+  if(!key||lobbyIsOpen||uiResponseSourceChoice||
+     (s.pending&&s.pending.type!=='response_window')||!primary.classList.contains('gl-pass')||primary.disabled){closeTouchResponse();return;}
+  const rw=s.responseWindow;
+  // A missing presentation row must never remove the only legal PASS control.
+  const view=s.pvpResponsePresentation;
+  const info=view&&view.card_id===rw.card_id?view:{card_id:rw.card_id,name:rw.ability_name||cv(rw.card_id)?.name||'Incoming action',effect:'Review the incoming card.',damage:Number.isFinite(s.pvpRc44IncomingDamage)&&['incoming_attack','incoming_ability_damage'].includes(rw.kind)?s.pvpRc44IncomingDamage:null,damage_type:rw.damage_type||''};
+  const sig=JSON.stringify(info);
+  if(key!==touchResponseKey||sig!==touchResponseSignature){
+    touchResponseKey=key;touchResponseSignature=sig;
+    const img=touchResponseOverlay.querySelector('img');img.alt=info.name||'Incoming card';img.hidden=!phonePrototype()||!info.card_id;if(!img.hidden)setPvpNoticeArtwork(img,info.card_id);
+    touchResponseOverlay.querySelector('h2').textContent=info.name||'Incoming card';
+    const damage=touchResponseOverlay.querySelector('.gl-touch-response-damage');
+    damage.hidden=info.damage==null;damage.textContent=info.damage==null?'':(info.damage_summary||[info.damage,info.damage_type,'Damage'].filter(x=>x!==undefined&&x!==null&&x!=='').join(' '));
+    const modifier=touchResponseOverlay.querySelector('.gl-touch-response-modifier');modifier.textContent=info.modifier||'';modifier.hidden=!info.modifier;
+    const copy=touchResponseOverlay.querySelector('.gl-touch-response-effect');copy.textContent=info.effect||'';copy.hidden=!info.effect;copy.parentElement.scrollTop=0;
+
   }
-  const field=document.querySelector('.app .battlefield');if(!field)return;
-  if(!notice){
-    notice=document.createElement('div');notice.id='glPvpIncomingDamage';
-    notice.className='gl-conditional-attack gl-pvp-incoming-damage';
-    notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
-    const title=document.createElement('div');title.className='gl-conditional-attack-name';
-    const amount=document.createElement('div');amount.className='gl-conditional-attack-summary';
-    notice.append(title,amount);field.appendChild(notice);
-  }
-  const name=ability?(attack.ability_name||'Ability Damage'):(cv(attack.card_id)?.name||attack.card_id);
-  const wording=pvpIncomingDamageWording(Number.isFinite(s.pvpRc44IncomingDamage)?{...attack,damage:s.pvpRc44IncomingDamage}:attack);
-  const signature=[attack.card_id,wording].join('|');
-  if(notice.dataset.attackKey!==signature){
-    notice.dataset.attackKey=signature;
-    notice.children[0].textContent=name;
-    notice.children[1].textContent=wording;
-  }
-  notice.classList.add('show');
+  const rect=uiRect;
+  const field=rect(BF),phase=rect(BF.querySelector('.phase'));
+  if(!field||!phase||field.width<=0||phase.top<=field.top){closeTouchResponse();return;}
+  const touch=phonePrototype();
+  const inset=touch?8:Math.min(60,Math.max(8,(phase.top-field.top)*.14));
+  const band=Math.max(0,phase.top-field.top-inset-8);
+  const screenW=uiViewportSize().width;
+  const w=touch?Math.min(screenW-16,field.width*.76,1180):Math.min(screenW-16,640,screenW*.62);
+  const x=Math.max(8,field.left+(field.width-w)/2);
+  touchResponseOverlay.style.setProperty('--gl-touch-response-x',x+'px');
+  touchResponseOverlay.style.setProperty('--gl-touch-response-y',(field.top+inset)+'px');
+  touchResponseOverlay.style.setProperty('--gl-touch-response-w',w+'px');
+  touchResponseOverlay.style.setProperty('--gl-touch-response-h',band+'px');
+  touchResponseOverlay.classList.add('open');document.body.classList.add('gl-touch-response-active');
+  // Hide only the duplicated incoming card face, not its underlying action or arrow.
+  document.querySelectorAll('.gl-combat-card[data-response-card-id]').forEach(el=>el.classList.toggle('gl-response-duplicate',
+    !!info.card_id&&el.dataset.responseCardId===info.card_id&&el.dataset.responseSourceSide===String(rw.source_side||'')&&
+    (!rw.source_lane||el.dataset.responseSourceLane===String(rw.source_lane))));
 }
 function renderResponseRouteGuide(s){
   const choice=uiResponseSourceChoice,rw=s?.responseWindow;
@@ -2565,13 +2709,13 @@ function layoutAdaptiveHand(track,side){
   const n=cards.length;
   const left=Math.max(hr.left+8,player?(pool?.right||hr.left)+10:Math.max(identity?.right||hr.left,tokens?.right||hr.left)+10);
   const right=Math.min(hr.right-8,player?Math.min(identity?.left||hr.right,tokens?.left||hr.right)-10:(pool?.left||hr.right)-10);
-  const handFactor=document.documentElement.dataset.glFormFactor==='tablet'?.80:.75;
+  const handFactor=phonePrototype()?.90:.75;
   const span=Math.max(1,right-left),normal=(parseFloat(document.documentElement.style.getPropertyValue('--hero-base-w-logical'))||108)*handFactor;
   // Keep the old large size when space permits; reserve extra width for a raised card.
   const gap=4, width=Math.max(1,Math.min(normal,Math.floor((span-12-Math.max(0,n-1)*gap)/Math.max(1,n+0.08)*100)/100));
   const set=(k,v)=>{if(track.style.getPropertyValue(k)!==v)track.style.setProperty(k,v)};
   set('--gl-hand-left',(left-hr.left).toFixed(2)+'px');set('--gl-hand-space',span.toFixed(2)+'px');
-  set('--gl-fit-hand-w',width+'px');set('--gl-fit-hand-h',(width/0.68).toFixed(3)+'px');
+  set('--gl-fit-hand-w',width+'px');set('--gl-fit-hand-h',(width/(5/7)).toFixed(3)+'px');
   if(player)set('--gl-hand-action-scale',String(width/81));
   track.classList.toggle('gl-hand-dense',width<normal-.5);
   return true;
@@ -3033,6 +3177,35 @@ function closeCenterChoiceStage(){
   centerChoiceStage.querySelector('.gl-center-choice-cards').innerHTML='';centerChoiceStage.querySelector('.gl-center-choice-actions').innerHTML='';
   setCenterChoiceBodyMode('');
 }
+function renderStonebloodConfirmation(s,p){
+  const panel=centerChoiceStage.querySelector('.gl-stoneblood-panel');
+  const id=String(p.source_hero_card_id||s.playerHeroes?.[p.source_lane]?.card_id||'');
+  const n=window.GL_S0_PVP_NETWORK?.state,revision=n?.revision,ws=n?.ws,seat=n?.seat;
+  const identity='stoneblood|'+JSON.stringify([revision,seat,s.round,s.turn,s.phase,p]);
+  if(centerChoiceKey===identity&&centerChoiceRenderSig===identity)return;
+  centerChoiceKey=identity;centerChoiceRenderSig=identity;resetCenterChoiceVisualState();
+  const trait=E()?.getHeroActions?.('PLAYER',p.source_lane)?.components?.racialTrait;
+  const def=rawCardDef(id)?.racial_ability;
+  const printed=trait?.name==='Stoneblood'?trait.text:def?.name==='Stoneblood'?def.text:'';
+  panel.querySelector('h2').textContent='Stoneblood';
+  panel.querySelector('.gl-phone-ability-kind').textContent='Racial Trait';
+  panel.querySelector('.gl-phone-ability-description').textContent=compactAbilityDescription(printed||'When this Hero would be defeated, you may spend 1 Racial Token. If you do, this Hero remains on the field with 30 HP.');
+  panel.querySelector('.gl-phone-ability-question').textContent='Activate Stoneblood?';
+  const image=panel.querySelector('img');image.alt=cv(id)?.name||'Hero card';image.hidden=!id;if(id)setPvpNoticeArtwork(image,id);
+  const no=panel.querySelector('.gl-phone-ability-no'),yes=panel.querySelector('.gl-phone-ability-yes');
+  no.disabled=yes.disabled=false;
+  const choose=use=>{
+    const live=st();
+    const net=window.GL_S0_PVP_NETWORK?.state;
+    if(!net?.connected||net.role!=='player'||net.status!=='started'||net.inflight||net.lastImportedRevision!==revision||net.revision!==revision||net.ws!==ws||net.seat!==seat||centerChoiceBusy||!live||live.pending?.type!=='racial_stoneblood'||pendingOwner(live.pending)!=='PLAYER'||
+       'stoneblood|'+JSON.stringify([revision,seat,live.round,live.turn,live.phase,live.pending])!==identity)return;
+    centerChoiceBusy=true;no.disabled=yes.disabled=true;
+    const result=intent('resolveStonebloodChoice',[use]);
+    if(result?.ok===false){centerChoiceBusy=false;centerChoiceRenderSig='';}
+  };
+  no.onclick=()=>choose(false);yes.onclick=()=>choose(true);
+  no.focus({preventScroll:true});
+}
 function renderCenterChoiceStage(s){
   const p=s?.pending,mode=centerChoiceModeFor(s);
   // Generic card-search/Legacy modals own the shared hover preview while the
@@ -3049,6 +3222,7 @@ function renderCenterChoiceStage(s){
   centerChoiceStage.dataset.glActionPopup='1';
   centerChoiceStage.setAttribute('aria-hidden','false');
   const title=centerChoiceStage.querySelector('.gl-center-choice-title'),helper=centerChoiceStage.querySelector('.gl-center-choice-helper'),status=centerChoiceStage.querySelector('.gl-center-choice-status'),cardsHost=centerChoiceStage.querySelector('.gl-center-choice-cards'),actions=centerChoiceStage.querySelector('.gl-center-choice-actions');
+  if(mode==='stoneblood'){closePhoneAbilityConfirmation();renderStonebloodConfirmation(s,p);return;}
   let identity='',sig='',cards=[],selectedKeys=new Set(),clickableKeys=new Set(),titleText='',helperText='',statusText='',selectedTarget=null,otherTarget=null;
   const makeBtn=(text,cls,disabled,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.disabled=!!disabled;b.onclick=fn;actions.appendChild(b);return b};
 
@@ -3130,14 +3304,6 @@ function renderCenterChoiceStage(s){
     cards=id?[{key:id,front:art(id),back:'/pvp/assets/ui/back-main.webp',faceUp:true,selected:false,clickable:false,label:cv(id)?.name||id}]:[];
     selectedTarget=centerChoiceDestinationForZone('PLAYER','Main Deck');
     otherTarget=centerChoiceDestinationForZone('PLAYER','Hand');
-  }else if(mode==='stoneblood'){
-    const id=String(p.source_hero_card_id||s.playerHeroes?.[p.source_lane]?.card_id||'');
-    identity='stoneblood|'+String(p.source_lane||'')+'|'+id;
-    sig=identity;
-    titleText='STONEBLOOD — PREVENT DEFEAT';
-    helperText='Spend 1 Racial Token to prevent defeat and keep this Hero on the field with 30 HP.';
-    statusText='DEFEAT PENDING';
-    cards=id?[{key:id,front:art(id),back:'/pvp/assets/ui/back-main.webp',faceUp:true,selected:false,clickable:false,label:cv(id)?.name||id}]:[];
   }else if(mode==='pay'){
     const responsePay=p.type==='response_payment_choice',info=pvpManaInfo(s),plan=info?.plan||{},rawPool=info?.pool||s.playerManaPoolCards||[],pool=sortedShardPoolForDisplay(rawPool,'PLAYER'),spentUids=new Set((plan.selected_shard_uids||plan.shards?.map(x=>x.uid)||p.selected_shard_uids||[]).map(String)),cardId=responsePay?p.response_option?.card_id:p.card_id,cost=Number(responsePay?p.mana_cost:p.cost||0),discardNeed=Number(responsePay?p.required_discard_count||0:0),discardHave=Number(responsePay?pvpResponseDiscardIndices(p,s).length:0);
     identity='pay|'+(responsePay?'response':'normal')+'|'+pool.map(x=>x.uid).join('|')+'|'+String(cardId||'')+'|'+cost+'|'+String(p.action?.source_lane||p.response_option?.source_lane||'')+'|'+String(s.playerHeroes?.[p.action?.source_lane]?.card_id||'');
@@ -3313,9 +3479,6 @@ function renderCenterChoiceStage(s){
       if(committed?.ok&&current)void animateCenterChoiceIntoDeck(current,selectedTarget).catch(()=>{});
       if(!committed?.ok)resetCenterChoiceVisualState();
     });
-  }else if(mode==='stoneblood'){
-    makeBtn('DECLINE & CONTINUE DEFEAT','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('resolveStonebloodChoice',[false])});
-    makeBtn('SPEND 1 TOKEN & STAY AT 30 HP','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('resolveStonebloodChoice',[true])});
   }else if(mode==='pay'){
     const responsePay=p.type==='response_payment_choice',localInfo=pvpManaInfo(s),discardReady=!responsePay||pvpResponseDiscardIndices(p,s).length===Number(p.required_discard_count||0),planReady=!!localInfo?.plan?.ok;
     cardsHost.querySelectorAll('.gl-center-choice-card.is-clickable').forEach(c=>c.onclick=()=>{if(centerChoiceBusy)return;intent(responsePay?'toggleResponseManaShardChoice':'toggleManaShardPaymentChoice',[c.dataset.choiceUid])});
@@ -3483,6 +3646,19 @@ function closeExpInspector(){
   const candidate=button?.isConnected?button:restore;
   if(candidate?.isConnected&&typeof candidate.focus==='function')candidate.focus({preventScroll:true});
 }
+function fitTouchExpInspector(){
+  if(!phonePrototype()||!expInspectorOverlay.classList.contains('open'))return;
+  const host=expInspectorOverlay.querySelector('.gl-exp-inspector-list'),tiles=[...host.querySelectorAll('.gl-exp-inspector-card')];
+  if(!tiles.length||host.clientHeight<1)return;
+  const css=getComputedStyle(host),n=v=>parseFloat(v)||0;
+  const usable=host.clientHeight-n(css.paddingTop)-n(css.paddingBottom);
+  const chrome=Math.max(...tiles.map(tile=>Math.max(0,tile.offsetHeight-(tile.querySelector('img')?.offsetHeight||0))));
+  // One complete row where feasible; extra cards remain scrollable. A short
+  // display scrolls the list, not the fixed heading/footer or CLOSE control.
+  const cap=Math.max(48,Math.floor(usable-chrome-8));
+  const value=cap+'px';if(host.style.getPropertyValue('--gl-exp-art-cap')!==value)host.style.setProperty('--gl-exp-art-cap',value);
+}
+
 function renderExpInspector(){
   const loc=expInspectorLocation;if(!loc)return;
   expInspectorOverlay.querySelector('.gl-exp-inspector-foot').textContent=isPvpMobilePreviewStage()?'Hold to enlarge; tap for full Card Review.':'Hover to enlarge; click for full Card Review.';
@@ -3491,7 +3667,7 @@ function renderExpInspector(){
   const ids=Array.isArray(h.exp_cards)?h.exp_cards.slice():[],total=Math.max(0,Math.floor(Number(h.exp_total)||0));
   const data=ids.map(id=>({id:String(id),view:cv(id)}));
   const sig=JSON.stringify([loc.side,loc.lane,heroImageId(h),total,ids]);
-  if(sig===expInspectorSignature)return;expInspectorSignature=sig;
+  if(sig===expInspectorSignature)return;expInspectorSignature=sig;requestAnimationFrame(fitTouchExpInspector);
   const heroName=cv(heroImageId(h))?.name||heroImageId(h)||'Hero';
   expInspectorOverlay.querySelector('#glExpInspectorTitle').textContent=(loc.side==='PLAYER'?'YOUR':'OPPONENT')+' '+loc.lane+' - '+heroName;
   const attachedTotal=data.reduce((sum,x)=>sum+(x.view?.isUltimate?200:100),0);
@@ -3520,7 +3696,7 @@ function openExpInspector(side,lane){
   const hero=sideHeroes(st(),side)?.[lane];if(!hero||hero.legacy_mode)return false;
   hideModalHoverPreview();
   expInspectorReturnFocus=document.activeElement;expInspectorLocation={side,lane};expInspectorSignature='';
-  renderExpInspector();expInspectorOverlay.classList.add('open');
+  renderExpInspector();expInspectorOverlay.classList.add('open');requestAnimationFrame(fitTouchExpInspector);
   expInspectorOverlay.querySelector('.gl-exp-inspector-close')?.focus({preventScroll:true});
   return true;
 }
@@ -3574,6 +3750,7 @@ function renderHero(side,lane,h,s){
     hp.style.setProperty('--hp-ratio',String(hpPct/100));
     const hpLabel=Math.round(hpNow)+'/'+Math.round(hpMax);
     if(!hp.querySelector('.gl-hp-track'))hp.innerHTML='<span class="gl-hp-text"></span><span class="gl-hp-track"><span class="gl-hp-fill"></span></span>';hp.querySelector('.gl-hp-text').textContent=hpLabel;
+    if(phonePrototype()){hp.setAttribute('aria-label','HP '+hpLabel);if(!hp.dataset.glTouchHpBound){hp.dataset.glTouchHpBound='1';hp.addEventListener('click',e=>{if(typeof laneEl.onclick==='function'||phoneBlockingOverlay()||phoneSidebarOpen())return;e.stopPropagation();if(heroActionTipOwner===hp)closeHeroActionTip(hp);else showHeroActionTip(hp,'HP',hp.querySelector('.gl-hp-text')?.textContent||'');});}}
   }
   // v2.13: the existing lower-left EXP label becomes a public EXP inspector
   // button. Keep the same location and hide it for 0 EXP or Legacy, as before.
@@ -3957,7 +4134,7 @@ function renderHeroActions(laneEl,side,lane,s){
   const w=document.createElement('div');w.className='gl-hero-actions';w.dataset.glSig=sig;
   items.forEach(x=>{const b=document.createElement('button');b.type='button';b.className='gl-hero-action'+(x.responseReady?' gl-response-ready':'');const icon=heroActionIconSrc(x.kind,hero);if(icon){b.classList.add('gl-hero-action-icon');b.setAttribute('aria-label',x.label);const img=document.createElement('img');img.src=icon;img.alt='';img.className='gl-hero-action-image';img.draggable=false;b.appendChild(img)}else b.textContent=x.label;b.disabled=!!x.disabled;bindHeroActionTip(b,x);
     if(!icon&&String(x.label||'').length>14)b.classList.add('gl-long-action-name');
-    b.onclick=e=>{e.preventDefault();e.stopPropagation();closeHeroActionTip(b);x.fn()};w.appendChild(b)});
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();closeHeroActionTip(b);if(x.kind==='racial'||x.kind==='class')openPhoneAbilityConfirmation(b,x,hero,lane);else x.fn()};w.appendChild(b)});
   laneEl.appendChild(w);fitHeroActionFonts(w);
 }
 
@@ -4036,7 +4213,7 @@ function renderCombatStacks(s){
     const stack=document.createElement('div');stack.className='gl-combat-stack';
     arr.forEach((a,i)=>{
       const v=cv(a.card_id);if(!v)return;
-      const c=document.createElement('div');c.className='gl-combat-card';c.style.setProperty('--gl-stack-y',(i*13)+'px');c.style.setProperty('--gl-stack-i',String(i));
+      const c=document.createElement('div');c.className='gl-combat-card';c.dataset.responseCardId=a.card_id;c.dataset.responseSourceSide=a.side||'';c.dataset.responseSourceLane=a.lane||'';c.style.setProperty('--gl-stack-y',(i*13)+'px');c.style.setProperty('--gl-stack-i',String(i));
       const im=document.createElement('img');im.src=art(a.card_id);im.alt=v.name;c.appendChild(im);c.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation();openCardReview(a.card_id)});stack.appendChild(c);bindPreview(im);
     });
     host.appendChild(stack);
@@ -4100,7 +4277,25 @@ function sourceElementForContext(ctx){
   if(ctx?.source_kind==='active-card')return activeStage?.querySelector('.active-card-visual')||null;
   return heroCardEl(ctx?.source_side,ctx?.source_lane)?.parentElement||heroCardEl(ctx?.source_side,ctx?.source_lane);
 }
+function touchHeroArrowContext(s,frame){
+ if(!frame)return [];const {source_side,source_lane,target_side,target_lane}=frame;
+ if(!['PLAYER','AI'].includes(source_side)||!['PLAYER','AI'].includes(target_side)||source_side===target_side||!laneOrder.includes(source_lane)||!laneOrder.includes(target_lane))return [];
+ const src=sideHeroes(s,source_side)?.[source_lane],tar=sideHeroes(s,target_side)?.[target_lane];
+ if(!src||!tar||src.legacy_mode||tar.legacy_mode)return [];
+ return [{source_side,source_lane,target_side,target_lane}];
+}
+function touchAttackFrame(rw,depth=0){if(!rw||depth>6)return null;if(rw.kind==='incoming_attack'||rw.kind==='incoming_ability_damage')return rw;return touchAttackFrame(rw.response_continuation,depth+1)||touchAttackFrame(rw.original_attack_context,depth+1);}
+function touchTargetContexts(s){
+ const p=s?.pending,rw=s?.responseWindow;
+ for(const f of [p?.incoming_response_window,rw,p?.after_stoneblood_response,s?.pvpPublicAttackContext]){const attack=touchAttackFrame(f);if(attack&&attack.source_side&&attack.source_lane&&attack.target_side&&attack.target_lane)return touchHeroArrowContext(s,attack);}
+ let original=rw||p?.incoming_response_window||p?.after_stoneblood_response;
+ for(let i=0;i<6&&original&&(original.response_continuation||original.original_attack_context);i++)original=original.response_continuation||original.original_attack_context;
+ if(original){if(original.kind==='incoming_card'&&!isDefenseResponseArrowCard(original.card_id))return touchHeroArrowContext(s,original.public_card_target?{...original.public_card_target,source_side:original.source_side,source_lane:original.source_lane}:original.action);return [];}
+ const pa=pendingActionInfo(s,p);if(!pa||isDefenseResponseArrowCard(pa.card_id))return [];
+ const lanes=pa.target_lanes?.length?pa.target_lanes:[pa.target_lane];return lanes.flatMap(lane=>touchHeroArrowContext(s,{source_side:pa.side,source_lane:pa.lane,target_side:pa.target_side,target_lane:lane}));
+}
 function activeTargetContexts(s,chain){
+  if(phonePrototype())return touchTargetContexts(s);
   const p=s?.pending;
   if(transientDefenseConnector){
     const live=p?.type==='response_payment_choice'?p.incoming_response_window:s?.responseWindow;
@@ -4398,25 +4593,24 @@ function renderPhase(s){
   let mode='',label='REPOSITION';
   if(uiResponseSourceChoice){mode='cancel-response-source';label='CANCEL'}
   else if(pendingOwner(p)==='PLAYER'&&p?.type==='response_payment_choice'){mode='cancel-response-payment';label='CANCEL'}
-  else if(responseOwned){mode='pass';label='PASS'}
-  else if(pendingOwner(p)==='PLAYER'&&(p?.type==='optional_swap'||p?.type==='optional_target_swap')){mode='decline-swap';label='CANCEL'}
+  else if(responseOwned&&(!p||p.type==='response_window')){mode='pass';label='PASS'}
   else if(isPrecommitCancelable(s)){mode='cancel';label='CANCEL'}
   else{
     const pairs=E().getRepositionPairs()||[];
     if(s.turn==='PLAYER'&&(s.phase==='Deploy'||s.phase==='Reform')&&!s.pending&&!s.responseWindow&&pairs.length){mode='reposition';label='REPOSITION'}
   }
-  const responsePassKey=responseOwned?String(s.responseWindow.response_window_token||[s.responseWindow.card_id,s.responseWindow.source_side,s.responseWindow.source_lane,s.responseWindow.target_side,s.responseWindow.target_lane,s.round].join('|')):'';
+  const responsePassKey=responseOwned?JSON.stringify([s.responseWindow.response_window_token||'',s.responseWindow.kind,s.responseWindow.card_id,s.responseWindow.source_side,s.responseWindow.source_lane,s.responseWindow.target_side,s.responseWindow.target_lane,s.responseWindow.multi_sequence_index??null,s.round]):'';
   if(!responsePassKey){responsePassWindowKey='';responsePassWindowStartedAt=0;}
   else if(responsePassKey!==responsePassWindowKey){responsePassWindowKey=responsePassKey;responsePassWindowStartedAt=Date.now();}
   const overduePass=mode==='pass'&&responsePassWindowStartedAt>0&&(Date.now()-responsePassWindowStartedAt)>=30000;
-  primary.className='phase-action'+(mode==='pass'?' gl-pass':mode.startsWith('cancel')||mode==='decline-swap'?' gl-cancel':mode?'':' gl-hidden')+(overduePass?' gl-response-pass-attention':'');primary.textContent=label;primary.disabled=!mode;
+  primary.className='phase-action'+(mode==='pass'?' gl-pass':mode.startsWith('cancel')?' gl-cancel':mode?'':' gl-hidden')+(overduePass?' gl-response-pass-attention':'');primary.textContent=label;primary.disabled=!mode;
   primary.title=overduePass?'Response is waiting — select PASS or play a Response.':'';
+  const passFrame=mode==='pass'?responseRouteFrame(s):null;
   primary.onclick=()=>{
-    if(mode==='pass'){responseRollbackSnapshot=null;uiResponseSourceChoice=null;intent('responsePassNoStuck',[])}
+    if(mode==='pass'){const now=responseRouteFrame(st());if(!passFrame||!now||Object.keys(passFrame).some(k=>passFrame[k]!==now[k])||phoneBlockingOverlay())return;responseRollbackSnapshot=null;uiResponseSourceChoice=null;intent('responsePassNoStuck',[])}
     else if(mode==='cancel-response-source'){uiResponseSourceChoice=null;responseRollbackSnapshot=null;renderNow()}
     else if(mode==='cancel-response-payment'){if(!cancelResponsePrecommit())intent('cancelPendingAction',[])}
     else if(mode==='cancel'){intent('cancelPendingAction',[])}
-    else if(mode==='decline-swap'){if(p?.type==='optional_swap')intent('performOptionalSwapDecision',[false]);else if(p?.type==='optional_target_swap')intent('performOptionalTargetSwapDecision',[false])}
     else if(mode==='reposition')intent('openManualRepositionChoice',[]);
   };
   const blocked=s.turn!=='PLAYER'||!!s.pending||!!s.responseWindow||!!uiResponseSourceChoice||s.gameOver||s.phase==='Draw';nextBtn.disabled=blocked;nextBtn.textContent=s.phase==='End'?'END TURN':'NEXT PHASE';nextBtn.onclick=()=>intent('advancePhase',[]);renderSwap(s);
@@ -4427,21 +4621,15 @@ function renderSwap(s){
     if(p.type==='manual_reposition'){
       const pairs=p.pairs||p.swap_pairs||E().getRepositionPairs()||[];
       pairs.forEach(pair=>{let a,b;if(Array.isArray(pair)){[a,b]=pair}else{const parts=String(pair).split(/[-–—<>|/ ]+/).filter(x=>laneOrder.includes(x));[a,b]=parts}if(a&&b)descriptors.push({kind:'manual',side:'PLAYER',a,b});});
-    }else if(p.type==='optional_swap'){
-      // F19 optional Swap has its own foreground menu; do not draw duplicate Hero-attached buttons.
-    }else if(p.type==='optional_target_swap'){
-      const a=p.target_lane,opts=p.swap_options||[];opts.forEach(b=>{if(a&&b)descriptors.push({kind:'optional-target',side:p.target_side||'AI',a,b})});
-    }
+    } // Card-effect optional Swaps use the foreground decision popup.
   }
   const sig=JSON.stringify(descriptors);
   if(sig!==swapRenderKey){
     swapRenderKey=sig;swapLayer.innerHTML='';
     descriptors.forEach((d,i)=>{
-      const btn=document.createElement('button');btn.type='button';btn.className='gl-swap-button';btn.setAttribute('aria-label','Swap '+d.a+' with '+d.b);btn.title='Swap '+d.a+' with '+d.b;btn.dataset.swapIndex=String(i);if(d.kind!=='manual')btn.dataset.swapPartner=d.b;
+      const btn=document.createElement('button');btn.type='button';btn.className='gl-swap-button';btn.setAttribute('aria-label','Swap '+d.a+' with '+d.b);btn.title='Swap '+d.a+' with '+d.b;btn.dataset.swapIndex=String(i);
       const im=document.createElement('img');im.src='/engine/assets/lobby/Swap.png';im.alt='Swap';btn.appendChild(im);
-      if(d.kind==='manual')btn.onclick=()=>intent('performManualReposition',[d.a+'|'+d.b]);
-      else if(d.kind==='optional-source')btn.onclick=()=>intent('performOptionalSwapDecision',[d.b]);
-      else btn.onclick=()=>intent('performOptionalTargetSwapDecision',[d.b]);
+      btn.onclick=()=>intent('performManualReposition',[d.a+'|'+d.b]);
       swapLayer.appendChild(btn);
     });
   }
@@ -4450,19 +4638,9 @@ function renderSwap(s){
   descriptors.forEach((d,i)=>{
     const btn=swapLayer.querySelector('[data-swap-index="'+i+'"]'),ae=uiLaneElement(d.side,d.a),be=uiLaneElement(d.side,d.b);if(!btn||!ae||!be)return;
     const ar=uiLayoutRect(ae),rr=uiLayoutRect(be);
-    let px,py;
-    if(d.kind==='manual'){
-      // Keep ordinary Reposition centered between adjacent lanes.
-      px=(ar.left+ar.width/2+rr.left+rr.width/2)/2;
-      py=(ar.top+ar.height/2+rr.top+rr.height/2)/2;
-    }else{
-      // Optional Swap (Flash Slash, etc.) can offer multiple partners.
-      // Position the icon next to EACH actual partner Hero, never in the
-      // midpoint where LEFT-to-RIGHT appeared to be a duplicate CENTER swap.
-      const target=uiLayoutRect(heroCardEl(d.side,d.b))||rr;
-      px=Math.max(br.left+20,Math.min(br.right-20,target.right+8));
-      py=Math.max(br.top+20,Math.min(br.bottom-20,target.top+target.height*.63));
-    }
+    // Ordinary Reposition stays centered between adjacent lanes.
+    const px=(ar.left+ar.width/2+rr.left+rr.width/2)/2;
+    const py=(ar.top+ar.height/2+rr.top+rr.height/2)/2;
     btn.style.left=((px-br.left)/currentUiScale())+'px';
     btn.style.top=((py-br.top)/currentUiScale())+'px';
   });
@@ -4839,8 +5017,9 @@ function limitReturnToHandSearchRows(){
 }
 window.addEventListener('resize',()=>{if(choiceOverlay.classList.contains('gl-choice-to-hand')){positionReturnToHandSearch();requestAnimationFrame(limitReturnToHandSearchRows)}},{passive:true});
 window.addEventListener('orientationchange',()=>setTimeout(()=>{positionReturnToHandSearch();limitReturnToHandSearchRows()},70),{passive:true});
+let optionalSwapModalSocket=null;
 function renderAllowedModal(s){
-  const p=s.pending,allowed=['card_search_choice','legacy_card_choice','crystal_ball_reorder','optional_swap'];
+  const p=s.pending,allowed=['card_search_choice','legacy_card_choice','crystal_ball_reorder','optional_swap','optional_target_swap'];
   if(!p||!allowed.includes(p.type)||pendingOwner(p)!=='PLAYER'||isDirectHandCardSearch(p)||isHandDiscardPending(p)){
     resetReturnToHandSearchDisplay();resetCollectionPopup();
     if(!p&&inspectState){renderInspectModal();return}
@@ -4855,11 +5034,16 @@ function renderAllowedModal(s){
     if(p)inspectState=null;
     choiceOverlay.classList.remove('open','gl-choice-main-deck-preview','gl-choice-swap');activeModalType='';modalRenderKey='';return;
   }
-  const candidateZone=candidateSourceZone(p),swapHeroSig=p.type==='optional_swap'?
-    laneOrder.map(l=>{const h=sideHeroes(s,p.source_side)?.[l];return [l,heroImageId(h)||'',Number(h?.hp||0),!!h?.legacy_mode,(h?.statuses||[]).map(x=>[x.name,x.duration])];}):null,
-    modalSig=JSON.stringify({type:p.type,choice_id:p.choice_id||'',title:p.title||'',candidates:(p.candidates||[]).map(x=>typeof x==='string'?x:(x.card_id||x.id||x.hand_index||'')),selected_index:selectedChoiceIndex(p),selected_indices:p.selected_indices||[],selected_order:p.selected_order||[],exp_choices:(p.exp_choices||[]).map(x=>[x.card_id,x.exp_index]),selected_exp_choice:p.selected_exp_choice??null,required_count:p.required_count||p.required_choices||p.max_count||p.quota||0,multi_select:!!p.multi_select,committing:!!p.committing,confirm_text:p.confirm_text||'',candidate_zone:candidateZone,resolve_to:p.resolve_to||'',swap_lane:p.source_lane||'',swap_options:p.swap_options||[],swap_card:p.card_id||'',swap_hero_state:swapHeroSig});
+  const swapChoice=p.type==='optional_swap'||p.type==='optional_target_swap',isTargetSwap=p.type==='optional_target_swap';
+  const swapNet=swapChoice?window.GL_S0_PVP_NETWORK?.state:null,swapRevision=swapNet?.revision,swapSeat=swapNet?.seat,swapSocket=swapNet?.ws;
+  const swapIdentity=swapChoice?JSON.stringify([s.round,s.turn,s.phase,p]):'';
+  if(swapChoice&&optionalSwapModalSocket!==swapSocket){optionalSwapModalSocket=swapSocket;modalRenderKey='';}
+  const swapSide=isTargetSwap?p.target_side:p.source_side;
+  const candidateZone=candidateSourceZone(p),swapHeroSig=swapChoice?
+    laneOrder.map(l=>{const h=sideHeroes(s,swapSide)?.[l];return [l,heroImageId(h)||'',Number(h?.hp||0),!!h?.legacy_mode,(h?.statuses||[]).map(x=>[x.name,x.duration])];}):null,
+    modalSig=JSON.stringify({type:p.type,choice_id:p.choice_id||'',title:p.title||'',candidates:(p.candidates||[]).map(x=>typeof x==='string'?x:(x.card_id||x.id||x.hand_index||'')),selected_index:selectedChoiceIndex(p),selected_indices:p.selected_indices||[],selected_order:p.selected_order||[],exp_choices:(p.exp_choices||[]).map(x=>[x.card_id,x.exp_index]),selected_exp_choice:p.selected_exp_choice??null,required_count:p.required_count||p.required_choices||p.max_count||p.quota||0,multi_select:!!p.multi_select,committing:!!p.committing,confirm_text:p.confirm_text||'',candidate_zone:candidateZone,resolve_to:p.resolve_to||'',swap_lane:(isTargetSwap?p.target_lane:p.source_lane)||'',swap_options:p.swap_options||[],swap_card:p.card_id||'',swap_hero_state:swapHeroSig,swap_identity:swapIdentity,swap_revision:swapRevision,swap_seat:swapSeat});
   activeModalType=p.type;choiceOverlay.classList.add('open');
-  const handSearch=isReturnToHandSearch(p),swapChoice=p.type==='optional_swap';
+  const handSearch=isReturnToHandSearch(p);
   const collection=!handSearch&&!swapChoice&&['card_search_choice','legacy_card_choice','crystal_ball_reorder'].includes(p.type);
   if(collection)choiceOverlay.classList.add('gl-collection-popup');else resetCollectionPopup();
   // WebSocket snapshots deserialize a NEW pending object after every Select.
@@ -4901,22 +5085,26 @@ function renderAllowedModal(s){
     cancel.hidden=!cancellableCondition;
     cancel.onclick=cancellableCondition?()=>intent('cancelPendingAction',[]):null;
   }
-  // RC41 F19 donor: optional card-effect Swap uses three clear, server-owned actions.
-  // The source Hero position is already in the perspective of this client's seat.
+  // Optional source and target Swaps share the server-owned Direct Action Popup.
   if(swapChoice){
     choiceOverlay.classList.remove('gl-choice-main-deck-preview');
-    const from=p.source_lane,heroes=sideHeroes(s,p.source_side)||{};
+    const from=isTargetSwap?p.target_lane:p.source_lane,heroes=sideHeroes(s,swapSide)||{};
     const available=new Set(Array.isArray(p.swap_options)?p.swap_options:(p.swap_lane?[p.swap_lane]:[]));
     let destinations=laneOrder.filter(l=>l!==from);
     if(from==='LEFT'&&available.size===1&&available.has('CENTER'))destinations=['LEFT','CENTER'];
     if(from==='RIGHT'&&available.size===1&&available.has('CENTER'))destinations=['CENTER','RIGHT'];
     if(from==='RIGHT'&&available.size===1&&available.has('LEFT'))destinations=['LEFT','RIGHT'];
     if(from==='LEFT'&&available.size===1&&available.has('RIGHT'))destinations=['LEFT','RIGHT'];
-    title.textContent='Swap — Choose Position';
+    title.textContent=isTargetSwap?'Soul Blast Shot — Choose Opponent Swap':'Swap — Choose Position';
     body.replaceChildren();body.classList.remove('gl-choice-body-main-deck');
     const desc=document.createElement('p');desc.className='choice-instruction';
-    desc.textContent=(cv(p.card_id)?.name||'This card')+': choose a legal Hero or Legacy to Swap with, or SKIP.';
+    desc.textContent=(cv(p.card_id)?.name||'This card')+(isTargetSwap?': choose an adjacent opponent Hero or Legacy to Swap with the struck Hero, or SKIP.':': choose a legal Hero or Legacy to Swap with, or SKIP.');
     const row=document.createElement('div');row.className='gl-swap-choice-actions';
+    function chooseSwap(lane,isSkip){
+      const n=window.GL_S0_PVP_NETWORK?.state,live=st();
+      if(!n?.connected||n.role!=='player'||n.status!=='started'||n.inflight||n.revision!==swapRevision||n.lastImportedRevision!==swapRevision||n.ws!==swapSocket||n.seat!==swapSeat||!live||live.gameOver||pendingOwner(live.pending)!=='PLAYER'||JSON.stringify([live.round,live.turn,live.phase,live.pending])!==swapIdentity||(!isSkip&&!available.has(lane)))return;
+      intent(isTargetSwap?'performOptionalTargetSwapDecision':'performOptionalSwapDecision',[isSkip?(isTargetSwap?null:false):lane]);
+    }
     function swapSlot(lane,isSource){
       const box=document.createElement('div');box.className='gl-swap-choice-slot';
       const actual=isSource?from:lane,h=heroes[actual],id=heroImageId(h);
@@ -4925,7 +5113,7 @@ function renderAllowedModal(s){
       if(isSource)box.classList.add('is-source');
       if(!isSource&&lane===from)box.classList.add('is-self-position');
       const role=document.createElement('div');role.className='gl-swap-choice-role';
-      role.textContent=isSource?'YOUR HERO · '+from:lane;
+      role.textContent=isSource?(isTargetSwap?'HIT OPPONENT · ':'YOUR HERO · ')+from:lane;
       const frame=document.createElement('div');frame.className='gl-swap-choice-frame';
       if(!isSource&&lane===from){
         const back=document.createElement('img');back.src='/pvp/assets/ui/back-legacy.webp';
@@ -4941,7 +5129,7 @@ function renderAllowedModal(s){
       button.className='gl-swap-choice-button'+(isSource?' gl-swap-choice-skip':'');
       button.textContent=isSource?'SKIP':'SWAP TO '+lane;
       button.disabled=!permitted;button.title=permitted?(isSource?'Do not Swap':'Swap to '+lane):'Not in server legal Swap options';
-      if(permitted)button.onclick=()=>intent('performOptionalSwapDecision',[isSource?false:lane]);
+      if(permitted)button.onclick=()=>chooseSwap(lane,isSource);
       box.append(role,frame,name,button);return box;
     }
     row.appendChild(swapSlot(destinations[0]||'LEFT',false));
@@ -4950,6 +5138,7 @@ function renderAllowedModal(s){
     body.append(desc,row);
     if(cancel){cancel.hidden=true;cancel.onclick=null;}
     confirm.hidden=true;confirm.disabled=true;
+    fitSwapActionCards();
     return;
   }
   confirm.hidden=false;
@@ -5108,13 +5297,15 @@ function openGameResult(){
 function showGameResult(s){
   if(!s?.gameOver||resultShown)return;
   resultShown=true;stopMatchTimer();
-  const winner=s.winner==='PLAYER'?'YOU':(s.winner==='AI'?(window.GL_APP_MODE==='PVP'?'OPPONENT':'LOCAL AI'):String(s.winner||'UNKNOWN'));
+  const spectator=window.GL_APP_MODE==='PVP'&&window.GL_PVP_LOCAL_ROLE==='spectator';
+  const ownership=spectator?pvpPlayedPerspective():null;
+  const winner=ownership?.[s.winner]?.label||(s.winner==='PLAYER'?'YOU':(s.winner==='AI'?(window.GL_APP_MODE==='PVP'?'OPPONENT':'LOCAL AI'):String(s.winner||'UNKNOWN')));
   const rawReason=String(s.gameEndReason||'Game ended.');
-  const reason=window.GL_APP_MODE==='PVP'?rawReason.replace(/\bPLAYER\b/g,'You').replace(/\bAI\b/g,'Opponent'):rawReason;
+  const reason=window.GL_APP_MODE==='PVP'?rawReason.replace(/\b(PLAYER|AI)\b/g,side=>ownership?.[side]?.label||(side==='PLAYER'?'You':'Opponent')):rawReason;
   const phase=phaseName(s.phase)||'Unknown';
   const body=resultOverlay.querySelector('.gl-result-body');
   resultOverlay.querySelector('#glResultTitle').textContent='Game Result';
-  body.innerHTML='<div class="gl-result-summary"><section class="gl-result-winner"><span>Winner</span><strong>'+esc(winner)+'</strong></section><section class="gl-result-reason"><span>Reason</span><strong>'+esc(reason)+'</strong></section><section class="gl-result-round"><span>Round</span><strong>'+Number(s.round||1)+'</strong><small>'+esc((s.turn==='PLAYER'?'Player':s.turn==='AI'?(window.GL_APP_MODE==='PVP'?'Opponent':'Local AI'):String(s.turn||''))+' · '+phase+' Phase')+'</small></section></div><div class="gl-result-actions"><div class="gl-result-buttons"><button type="button" class="gl-result-close">CLOSE</button><button type="button" class="gl-result-back">BACK TO LOBBY</button></div><small>Reopen this popup anytime using Match Result.</small><small id="glResultReturnCountdown" role="timer" style="display:block;margin-top:7px;color:#ffdc78"></small></div>';
+  body.innerHTML='<div class="gl-result-summary"><section class="gl-result-winner"><span>Winner</span><strong>'+esc(winner)+'</strong></section><section class="gl-result-reason"><span>Reason</span><strong>'+esc(reason)+'</strong></section><section class="gl-result-round"><span>Round</span><strong>'+Number(s.round||1)+'</strong><small>'+esc((ownership?.[s.turn]?.label||(s.turn==='PLAYER'?'Player':s.turn==='AI'?(window.GL_APP_MODE==='PVP'?'Opponent':'Local AI'):String(s.turn||'')))+' · '+phase+' Phase')+'</small></section></div><div class="gl-result-actions"><div class="gl-result-buttons"><button type="button" class="gl-result-close">CLOSE</button><button type="button" class="gl-result-back">BACK TO LOBBY</button></div><small>Reopen this popup anytime using Match Result.</small><small id="glResultReturnCountdown" role="timer" style="display:block;margin-top:7px;color:#ffdc78"></small></div>';
   body.querySelector('.gl-result-close').onclick=()=>resultOverlay.classList.remove('open');
   body.querySelector('.gl-result-back').onclick=returnToLobbyAfterResult;
   resultOverlay.classList.add('open');refreshPostMatchCountdown();
@@ -5159,6 +5350,11 @@ function renderStatusReminder(s){
 }
 function renderNow(){
   const s=st();if(!s)return;
+  const localDecision=pendingOwner(s.pending)==='PLAYER'?s.pending:null,localResponse=s.responseWindow?.response_owner==='PLAYER'?s.responseWindow:null;
+  const sidebarDecision=JSON.stringify([!!s.gameOver,localDecision?.type,localDecision?.choice_id,localDecision?.commit_token,localResponse?.kind,localResponse?.response_window_token,localResponse?.target_lane]);
+  if(phoneSidebarOpen()&&sidebarDecision!==phoneSidebarDecisionKey&&(s.gameOver||localDecision||localResponse))setPhoneSidebar(false);phoneSidebarDecisionKey=sidebarDecision;
+  if(battlefieldHoverSource&&!phonePreviewSourceVisible(battlefieldHoverSource))hideBattlefieldHoverPreview();
+  if(pvpModalPreviewSource&&!phonePreviewSourceVisible(pvpModalPreviewSource))hideModalHoverPreview();
   clearStaleResponseRoute(s);
   window.GL_TOUCH_DRAG_DIAGNOSTICS?.sync?.();
   // Only normalize objectively inconsistent Response state. Mandatory gameplay choices are never force-cleared.
@@ -5172,7 +5368,7 @@ function renderNow(){
   if(responseRollbackSnapshot&&s.pending?.type!=='response_payment_choice'&&!uiResponseSourceChoice&&s.responseWindow?.response_owner!=='PLAYER')responseRollbackSnapshot=null;
   autoSpecialChoices(s);glPvpWarmVisibleArtwork(s);const chain=renderCombatStacks(s);
   for(const side of ['PLAYER','AI'])for(const lane of laneOrder)renderHero(side,lane,pvpHeroVisualDuringArea(sideHeroes(s,side)?.[lane],side,lane),s);
-  renderHand(s);renderOpponentHand(s);syncExpButtonLock();renderExpInspector();renderMana();renderCenterChoiceStage(s);renderPhase(s);renderPay(s);renderInteractionFocus(s);renderResponseRouteGuide(s);renderPvpIncomingDamage(s);renderDeckActions(s);renderSidebar(s,chain);renderAttackLine(s,chain);renderAllowedModal(s);renderRails(s);syncSoundButton();syncMatchActionButton(s);preparePresentationTargets(presentationPlan);showGameResult(s);renderStatusReminder(s);updateMobileStatusTip();queuePvpSwapNotices(s);
+  renderHand(s);renderOpponentHand(s);syncExpButtonLock();renderExpInspector();renderMana();renderCenterChoiceStage(s);renderPhase(s);renderPay(s);renderInteractionFocus(s);renderResponseRouteGuide(s);renderDeckActions(s);renderSidebar(s,chain);renderAttackLine(s,chain);renderAllowedModal(s);renderRails(s);syncSoundButton();syncMatchActionButton(s);preparePresentationTargets(presentationPlan);showGameResult(s);renderStatusReminder(s);updateMobileStatusTip();queuePvpSwapNotices(s);if(phoneAbilityConfirmation&&!phoneAbilityStillCurrent(s))closePhoneAbilityConfirmation();renderTouchResponse(s);
   requestAnimationFrame(()=>{syncPlayerManaPoolToHeroLeft();syncPlayerHandToHeroCenter();syncOpponentHand();syncPlayerNameBox();layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);runPresentationPlan(presentationPlan,s);E()?.flushBattleFeedback?.()});
 }
 function clearAuthoredDummyState(){
@@ -5271,9 +5467,12 @@ function initStableBattlefieldReviewGestures(){
 function initPvpMobilePreviewDismiss(){
   if(document.documentElement.dataset.glPvpPreviewOutsideBound==='1')return;
   document.documentElement.dataset.glPvpPreviewOutsideBound='1';
+  let previewPointer=null;
+  document.addEventListener('pointermove',e=>{if(previewPointer?.id===e.pointerId&&Math.hypot(e.clientX-previewPointer.x,e.clientY-previewPointer.y)>=12){hideBattlefieldHoverPreview();hideSidebarHoverPreview();hideModalHoverPreview();previewPointer=null;}},true);
+  for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{if(previewPointer?.id===e.pointerId)previewPointer=null;},true);
   document.addEventListener('pointerdown',event=>{
     if(event.pointerType!=='touch'&&event.pointerType!=='pen')return;
-    const target=event.target;
+    const target=event.target;previewPointer={id:event.pointerId,x:event.clientX,y:event.clientY};if(heroActionTipOwner&&!heroActionTipOwner.contains(target))closeHeroActionTip();
     const previewSources=[battlefieldHoverSource,pvpSidebarPreviewSource,pvpModalPreviewSource,classChoiceHoverOwner];
     const ownsTarget=src=>!!src&&(src===target||src.contains?.(target)||
       src.closest?.('.hand-card,.hero-card,.attachment-card,.gl-center-choice-card,.gl-inspect-card,.card-search-choice')?.contains?.(target));
@@ -5308,6 +5507,6 @@ function requestPvpRender(){
   if(pvpRenderQueued)return;
   pvpRenderQueued=true;requestAnimationFrame(()=>{pvpRenderQueued=false;renderNow();window.GL_PVP_TOUCH_SYNC?.()});
 }
-function boot(){if(!E()||!B()){setTimeout(boot,50);return}B().setExternalHumanUi?.(true);E().setExternalHumanUi?.(true);B().setRenderSuppressed(true);document.getElementById('glPendingAttackDirectionLayer')?.remove();clearAuthoredDummyState();configureStaticZones();initStableBattlefieldReviewGestures();initPvpMobilePreviewDismiss();initSidebarControls();lockPrimaryActionWidth();if(window.GL_APP_MODE==='PVP'){lobbyIsOpen=false;lobbyOverlay.classList.remove('open');appRoot?.classList.remove('gl-lobby-hidden');}else renderLobby();updateMatchTimer();setInterval(updateMatchTimer,250);if(window.GL_APP_MODE==='PVP')setInterval(refreshPostMatchCountdown,1000);if(window.GL_APP_MODE!=='PVP')setInterval(()=>{if(!lobbyIsOpen)renderNow()},120);window.addEventListener('resize',()=>requestAnimationFrame(()=>{if(lobbyIsOpen)return;syncPlayerManaPoolToHeroLeft();syncPlayerHandToHeroCenter();syncOpponentHand();syncPlayerNameBox();layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);placePhaseIndicator(document.querySelector('.phase-label.active'),false);renderAttackLine(st(),chainActions(st()))}),{passive:true});window.GL_GAME_UI={render:requestPvpRender,chooseDropTributeHero:runTributeLikeHeroAction,beginDropResponse,responseRouteBusy:()=>!!uiResponseSourceChoice,resetRc44FeedbackHistory,renderLocalChoiceDraft:()=>renderCenterChoiceStage(st()),renderManaDraft:renderManaDraftOnly,renderBlindManaDraft:renderBlindManaDraftOnly,manaModalVisible:()=>centerChoiceStage.classList.contains('open')&&centerChoiceStage.classList.contains('gl-center-mode-pay'),state:st,intent,playPvPOpening:beginPvPOpeningPresentation,openingBusy:()=>{if(window.GL_APP_MODE==='PVP'&&openingPresentationActive&&pvpOpeningStartedAt&&Date.now()-pvpOpeningStartedAt>12000)finishPvPOpeningPresentation(pvpOpeningSerial,true);return openingPresentationActive},openLobby:()=>{lobbyIsOpen=true;renderLobby()},closeInspect:closeInspectModal};window.addEventListener('gl-pvp-intent-error',()=>{clearLocalResponseRoute();transientDefenseConnector=null;resetCenterChoiceVisualState();requestPvpRender()});window.addEventListener('gl-pvp-local-choice-reset',()=>{clearLocalResponseRoute();transientDefenseConnector=null;requestPvpRender()});}
+function boot(){if(!E()||!B()){setTimeout(boot,50);return}B().setExternalHumanUi?.(true);E().setExternalHumanUi?.(true);B().setRenderSuppressed(true);document.getElementById('glPendingAttackDirectionLayer')?.remove();clearAuthoredDummyState();configureStaticZones();initStableBattlefieldReviewGestures();initPvpMobilePreviewDismiss();initSidebarControls();initPhoneSidebar();initAbilityControls();lockPrimaryActionWidth();if(window.GL_APP_MODE==='PVP'){lobbyIsOpen=false;lobbyOverlay.classList.remove('open');appRoot?.classList.remove('gl-lobby-hidden');}else renderLobby();updateMatchTimer();setInterval(()=>{updateMatchTimer();if(primary.classList.contains('gl-pass')&&responsePassWindowStartedAt&&Date.now()-responsePassWindowStartedAt>=30000){primary.classList.add('gl-response-pass-attention');primary.title='Response is waiting — select PASS or play a Response.';}},250);if(window.GL_APP_MODE==='PVP')setInterval(refreshPostMatchCountdown,1000);if(window.GL_APP_MODE!=='PVP')setInterval(()=>{if(!lobbyIsOpen)renderNow()},120);window.addEventListener('resize',()=>requestAnimationFrame(()=>{if(lobbyIsOpen)return;syncPlayerManaPoolToHeroLeft();syncPlayerHandToHeroCenter();syncOpponentHand();syncPlayerNameBox();layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);fitTouchExpInspector();placePhaseIndicator(document.querySelector('.phase-label.active'),false);renderAttackLine(st(),chainActions(st()));renderTouchResponse(st())}),{passive:true});window.GL_GAME_UI={render:requestPvpRender,chooseDropTributeHero:runTributeLikeHeroAction,beginDropResponse,beginDropEffectTribute,responseRouteBusy:()=>!!uiResponseSourceChoice,resetRc44FeedbackHistory,renderLocalChoiceDraft:()=>renderCenterChoiceStage(st()),renderManaDraft:renderManaDraftOnly,renderBlindManaDraft:renderBlindManaDraftOnly,manaModalVisible:()=>centerChoiceStage.classList.contains('open')&&centerChoiceStage.classList.contains('gl-center-mode-pay'),state:st,intent,playPvPOpening:beginPvPOpeningPresentation,openingBusy:()=>{if(window.GL_APP_MODE==='PVP'&&openingPresentationActive&&pvpOpeningStartedAt&&Date.now()-pvpOpeningStartedAt>12000)finishPvPOpeningPresentation(pvpOpeningSerial,true);return openingPresentationActive},openLobby:()=>{lobbyIsOpen=true;renderLobby()},closeInspect:closeInspectModal};window.addEventListener('gl-pvp-intent-error',()=>{clearLocalResponseRoute();transientDefenseConnector=null;resetCenterChoiceVisualState();requestPvpRender()});window.addEventListener('gl-pvp-local-choice-reset',()=>{clearLocalResponseRoute();transientDefenseConnector=null;requestPvpRender()});}
 boot();
 })();

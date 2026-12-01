@@ -2,15 +2,15 @@
 html[data-gl-platform="mobile"] .hand.bottom .hand-card:not(.gl-presentation-hidden):not(.gl-draw-reservation-slot){
   touch-action:none;
 }
-html[data-gl-platform="mobile"] .hand.bottom .hand-card.gl-dragging-source{opacity:.44!important;filter:grayscale(.25) brightness(.8)!important;}
+.hand.bottom .hand-card.gl-dragging-source{opacity:.44!important;filter:grayscale(.25) brightness(.8)!important;}
 .gl-touch-drag-ghost{display:none;position:fixed;left:0;top:0;z-index:18020;pointer-events:none;transform:translate(-50%,-50%) scale(1.06);border-radius:8px;filter:none;}
 .gl-touch-drag-ghost.open{display:block;}
 .gl-touch-drag-ghost.gl-ghost-portrait{transform:translate(-50%,-50%) rotate(90deg) scale(1.06);}
 .gl-touch-drag-ghost img{display:block;width:100%;height:100%;object-fit:fill;border-radius:8px;border:0;outline:0;box-shadow:none;}
-html[data-gl-platform="mobile"] .hero-lane.gl-drop-play-ready{outline:2px solid #48e18a!important;outline-offset:-3px;box-shadow:0 0 20px #22dd7299,inset 0 0 18px #20cc6650!important;}
-html[data-gl-platform="mobile"] .hero-lane.gl-drop-tribute-ready{outline:2px solid #f3cf58!important;outline-offset:-3px;box-shadow:0 0 20px #e6aa3688,inset 0 0 18px #de9e3150!important;}
-html[data-gl-platform="mobile"] .hero-lane.gl-drop-both-ready{outline:2px solid #f3cf58!important;outline-offset:-3px;box-shadow:-10px 0 20px #16bf6b88,10px 0 20px #e7bc3488,inset 0 0 18px #45d59c66!important;}
-html[data-gl-platform="mobile"] .hero-lane.gl-drop-over{outline-width:4px!important;filter:brightness(1.17);}
+.hero-lane.gl-drop-play-ready{outline:2px solid #48e18a!important;outline-offset:-3px;box-shadow:0 0 20px #22dd7299,inset 0 0 18px #20cc6650!important;}
+.hero-lane.gl-drop-tribute-ready{outline:2px solid #f3cf58!important;outline-offset:-3px;box-shadow:0 0 20px #e6aa3688,inset 0 0 18px #de9e3150!important;}
+.hero-lane.gl-drop-both-ready{outline:2px solid #f3cf58!important;outline-offset:-3px;box-shadow:-10px 0 20px #16bf6b88,10px 0 20px #e7bc3488,inset 0 0 18px #45d59c66!important;}
+.hero-lane.gl-drop-over{outline-width:4px!important;filter:brightness(1.17);}
 .gl-touch-action-popup{display:none;position:fixed;z-index:18030;min-width:185px;max-width:min(260px,calc(100vw - 20px));padding:10px;border:1px solid #d2a94b;border-radius:12px;background:#081e31f5;box-shadow:0 12px 35px #000c;color:#ffdf8d;text-align:center;transform:translate(-50%,-50%);pointer-events:auto;}
 .gl-touch-action-popup.open{display:block;}
 .gl-touch-action-popup.gl-action-portrait{transform:translate(-50%,-50%) rotate(90deg);}

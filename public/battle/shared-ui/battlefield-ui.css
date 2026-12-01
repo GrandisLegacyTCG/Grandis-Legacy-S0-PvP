@@ -1477,10 +1477,6 @@ body.gl-center-choice-active .gl-modal-hover-preview.open{z-index:2147483000!imp
 }
 
 /* Centered Stoneblood reuses single-card Draw Review proportions; its card is not moved from the battlefield. */
-body.gl-center-stoneblood .gl-center-choice-cards{justify-content:center!important;align-items:center!important;min-height:0!important}
-body.gl-center-stoneblood .gl-center-choice-card{width:min(235px,34vw,calc((47dvh - 30px)*5/7))!important;min-width:0!important;flex:0 0 auto!important;pointer-events:none!important;cursor:default!important}
-body.gl-center-stoneblood .gl-center-choice-card:hover{transform:none!important;filter:none!important}
-body.gl-center-stoneblood .gl-center-choice-actions{margin-top:20px!important}
 /* Surge is an optional toggle during paid attack Mana payment, not a duplicate Hero-side decision. */
 .gl-center-surge-wrap{display:inline-flex;position:relative;align-self:center;cursor:help}
 .gl-center-surge-wrap .gl-center-choice-surge{cursor:pointer;border:1px solid rgba(218,175,88,.6);background:rgba(65,49,24,.85);color:#f6dfac;min-height:38px;padding:7px 14px;border-radius:8px;font-weight:700}
@@ -2102,23 +2098,6 @@ body.gl-center-purify .gl-center-choice-card.is-selected{border-color:#fce383;bo
 .gl-counter-banner.is-damage strong{color:#ffbbb1}
 .gl-counter-banner small{overflow-wrap:anywhere;max-width:100%}
 
-/* RC7: one predictable battlefield-center disclosure. Only the pending
-   Attack name and its calculated (optionally modified) damage are rendered.
-   Never anchor this notice to a moving Hero/card element. */
-.battlefield #glPvpIncomingDamage{
-  position:absolute!important;left:50%!important;top:clamp(48px,8%,75px)!important;
-  right:auto!important;bottom:auto!important;
-  transform:translateX(-50%)!important;
-  display:flex;align-items:center;justify-content:center;text-align:center;
-  box-sizing:border-box;width:max-content;min-width:min(225px,85%);
-  max-width:85%;padding:9px 16px;pointer-events:none;
-}
-.battlefield #glPvpIncomingDamage .gl-conditional-attack-name{
-  white-space:normal;overflow-wrap:anywhere;font-size:14px;
-}
-.battlefield #glPvpIncomingDamage .gl-conditional-attack-summary{
-  white-space:normal;overflow-wrap:anywhere;font-size:12px;
-}
 /* The thumbnail's only badge identifies its actor; the Result belongs in
    the clickable Card Played Detail instead of a RESOLVED/AI diagnostic label. */
 .gl-played-result-badge.gl-played-owner-badge{
@@ -2545,24 +2524,3 @@ html[data-gl-platform] .attachment-card.left > .attachment-turn{
 /* Card Played ownership follows the authoritative recipient view. */
 .gl-played-detail-body .gl-related-owner{display:block;padding:3px 1px;color:#e5edf4;font:800 8px/1.2 Noto,Arial,sans-serif;text-align:center;overflow-wrap:anywhere;}
 .gl-played-detail-body .played-result-hero-head span{text-align:right;overflow-wrap:anywhere;}
-
-/* RC44 touch consistency UI36: tablet cards use available lane space. The
- * shared phone stage remains unchanged, and the Hero/Attachment positions
- * follow the actual Hero face rather than the width of a wide tablet lane. */
-html[data-gl-form-factor="tablet"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage){
-  --hero-w:min(calc(var(--hero-base-w) * 1.27),calc(var(--hero-layout-w) * 1.16));
-  --hero-h:calc(var(--hero-w) / var(--hero-ratio));
-  --attach-w:calc(var(--hero-layout-w) * .77);
-  --attach-h:calc(var(--hero-layout-h) * .77);
-  --hand-w:calc(var(--hero-base-w) * .80);
-  --hand-h:calc(var(--hero-base-h) * .80);
-}
-html[data-gl-form-factor="tablet"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card{
-  top:calc(var(--hero-layout-h) * .03 + 5px + var(--hero-h) * .20)!important;
-}
-html[data-gl-form-factor="tablet"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.left{
-  left:calc(50% - var(--hero-w) * .5 - var(--attach-w) * .56)!important;
-}
-html[data-gl-form-factor="tablet"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.right{
-  right:calc(50% - var(--hero-w) * .5 - var(--attach-w) * .56)!important;
-}

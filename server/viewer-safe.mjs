@@ -395,10 +395,14 @@ function safeResponse(r) {
 // Geometry only, not an action or a decision. Spectators and the waiting
 // player can follow the current struck Hero even while payment is private.
 function currentPublicAttackContext(st){
+  // Do not broaden safeResponse or reveal a hidden card/choice to support arrows.
   const rw=st?.pending?.type==='response_payment_choice'?st.pending.incoming_response_window:st?.responseWindow;
-  const a=publicIncomingAttack(rw);
-  if(!a||!publicCardId(a.card_id)||!publicSide(a.source_side)||!publicLane(a.source_lane)||!publicSide(a.target_side)||!publicLane(a.target_lane))return null;
-  return {kind:'incoming_attack',card_id:a.card_id,source_side:a.source_side,source_lane:a.source_lane,target_side:a.target_side,target_lane:a.target_lane};
+  const frame=(r,depth=0)=>{if(!r||depth>6)return null;if(['incoming_attack','incoming_ability_damage'].includes(r.kind))return r;return frame(r.original_attack_context,depth+1)||frame(r.response_continuation,depth+1);};
+  const a=frame(rw)||frame(st?.pending?.after_stoneblood_response);
+  if(!a||!publicSide(a.source_side)||!publicLane(a.source_lane)||!publicSide(a.target_side)||!publicLane(a.target_lane))return null;
+  // Ability damage may have no card ID. Only emit a card ID for a public incoming Attack.
+  if(a.kind==='incoming_attack'&&!publicCardId(a.card_id))return null;
+  return {kind:a.kind,...(a.kind==='incoming_attack'?{card_id:a.card_id}:{}),source_side:a.source_side,source_lane:a.source_lane,target_side:a.target_side,target_lane:a.target_lane};
 }
 /** Opaque shuffled choice list: neither UID, kind, class nor pool order may escape. */
 export function makeBlindChoices(st, revision, secret, seat) {
@@ -485,6 +489,15 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   if (st.pending?.type === 'opponent_hand_choice' && st.pending.reveal_cards !== true && st.pending.cards_revealed !== true && Array.isArray(st.pending.candidates)) {
     st.pending.candidates = st.pending.candidates.map(c => ({card_id:HIDDEN,hand_index:c.hand_index}));
   }
+  const presentation=st.pvpResponsePresentation;
+  delete st.pvpResponsePresentation;
+  if(st.responseWindow?.response_owner==='PLAYER'&&presentation&&presentation.card_id===st.responseWindow.card_id&&publicCardId(presentation.card_id)){
+    // Explicit scalar display contract. No candidates, private zones or internal calculations.
+    const text=(key,limit)=>String(typeof presentation[key]==='string'?presentation[key]:'').slice(0,limit);
+    st.pvpResponsePresentation={card_id:presentation.card_id,name:text('name',160),kind:text('kind',100),
+      effect:text('effect',4000),modifier:text('modifier',1500),damage:Number.isFinite(presentation.damage)?Math.max(0,presentation.damage):null,
+      damage_summary:text('damage_summary',180),damage_type:text('damage_type',40)};
+  }
   st.responseWindow = safeResponse(st.responseWindow);
   if (st.pending?.type === 'opponent_mana_selection' && ownerOf(st.pending) === 'PLAYER') {
     const choices = makeBlindChoices(raw.appState, revision, secret, seat);
@@ -503,7 +516,14 @@ export function assertViewerSafeBoard(view) {
   if (!st || !view.pvpPrivateStateMasked) throw new Error('Unmasked board.');
   if ((st.aiHand||[]).some(id=>id!==HIDDEN)) throw new Error('Opponent hand leaked.');
   const attack=st.pvpPublicAttackContext;
-  if(attack&&(Object.keys(attack).sort().join(',')!=='card_id,kind,source_lane,source_side,target_lane,target_side'||attack.kind!=='incoming_attack'||!publicCardId(attack.card_id)||!publicSide(attack.source_side)||!publicLane(attack.source_lane)||!publicSide(attack.target_side)||!publicLane(attack.target_lane)))throw new Error('Unsafe public attack geometry.');
+  if(attack){
+    const isAttack=attack.kind==='incoming_attack',isAbility=attack.kind==='incoming_ability_damage';
+    const expected=isAttack?'card_id,kind,source_lane,source_side,target_lane,target_side':'kind,source_lane,source_side,target_lane,target_side';
+    if((!isAttack&&!isAbility)||Object.keys(attack).sort().join(',')!==expected||(isAttack&&!publicCardId(attack.card_id))||!publicSide(attack.source_side)||!publicLane(attack.source_lane)||!publicSide(attack.target_side)||!publicLane(attack.target_lane))throw new Error('Unsafe public attack geometry.');
+  }
+  if(st.pvpResponsePresentation){const p=st.pvpResponsePresentation;
+    if(st.responseWindow?.response_owner!=='PLAYER'||p.card_id!==st.responseWindow.card_id||!publicCardId(p.card_id)||Object.keys(p).sort().join(',')!=='card_id,damage,damage_summary,damage_type,effect,kind,modifier,name'||(p.damage!==null&&!Number.isFinite(p.damage)))throw new Error('Unsafe Response presentation.');
+  }
   for(const row of st.pvpLocalHandDropTargets||[]){
     if(!row||Object.keys(row).sort().join(',')!=='card_id,hand_index,lane,play,side,tribute'||
        st.playerHand?.[row.hand_index]!==row.card_id||!publicCardId(row.card_id)||!publicSide(row.side)||!publicLane(row.lane)||

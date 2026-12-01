@@ -1,0 +1,250 @@
+/* RC45 shared touch presentation, adapted to the single rotated PvP body. */
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .app{
+  grid-template-columns:minmax(0,1fr)!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .app>.sidebar{
+  position:absolute!important;right:0!important;top:0!important;
+  width:var(--gl-phone-sidebar-w,330px)!important;height:100%!important;
+  z-index:1500!important;visibility:hidden;opacity:0;pointer-events:none!important;
+  grid-template-rows:72px auto minmax(0,1fr) 34px!important;
+  background:#07121e!important;border-left:1px solid #c5a452;box-shadow:-12px 0 28px #0009;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .app.gl-phone-sidebar-open>.sidebar{
+  visibility:visible;opacity:1;pointer-events:auto!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .gl-phone-sidebar-toggle{
+  display:grid!important;place-items:center;position:relative;flex:0 0 44px;
+  width:44px;height:34px;min-height:34px;padding:0;
+  border:1px solid #c7a94f;border-radius:8px;background:#112438;color:#f4d77c;
+  font-size:24px;font-weight:800;line-height:1;touch-action:manipulation;cursor:pointer;
+}
+.gl-phone-sidebar-toggle,.gl-phone-sidebar-close{display:none;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .gl-phone-sidebar-close{
+  display:grid!important;place-items:center;position:absolute;right:8px;top:8px;
+  width:42px;height:41px;padding:0;border:0;border-radius:0;
+  background:transparent;color:#f4d77c;font-size:32px;line-height:1;font-weight:700;
+  z-index:2000;touch-action:manipulation;cursor:pointer;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .sidebar>.sidebox:first-child{padding-right:54px!important;}
+/* The history/log panels retain their own Close controls; the panel X remains
+   reachable above them and is the only control that closes the sidebar itself. */
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .sidebar:is(.history-open,.battlelog-open) :is(.history-panel,.battlelog-panel){top:50px!important;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane :is(.gl-hp-overlay,.attachment-turn){pointer-events:auto!important;touch-action:manipulation;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage){
+  --hero-ratio:0.7142857142857143;
+  --hero-w:calc(var(--hero-base-w) * 1.32);
+  --hero-h:calc(var(--hero-w) / var(--hero-ratio));
+  --attach-w:calc(var(--hero-w) * .72);
+  --attach-h:calc(var(--hero-h) * .72);
+  --hand-w:calc(var(--hero-base-w) * .90);
+  --hand-h:calc(var(--hero-base-h) * .90);
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card{
+  /* RC45: upright, independently centered; no Ready/Exhausted bottom-edge coupling. */
+  top:calc(50% - var(--attach-h) * .5)!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.left{
+  left:max(calc(12 * var(--gl-hero-ui-unit,1px)),calc(50% - var(--gl-touch-hero-face-half) - var(--attach-w) * .82))!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.right{
+  right:max(calc(12 * var(--gl-hero-ui-unit,1px)),calc(50% - var(--gl-touch-hero-face-half) - var(--attach-w) * .82))!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .phase-action{
+  height:34px!important;min-height:34px!important;font-size:11px!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .phase-label{
+  font-size:11px!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .sidebar .bottom-actions button{
+  font-size:12px!important;height:34px!important;min-height:34px!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .sidebar .bottom-actions,
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .sidebar .bottom-actions .gl-sound-control{
+  height:34px!important;min-height:34px!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .sidebar :is(.history-btn,.battle-log-btn){
+  font-size:12px!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .sidebar .history-panel .history-grid{
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;
+}
+
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hand-title.identity-card{
+  top:var(--gl-phone-edge-inset,4px)!important;left:calc(var(--gl-phone-edge-inset,4px) - 8px)!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .player-name.identity-card{
+  bottom:var(--gl-phone-edge-inset,4px)!important;right:var(--gl-phone-edge-inset,4px)!important;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .gl-phone-fullscreen:not([hidden]){
+  display:grid!important;place-items:center;position:absolute;right:56px;top:8px;
+  width:42px;height:41px;padding:0;border:0;border-radius:0;
+  background:transparent;color:#f4d77c;font-size:29px;font-weight:700;line-height:1;
+  z-index:2000;touch-action:manipulation;cursor:pointer;
+}
+.gl-phone-fullscreen[hidden]{display:none!important;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .sidebar.gl-phone-can-fullscreen>.sidebox:first-child{padding-right:102px!important;}
+/* Shared touchscreen review: match the actual Ready/Exhausted Hero footprint. */
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane{--gl-touch-hero-face-half:calc(var(--hero-w)*.5);--gl-touch-hero-face-bottom-half:calc(var(--hero-h)*.5);}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane:has(.gl-hero-physical-stack.is-exhausted){--gl-touch-hero-face-half:calc(var(--hero-h)*.5);--gl-touch-hero-face-bottom-half:calc(var(--hero-w)*.5);}
+html[data-gl-platform="mobile"] .gl-phone-fullscreen svg{width:29px;height:29px;display:block;color:inherit;pointer-events:none;}
+html[data-gl-platform="mobile"] :is(.gl-phone-fullscreen,.gl-phone-sidebar-close):focus-visible{outline:2px solid currentColor;outline-offset:-2px;}
+/* Logical EXP grid fits below the actual summary and above the fixed hint. */
+html[data-gl-platform="mobile"].gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .gl-exp-inspector-panel{height:92%!important;box-sizing:border-box!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .gl-exp-inspector-summary{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;padding:8px 12px!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .gl-exp-inspector-list{flex:1 1 0!important;min-height:0!important;grid-auto-rows:max-content!important;align-content:start!important;align-items:start!important;overflow-y:auto!important;padding:10px!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .gl-exp-inspector-card{height:auto!important;min-height:0!important;align-self:start!important;overflow:visible!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .gl-exp-inspector-card img{width:min(100%,calc(var(--gl-exp-art-cap,240px)*5/7))!important;height:auto!important;max-height:var(--gl-exp-art-cap,240px)!important;flex:none!important;}
+html[data-gl-platform="mobile"] .gl-exp-inspector-card :is(strong,span){flex:none!important;white-space:normal!important;overflow-wrap:anywhere!important;}
+html[data-gl-platform="mobile"] .gl-exp-inspector-foot{padding:7px 12px!important;white-space:normal!important;}
+html[data-gl-platform="mobile"] .gl-vsai-choice-overlay.gl-collection-popup .choice-grid{grid-auto-rows:max-content!important;}
+html[data-gl-platform="mobile"] .gl-vsai-choice-overlay.gl-collection-popup .choice-grid>*{height:auto!important;overflow:visible!important;}
+html[data-gl-platform] .gl-result-card{
+  --gl-result-unit:calc(clamp(16px,1.5vw,24px)*.80);
+  width:min(864px,75.2%)!important;max-width:75.2%!important;max-height:92%!important;
+  box-sizing:border-box!important;overflow-y:auto!important;
+}
+html[data-gl-platform="mobile"].gl-adaptive-stage[data-ui-scale] .gl-result-card{
+  --gl-result-unit:calc(var(--gl-phone-ability-copy,22px)*1.12*.80);
+  width:min(1104px,75.2%)!important;
+}
+html[data-gl-platform] .gl-result-card>header{padding:calc(var(--gl-result-unit)*.9) calc(var(--gl-result-unit)*1.1)!important;}
+html[data-gl-platform] .gl-result-card>header span{font-size:calc(var(--gl-result-unit)*.72)!important;}
+html:root[data-gl-platform] .gl-result-card>header h2,html:root[data-gl-platform="mobile"].gl-adaptive-stage[data-ui-scale]:is(.gl-stage-portrait,.gl-stage-landscape) .gl-result-card>header h2{font-size:calc(var(--gl-result-unit)*1.65)!important;line-height:1.15!important;}
+html[data-gl-platform] .gl-result-body{padding:var(--gl-result-unit)!important;}
+html[data-gl-platform] .gl-result-summary{grid-template-columns:1fr 1.75fr .9fr;gap:calc(var(--gl-result-unit)*.55);}
+html[data-gl-platform] .gl-result-summary section{padding:calc(var(--gl-result-unit)*.8);}
+html[data-gl-platform] .gl-result-summary span{font-size:calc(var(--gl-result-unit)*.74);}
+html[data-gl-platform] .gl-result-summary strong{font-size:var(--gl-result-unit);line-height:1.3;}
+html[data-gl-platform] .gl-result-winner strong{font-size:calc(var(--gl-result-unit)*1.55);}
+html[data-gl-platform] .gl-result-round strong{font-size:calc(var(--gl-result-unit)*1.7);}
+html[data-gl-platform] .gl-result-round small,html[data-gl-platform] .gl-result-actions small{font-size:calc(var(--gl-result-unit)*.82);color:#c3d0de;}
+html[data-gl-platform] .gl-result-actions{margin-top:var(--gl-result-unit);gap:calc(var(--gl-result-unit)*.8);flex-wrap:wrap;}
+html[data-gl-platform] .gl-result-buttons{gap:calc(var(--gl-result-unit)*.55);}
+html[data-gl-platform] .gl-result-card :is(.gl-result-close,.gl-result-back){height:auto!important;min-height:calc(var(--gl-result-unit)*2.5)!important;font-size:calc(var(--gl-result-unit)*.92)!important;padding:calc(var(--gl-result-unit)*.5) var(--gl-result-unit)!important;line-height:1.2;}
+html[data-gl-platform] .gl-result-countdown{white-space:normal;}
+html[data-gl-platform="mobile"].gl-adaptive-stage .gl-result-countdown{width:auto;text-align:right;}
+
+
+/* Center public action notices on the desktop viewport as well as the touch stage. */
+html[data-gl-platform="desktop"] .gl-counter-banner{left:50%!important;top:50%!important;}
+/* Game Result text and controls remain above transient turn announcements. */
+body:has(.gl-result-overlay.open) .gl-turn-banner{visibility:hidden!important;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner:not(.is-turn-player,.is-turn-ai){
+  box-sizing:border-box;max-width:min(1375px,calc(var(--gl-stage-logical-w,1600px) - 32px))!important;
+  padding:16.25px 30px;gap:6.25px;
+}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner:not(.is-turn-player,.is-turn-ai)>strong{font-size:calc(clamp(15px,2.5vw,25px)*1.25);}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner:not(.is-turn-player,.is-turn-ai)>small{font-size:calc(clamp(10px,1.3vw,14px)*1.25);overflow-wrap:anywhere;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art{padding:13.75px 17.5px;gap:8.75px;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art>strong{font-size:calc(clamp(12px,1.7vw,17px)*1.25);}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art>small{font-size:calc(clamp(9px,1.2vw,12px)*1.25);}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner .gl-card-notice-gallery{max-width:min(1312.5px,calc(var(--gl-stage-logical-w,1600px) - 80px))!important;gap:7.5px;padding:3.75px;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner .gl-public-card-art{width:min(118.75px,calc((var(--gl-stage-logical-w,1600px) - 100px - (var(--gl-notice-card-count,1) - 1)*7.5px)/var(--gl-notice-card-count,1)));}
+
+/* Same physical viewport margin and single logical rotation on all touch profiles. */
+.gl-phone-sidebar-backdrop{display:none;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay .app.gl-phone-sidebar-open>.gl-phone-sidebar-backdrop{display:block;position:absolute;inset:0;z-index:1490;background:rgba(0,0,0,.22);touch-action:manipulation;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay .app{grid-template-columns:minmax(0,1fr)!important;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay .battlefield{width:100%!important;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay .gl-phone-sidebar-toggle{z-index:1501;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay .gl-phone-fullscreen{display:none;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay .gl-flying-card{rotate:none!important;transform-origin:center center;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay .gl-exp-inspector-overlay{width:var(--gl-stage-logical-w)!important;height:var(--gl-stage-logical-h)!important;max-width:none!important;max-height:none!important;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay .gl-result-card{max-height:92%!important;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay .gl-result-overlay{justify-content:center!important;align-items:center!important;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay :is(.gl-turn-banner,.gl-counter-banner,.gl-counter-chain-banner){left:calc(var(--gl-stage-logical-w)*.5)!important;top:calc(var(--gl-stage-logical-h)*.5)!important;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay .gl-combat-stack{pointer-events:none;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay .gl-status-stack .gl-indicator-tooltip{pointer-events:none;}
+/* Keep selection, keyboard focus, PASS and match controls; only remove redundant decorative strokes on popup controls. */
+html[data-gl-platform] :is(.gl-result-card,.gl-exp-inspector-panel,.gl-played-detail-panel) button:not(.gl-exp-inspector-card,.gl-played-related-card){border:0!important;}
+html[data-gl-platform] button:focus-visible{outline:2px solid #fff0a8!important;outline-offset:2px!important;}
+
+/* Shared Response and Ability presentation. The body already owns the logical transform. */
+.gl-phone-ability-overlay{display:none;}
+.gl-phone-ability-overlay.open{position:fixed;inset:0;z-index:28500;display:grid;place-items:center;background:rgba(0,0,0,.70);pointer-events:auto;padding:20px;box-sizing:border-box;}
+html[data-gl-platform="desktop"] :is(.gl-phone-ability-overlay,.gl-stoneblood-panel){--gl-phone-ability-copy:clamp(17px,1.45vw,25px);--gl-phone-ability-title:clamp(26px,2.3vw,38px);--gl-phone-ability-button-h:clamp(42px,6vh,58px);}
+html[data-gl-platform="mobile"] :is(.gl-phone-ability-overlay,.gl-stoneblood-panel){--gl-phone-ability-copy:22px;--gl-phone-ability-title:34px;--gl-phone-ability-button-h:52px;}
+.gl-center-choice-stage>.gl-stoneblood-panel{display:none;}
+.gl-center-choice-stage.gl-center-mode-stoneblood.open{display:grid!important;place-items:center!important;align-content:center!important;grid-template-rows:1fr!important;inset:0!important;max-height:none!important;max-width:none!important;width:100%!important;height:100%!important;box-sizing:border-box!important;transform:none!important;pointer-events:auto!important;background:rgba(0,0,0,.72)!important;}
+.gl-center-choice-stage.gl-center-mode-stoneblood.open>.gl-stoneblood-panel{display:flex;pointer-events:auto;}
+.gl-center-mode-stoneblood>:is(.gl-center-choice-copy,.gl-center-choice-cards,.gl-center-choice-actions){display:none!important;}
+.gl-phone-ability-body>img[hidden]{display:none!important;}
+.gl-phone-ability-actions button:disabled{opacity:.6;cursor:default;}
+.gl-phone-ability-panel{
+  width:min(1050px,90%);max-height:94%;box-sizing:border-box;display:flex;flex-direction:column;
+  gap:16px;padding:16px 22px;background:transparent;color:#fff;border:0;
+  border-radius:0;box-shadow:none;overflow:hidden;
+}
+.gl-phone-ability-panel header{text-align:center;flex:0 0 auto;}
+.gl-phone-ability-panel h2{margin:0;color:#f4d77c;font-size:var(--gl-phone-ability-title,32px);line-height:1.2;overflow-wrap:anywhere;}
+.gl-phone-ability-panel .gl-phone-ability-kind{margin-top:4px;color:#aebdca;font-size:var(--gl-phone-ability-copy,22px);}
+.gl-phone-ability-body{display:flex;align-items:center;gap:24px;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;}
+.gl-phone-ability-body img{display:block;width:min(150px,20%);height:auto;aspect-ratio:5/7;object-fit:contain;flex:0 0 auto;border-radius:7px;}
+.gl-phone-ability-copy{flex:1;min-width:0;font-size:var(--gl-phone-ability-copy,22px);line-height:1.45;white-space:pre-line;overflow-wrap:anywhere;}
+.gl-phone-ability-copy p{margin:0 0 10px;}
+.gl-phone-ability-copy .gl-phone-ability-question{color:#f4d77c;font-weight:750;}
+.gl-phone-ability-actions{flex:0 0 auto;display:flex;justify-content:center;gap:20px;}
+.gl-phone-ability-actions button{width:min(260px,42%);min-height:var(--gl-phone-ability-button-h,52px);border:1px solid #b29b58;border-radius:8px;background:#192d40;color:#fff;font:800 var(--gl-phone-ability-copy,22px)/1.2 Noto,Arial,sans-serif;cursor:pointer;touch-action:manipulation;}
+.gl-phone-ability-actions .gl-phone-ability-yes{background:#e9c960;color:#20180b;}
+
+.gl-touch-response-overlay{display:none;}
+.gl-touch-response-overlay.open{display:block;position:fixed;inset:0;z-index:11850;pointer-events:none;overflow:hidden;--gl-response-font:clamp(16px,1.35vw,24px);}
+
+.gl-touch-response-panel{position:absolute;left:var(--gl-touch-response-x,0px);top:var(--gl-touch-response-y,0px);width:var(--gl-touch-response-w,660px);height:var(--gl-touch-response-h,330px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 12px;color:#fff;text-shadow:0 1px 3px #000,0 1px 6px #000;pointer-events:none;}
+.gl-touch-response-body{display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.2vw,24px);width:100%;min-height:0;flex:1 1 auto;}
+.gl-touch-response-copy{flex:0 1 auto;min-width:0;max-width:78%;max-height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;pointer-events:auto;font-size:var(--gl-response-font);line-height:1.28;overflow-wrap:anywhere;scrollbar-width:thin;}
+.gl-touch-response-copy h2{font-size:calc(var(--gl-response-font)*1.19);line-height:1.15;margin:0 0 4px;color:#f4d77c;}
+.gl-touch-response-damage{display:block;color:#ffdf85;margin-bottom:4px;}
+.gl-touch-response-damage[hidden],.gl-touch-response-copy p[hidden]{display:none;}
+.gl-touch-response-copy p{margin:0;white-space:pre-line;}
+body.gl-touch-response-active #glRc36ConditionalAttack{display:none!important;}
+html[data-gl-platform="mobile"] body.gl-touch-response-active .gl-vsai-attack-direction-layer{z-index:11900!important;}
+html[data-gl-platform="mobile"].gl-stage-portrait .gl-touch-response-copy,html[data-gl-platform="mobile"].gl-stage-portrait .gl-phone-ability-body{touch-action:none!important;}
+body:has(.app.gl-phone-sidebar-open,.gl-phone-ability-overlay.open,.gl-card-review-overlay.open,.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open,.gl-exp-inspector-overlay.open,.gl-played-detail-overlay.open,.gl-progression-overlay.open,.gl-lobby-overlay.open,.gl-coin-overlay.open,.gl-result-overlay.open) .gl-touch-response-overlay{visibility:hidden!important;}
+
+.gl-touch-response-panel{gap:0;}
+.gl-touch-response-body{padding:0;}
+.gl-touch-response-content{position:relative;display:flex;align-items:center;justify-content:center;width:max-content;max-width:100%;min-width:0;max-height:100%;}
+.gl-touch-response-content>.gl-touch-response-copy{flex:0 1 auto;max-width:100%;min-width:0;max-height:calc(var(--gl-touch-response-h) - 12px);text-align:center;}
+/* RC45: solid compact notice, artwork scales with the available notification band and font. */
+html[data-gl-platform="mobile"] .gl-touch-response-panel{
+  --gl-notice-pad:clamp(8px,calc(var(--gl-response-font)*.6),16px);
+  --gl-notice-gap:clamp(10px,calc(var(--gl-response-font)*.65),22px);
+  --gl-notice-art-w:min(calc(var(--gl-touch-response-h) * .40),calc(var(--gl-touch-response-w) * .18),calc(var(--gl-response-font) * 5.6));
+}
+html[data-gl-platform="mobile"] .gl-touch-response-body{
+  flex:0 1 auto;width:max-content;max-width:100%;min-width:min(225px,100%);min-height:0;max-height:100%;box-sizing:border-box;
+  padding:var(--gl-notice-pad);background:#07111d;border:1px solid rgba(241,203,89,.8);border-radius:9px;
+  box-shadow:0 8px 24px rgba(0,0,0,.50);text-shadow:none;
+}
+
+html[data-gl-platform="mobile"] .gl-touch-response-content:has(>img:not([hidden])){
+  gap:var(--gl-notice-gap);max-width:100%;
+}
+html[data-gl-platform="mobile"] .gl-touch-response-content>img:not([hidden]){
+  display:block;position:static;flex:0 0 var(--gl-notice-art-w);width:var(--gl-notice-art-w);height:auto;
+  aspect-ratio:5/7;object-fit:contain;border-radius:5px;pointer-events:none;
+}
+html[data-gl-platform="mobile"] .gl-touch-response-copy{
+  min-width:0;max-height:calc(var(--gl-touch-response-h) - 2 * var(--gl-notice-pad) - 14px);overflow-y:auto;
+}
+html[data-gl-platform="mobile"] .gl-touch-response-copy h2{font-weight:900;color:#ffe27b;}
+.gl-touch-response-content>img[hidden]{display:none!important;}
+html[data-gl-platform="desktop"] .gl-touch-response-overlay.open{--gl-response-font:clamp(13px,1vw,17px);}
+html[data-gl-platform="desktop"] .gl-touch-response-panel{justify-content:center;padding:0;}
+html[data-gl-platform="desktop"] .gl-touch-response-body{
+  flex:0 1 auto;width:max-content;min-width:min(225px,100%);max-width:100%;min-height:0;max-height:100%;box-sizing:border-box;
+  padding:9px 17px;background:rgba(4,12,22,.94);border:1px solid rgba(241,203,89,.8);border-radius:9px;
+  box-shadow:0 8px 24px rgba(0,0,0,.50);text-shadow:none;
+}
+html[data-gl-platform="desktop"] .gl-touch-response-content>img{display:none!important;}
+html[data-gl-platform="desktop"] .gl-touch-response-copy{max-height:calc(var(--gl-touch-response-h) - 20px);}
+html[data-gl-platform="desktop"] .gl-touch-response-copy h2{font-weight:900;color:#ffe27b;}
+
+.gl-touch-response-damage{color:#fff;font-weight:800;}
+.gl-touch-response-modifier,.gl-touch-response-effect{color:#fff;font-weight:400;}
+.gl-touch-response-copy p:not([hidden])+p:not([hidden]){margin-top:4px;}
+body.gl-touch-response-active .gl-combat-card.gl-response-duplicate{visibility:hidden!important;pointer-events:none!important;}
+html[data-gl-platform="mobile"] .gl-touch-response-overlay.open{--gl-response-font:22px;}
+html:root[data-gl-platform] #phasePrimaryAction.gl-pass{background:#33280d!important;color:#ffe071!important;font-weight:900!important;border:1px solid #96751f!important;border-radius:7px!important;letter-spacing:.04em!important;}
+body:has(.gl-phone-ability-overlay.open,.gl-card-review-overlay.open,.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open,.gl-exp-inspector-overlay.open,.gl-played-detail-overlay.open,.gl-progression-overlay.open,.gl-lobby-overlay.open,.gl-coin-overlay.open,.gl-result-overlay.open,.gl-touch-action-popup.open:not(.gl-action-guiding)) #phasePrimaryAction.gl-pass{visibility:hidden!important;pointer-events:none!important;}

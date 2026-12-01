@@ -663,6 +663,13 @@ export class Season0HeadlessAuthority {
       for(const lane of Object.keys(legal)) legal[lane] = clone(this.#bridge.getActivatedLegacyAbilitiesFor('PLAYER',lane)||[]);
     }
     st.pvpLocalLegalLegacyAbilities = legal;
+    // Only the authorized responder receives the display-only presentation.
+    // Calculate against the real canonical state, in that seat's orientation.
+    delete st.pvpResponsePresentation;
+    if(st.responseWindow?.response_owner==='PLAYER'&&!st.gameOver){
+      try { this.#restore(seat);const view=this.#bridge.getPvpResponsePresentation?.();if(view)st.pvpResponsePresentation=clone(view); }
+      catch { /* Presentation must never prevent a legal ACK or state snapshot. */ }
+    }
     st.pvpLocalHandDropTargets = [];
     if (this.#revision>=2 && st.turn==='PLAYER' && !st.pending && !st.responseWindow && !st.gameOver) {
       this.#restore(seat);

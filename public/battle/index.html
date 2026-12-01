@@ -295,18 +295,19 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
 .opponent-field .zone>.count,.opponent-field .opponent-mana-pool>.count{left:-4px;right:auto;top:auto;bottom:-4px}
 </style>
 
-<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=gl-s0-pvp-rc44-r40-r40-20261129-v9&amp;f15ui=20261121-03&amp;f19fix=20261121-v1&amp;ui=20261201-p24&amp;patch=20261201-p29">
+<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=20261202-step2">
 <link rel="stylesheet" href="runtime/pvp-mobile-landscape-fix.css?v=gl-s0-pvp-rc44-r40-r40-20261129-v9&amp;ui=20261120-preview&amp;mobile=20261120-v2">
 <link rel="stylesheet" href="runtime/pvp-image-stability.css?v=20261120-smooth-1">
 <link rel="stylesheet" href="runtime/pvp-mobile-all5.css?v=20261124-pvp-all5-v1">
-<link rel="stylesheet" href="runtime/pvp-mobile-followup.css?v=20261124-pvp-mobile-6to9-v1">
+<link rel="stylesheet" href="runtime/pvp-mobile-followup.css?v=20261202-step2">
 <link rel="stylesheet" href="runtime/pvp-mobile-vsai-batch2-parity.css?v=20261124-step2-donor-batch2">
 
 <link rel="stylesheet" href="runtime/pvp-ui-sync.css?v=20261125-ui-sync1&amp;fix=20261127-rc44-p05">
 <link rel="stylesheet" href="runtime/pvp-vsai-followup-20261125.css?v=pvp-ui-sync2-action-hp-hand-played">
 <link rel="stylesheet" href="runtime/pvp-vsai-rc43-ui.css?v=pvp-rc44-ui-20261126">
 <link rel="stylesheet" href="shared-ui/combat-feedback.css?v=rc44">
-<link rel="stylesheet" href="shared-ui/pvp-touch-hand-drag.css?v=20261129-v9&amp;patch=20261201-p29">
+<link rel="stylesheet" href="shared-ui/pvp-touchscreen-layout.css?v=20261202-rc45">
+<link rel="stylesheet" href="shared-ui/pvp-touch-hand-drag.css?v=20261202-step2">
 </head>
 <body>
 <div class="app gl-lobby-hidden">
@@ -444,11 +445,11 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
       const stageW=portrait?cssH:cssW,stageH=portrait?cssW:cssH;
       const scale=Math.min(stageW/REF_W,stageH/REF_H);
       const logicalW=stageW/scale,logicalH=stageH/scale,phaseH=46.8;
-      const standardBase=108,zonePerBase=.65/.68,handPerBase=(.75*.85)/.68;
+      const standardBase=108,cardRatio=5/7,zonePerBase=.65/cardRatio,handPerBase=(.90*.85)/cardRatio;
       const laneFit=(logicalH-phaseH-66)/(2*handPerBase+4*zonePerBase);
       const manaFit=((logicalH-phaseH)/2-40)/(3*zonePerBase);
       const mobileBaseW=Math.max(1,
-        Math.floor(Math.min(standardBase*1.20,laneFit,manaFit)*10)/10);
+        Math.floor(Math.min(standardBase*1.34,laneFit,manaFit,Math.max(1,(logicalW-60)/10.5))*10)/10);
       root.style.setProperty('--gl-stage-logical-w',logicalW+'px');
       root.style.setProperty('--gl-stage-logical-h',logicalH+'px');
       root.style.setProperty('--gl-stage-phase-height',phaseH+'px');
@@ -459,7 +460,10 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
         :`translate(${vp.x}px,${vp.y}px) scale(${scale})`);
       publish(scale,logicalW,logicalH);
       root.style.setProperty('--hero-base-w-logical',mobileBaseW+'px');
-      root.style.setProperty('--gl-hero-ui-scale',String(mobileBaseW/standardBase));
+      root.style.setProperty('--gl-hero-ui-scale',String(mobileBaseW/standardBase*(1.32/1.14)));
+      root.style.setProperty('--gl-phone-sidebar-w',Math.min(logicalW*.34,Math.max(330,logicalW*.18))+'px');
+      root.style.setProperty('--gl-phone-edge-inset',(2/scale)+'px');
+      root.style.setProperty('--gl-phone-ability-copy',Math.max(22,14/scale)+'px');
       refreshDependentGeometry();
       return;
     }
@@ -524,7 +528,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
   <script src="shared-app/db158-card-review.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
 <script src="runtime/season0-generated/rc44-main-deck-r40-active.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
 <script src="runtime/season0-generated/rc44-card-review-current.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
-  <script src="engine/shared-app/app.bundle.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9&amp;ui=20261201-p24"></script>
+  <script src="engine/shared-app/app.bundle.js?v=20261202-rc45"></script>
   <script src="runtime/adapters/authority-adapter.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
   <script src="runtime/adapters/pvp-adapter.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
   <script src="../build-meta.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
@@ -532,10 +536,10 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
   <script src="runtime/pvp-network.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9&amp;choicefix=20261121-a&amp;ui=20261201-p24"></script>
   <script src="runtime/pvp-card-thumbnails.js?v=20261129-rc44-v9"></script>
   <script src="runtime/pvp-artwork-loader.js?v=20261125-ui-sync1"></script>
-  <script src="shared-ui/pvp-mobile-preview-hold.js?v=20261129-v9"></script>
-  <script src="shared-app/app-runtime.js?v=20261126-rc44-ui&amp;fix=20261129-rc44-v9&amp;hotfix=handart-20261115&amp;itemarrow-paladin=20261115&amp;ui=20261120-preview&amp;music=20261120-v1&amp;smooth=20261120-2-mobile&amp;choicefix=20261121-a&amp;f15ui=20261121-03&amp;f19fix=20261121-v1&amp;all5ui=20261124-v1&amp;mobilefollowup=20261124-6to9-v1&amp;ui=20261201-p24&amp;patch=20261201-p29"></script>
-  <script src="shared-ui/pvp-hand-drop-bridge.js?v=20261129-v9&amp;patch=20261201-p29"></script>
-  <script src="shared-ui/pvp-touch-hand-drag.js?v=20261129-v9&amp;patch=20261201-p29"></script>
+  <script src="shared-ui/pvp-mobile-preview-hold.js?v=20261202-step1"></script>
+  <script src="shared-app/app-runtime.js?v=20261202-rc45-p39"></script>
+  <script src="shared-ui/pvp-hand-drop-bridge.js?v=20261202-rc45"></script>
+  <script src="shared-ui/pvp-touch-hand-drag.js?v=20261202-rc45"></script>
   <script src="shared-ui/pvp-mobile-card-list-scroll.js?v=20261126-rc43-collection-scroll"></script>
   <script src="shared-ui/mobile-landscape-lobby.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
   
