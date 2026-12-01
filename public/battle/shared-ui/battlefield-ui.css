@@ -2545,3 +2545,24 @@ html[data-gl-platform] .attachment-card.left > .attachment-turn{
 /* Card Played ownership follows the authoritative recipient view. */
 .gl-played-detail-body .gl-related-owner{display:block;padding:3px 1px;color:#e5edf4;font:800 8px/1.2 Noto,Arial,sans-serif;text-align:center;overflow-wrap:anywhere;}
 .gl-played-detail-body .played-result-hero-head span{text-align:right;overflow-wrap:anywhere;}
+
+/* RC44 touch consistency UI36: tablet cards use available lane space. The
+ * shared phone stage remains unchanged, and the Hero/Attachment positions
+ * follow the actual Hero face rather than the width of a wide tablet lane. */
+html[data-gl-form-factor="tablet"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage){
+  --hero-w:min(calc(var(--hero-base-w) * 1.27),calc(var(--hero-layout-w) * 1.16));
+  --hero-h:calc(var(--hero-w) / var(--hero-ratio));
+  --attach-w:calc(var(--hero-layout-w) * .77);
+  --attach-h:calc(var(--hero-layout-h) * .77);
+  --hand-w:calc(var(--hero-base-w) * .80);
+  --hand-h:calc(var(--hero-base-h) * .80);
+}
+html[data-gl-form-factor="tablet"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card{
+  top:calc(var(--hero-layout-h) * .03 + 5px + var(--hero-h) * .20)!important;
+}
+html[data-gl-form-factor="tablet"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.left{
+  left:calc(50% - var(--hero-w) * .5 - var(--attach-w) * .56)!important;
+}
+html[data-gl-form-factor="tablet"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.right{
+  right:calc(50% - var(--hero-w) * .5 - var(--attach-w) * .56)!important;
+}

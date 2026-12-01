@@ -1,4 +1,4 @@
-/* RC44 v9 - optional touch Hand drag/drop.
+/* RC44 v11 - optional touch Hand drag/drop.
  * The existing PLAY/TRIBUTE buttons stay in place. Gameplay legality and
  * resolution are exclusively the existing server-authoritative PvP projection.
  * Desktop/cursor profile is intentionally untouched.
@@ -15,20 +15,21 @@
   const ghost=document.createElement('div');
   ghost.className='gl-touch-drag-ghost';ghost.setAttribute('aria-hidden','true');
   const ghostImage=document.createElement('img');ghostImage.alt='';ghostImage.draggable=false;ghost.appendChild(ghostImage);
-  document.body.appendChild(ghost);
+  root.appendChild(ghost); // viewport portal, outside the transformed PvP body
   const menu=document.createElement('div');menu.className='gl-touch-action-popup';
   menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Choose card action');
   menu.setAttribute('aria-hidden','true');
   menu.innerHTML='<strong>CHOOSE ACTION</strong><div class="gl-touch-action-buttons"><button type="button" class="gl-touch-action-play">PLAY</button><button type="button" class="gl-touch-action-tribute">TRIBUTE</button></div><button type="button" class="gl-touch-action-cancel" aria-label="Cancel drag action">CANCEL</button>';
-  document.body.appendChild(menu);
+  root.appendChild(menu); // same physical coordinate space as pointer events
   const playButton=menu.querySelector('.gl-touch-action-play');
   const tributeButton=menu.querySelector('.gl-touch-action-tribute');
   const cancelButton=menu.querySelector('.gl-touch-action-cancel');
   const targetKey=(side,lane)=>side+'|'+lane;
+  function sessionKey(){const n=window.GL_S0_PVP_NETWORK?.state;return {seat:n?.seat,ws:n?.ws,role:n?.role};}
+  function sameFrame(d){const n=sessionKey();return d.revision===bridge.getRevision()&&d.session?.seat===n.seat&&d.session?.ws===n.ws&&d.session?.role===n.role;}
   function gameReady(){
     const state=bridge.getSnapshot();
-    return state&&state.turn==='PLAYER'&&!state.pending&&!state.responseWindow&&!state.gameOver&&
-      !document.querySelector('.gl-lobby-overlay.open,.gl-result-overlay.open,.gl-tribute-confirm-overlay.open,.gl-center-choice-stage.open,.gl-inspect-overlay.open');
+    return !!state&&!document.querySelector('.gl-lobby-overlay.open,.gl-result-overlay.open,.gl-center-choice-stage.open,.gl-inspect-overlay.open,.gl-card-review-overlay.open,.gl-played-detail-overlay.open');
   }
   function computeTargets(index,cardId){
     const out=new Map();
@@ -98,7 +99,7 @@
     ghost.style.left=x+'px';ghost.style.top=y+'px';
   }
   function startDragging(d,e){
-    if(!d.card.isConnected)return false;
+    if(!d.card.isConnected||!gameReady())return false;
     const now=computeTargets(d.index,d.cardId);
     if(!now.size)return false;
     d.targets=now;d.dragging=true;d.card.classList.add('gl-dragging-source');
@@ -120,7 +121,7 @@
     const selection=menuSelection;
     hideSelection();
     if(!selection)return;
-    if(selection.revision===bridge.getRevision())perform(selection.index,selection.cardId,selection.hit,mode);
+    if(sameFrame(selection))perform(selection.index,selection.cardId,selection.hit,mode);
   }
   playButton.addEventListener('click',()=>commitChoice('PLAY'));
   tributeButton.addEventListener('click',()=>commitChoice('TRIBUTE'));
@@ -136,12 +137,12 @@
     if(!Number.isInteger(index)||!cardId)return;
     const targets=computeTargets(index,cardId);
     if(!targets.size)return; // Ordinary tap/hold preview remains unchanged.
-    gesture={pointerId:e.pointerId,card,index,cardId,downX:e.clientX,downY:e.clientY,dragging:false,targets,over:null,revision:bridge.getRevision()};
+    gesture={pointerId:e.pointerId,card,index,cardId,downX:e.clientX,downY:e.clientY,dragging:false,targets,over:null,revision:bridge.getRevision(),session:sessionKey()};
   },true);
   document.addEventListener('pointermove',e=>{
     const d=gesture;
     if(!d||d.pointerId!==e.pointerId)return;
-    if(d.revision!==bridge.getRevision()){clearGesture(true);hideSelection();return;}
+    if(!sameFrame(d)){clearGesture(true);hideSelection();return;}
     if(!d.dragging){
       if(Math.hypot(e.clientX-d.downX,e.clientY-d.downY)<MOVE_PX)return;
       // Hold-to-enlarge wins if it has already fired. A movement before
@@ -161,7 +162,7 @@
     if(cancelledPointer===e.pointerId){cancelledPointer=null;suppressClick={x:e.clientX,y:e.clientY,until:Date.now()+420};if(e.cancelable)e.preventDefault();return;}
     const d=gesture;
     if(!d||d.pointerId!==e.pointerId)return;
-    if(d.revision!==bridge.getRevision()){suppressClick={x:e.clientX,y:e.clientY,until:Date.now()+420};clearGesture();hideSelection();return;}
+    if(!sameFrame(d)){suppressClick={x:e.clientX,y:e.clientY,until:Date.now()+420};clearGesture();hideSelection();return;}
     if(!d.dragging){gesture=null;return;}
     const hit=targetAt(e.clientX,e.clientY,d.targets);
     const candidate=hit?.entry||null;
@@ -169,7 +170,7 @@
     clearGesture();
     if(!candidate){hideMenu();return;}
     if(candidate.play&&candidate.tribute){
-      menuSelection={index:d.index,cardId:d.cardId,hit:candidate,revision:d.revision};
+      menuSelection={index:d.index,cardId:d.cardId,hit:candidate,revision:d.revision,session:d.session};
       revealMenu(hit,false);
       playButton.focus({preventScroll:true});
       return;
@@ -197,6 +198,6 @@
   window.GL_TOUCH_DRAG_DIAGNOSTICS=Object.freeze({
     targets:(index,cardId)=>[...computeTargets(index,cardId).values()].map(x=>({...x})),
     active:()=>!!gesture?.dragging,menuOpen:()=>!!menuSelection,
-    sync:()=>{if((gesture&&gesture.revision!==bridge.getRevision())||(menuSelection&&menuSelection.revision!==bridge.getRevision())||((gesture||menuSelection)&&!gameReady())){clearGesture(true);hideSelection()}}
+    sync:()=>{if((gesture&&!sameFrame(gesture))||(menuSelection&&!sameFrame(menuSelection))||((gesture||menuSelection)&&!gameReady())){clearGesture(true);hideSelection()}}
   });
 })();

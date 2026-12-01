@@ -392,6 +392,14 @@ function safeResponse(r) {
   out.private_masked=true;
   return out;
 }
+// Geometry only, not an action or a decision. Spectators and the waiting
+// player can follow the current struck Hero even while payment is private.
+function currentPublicAttackContext(st){
+  const rw=st?.pending?.type==='response_payment_choice'?st.pending.incoming_response_window:st?.responseWindow;
+  const a=publicIncomingAttack(rw);
+  if(!a||!publicCardId(a.card_id)||!publicSide(a.source_side)||!publicLane(a.source_lane)||!publicSide(a.target_side)||!publicLane(a.target_lane))return null;
+  return {kind:'incoming_attack',card_id:a.card_id,source_side:a.source_side,source_lane:a.source_lane,target_side:a.target_side,target_lane:a.target_lane};
+}
 /** Opaque shuffled choice list: neither UID, kind, class nor pool order may escape. */
 export function makeBlindChoices(st, revision, secret, seat) {
   const p = st?.pending;
@@ -471,6 +479,7 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   delete st.pvpRc44FeedbackSeq;delete st.s0_intimidate_direct_attacks;
   if(!Number.isFinite(st.pvpRc44IncomingDamage))delete st.pvpRc44IncomingDamage;
   st.log = [];
+  st.pvpPublicAttackContext=currentPublicAttackContext(st);
   const rawPending = st.pending;
   st.pending = guardedPending(rawPending);
   if (st.pending?.type === 'opponent_hand_choice' && st.pending.reveal_cards !== true && st.pending.cards_revealed !== true && Array.isArray(st.pending.candidates)) {
@@ -493,6 +502,8 @@ export function assertViewerSafeBoard(view) {
   const st = view?.appState;
   if (!st || !view.pvpPrivateStateMasked) throw new Error('Unmasked board.');
   if ((st.aiHand||[]).some(id=>id!==HIDDEN)) throw new Error('Opponent hand leaked.');
+  const attack=st.pvpPublicAttackContext;
+  if(attack&&(Object.keys(attack).sort().join(',')!=='card_id,kind,source_lane,source_side,target_lane,target_side'||attack.kind!=='incoming_attack'||!publicCardId(attack.card_id)||!publicSide(attack.source_side)||!publicLane(attack.source_lane)||!publicSide(attack.target_side)||!publicLane(attack.target_lane)))throw new Error('Unsafe public attack geometry.');
   for(const row of st.pvpLocalHandDropTargets||[]){
     if(!row||Object.keys(row).sort().join(',')!=='card_id,hand_index,lane,play,side,tribute'||
        st.playerHand?.[row.hand_index]!==row.card_id||!publicCardId(row.card_id)||!publicSide(row.side)||!publicLane(row.lane)||

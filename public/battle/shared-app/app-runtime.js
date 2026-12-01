@@ -1567,58 +1567,6 @@ function runAtomicTrialReturnBatch(side,items,onComplete){
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)for(const batch of [...glTrialReturnBatches])batch.complete();
 });
-const glTributeConfirmOverlay=document.createElement('div');
-glTributeConfirmOverlay.className='gl-tribute-confirm-overlay';
-glTributeConfirmOverlay.setAttribute('aria-hidden','true');
-glTributeConfirmOverlay.innerHTML='<section class="gl-tribute-confirm-panel" role="dialog" aria-modal="true" aria-labelledby="glTributeConfirmTitle"><h2 id="glTributeConfirmTitle">CONFIRM TRIBUTE</h2><p>Are you sure you want to Tribute this card?</p><dl><div><dt>CARD</dt><dd class="gl-tc-card"></dd></div><div><dt>HERO</dt><dd class="gl-tc-hero"></dd></div><div><dt>EXP GAINED</dt><dd class="gl-tc-exp"></dd></div></dl><footer><button type="button" class="gl-tc-cancel">CANCEL</button><button type="button" class="gl-tc-confirm">CONFIRM</button></footer></section>';
-document.body.appendChild(glTributeConfirmOverlay);
-
-let glTributeConfirmation=null;
-const glTributeNet=()=>window.GL_S0_PVP_NETWORK?.state;
-function glValidTributeConfirmation(r){
-  const n=glTributeNet(),s=n?.snapshot?.appState,p=s?.pending;
-  return !!(r&&n?.connected&&n.lastImportedRevision===n.revision&&n.role==='player'&&n.status==='started'&&!n.inflight&&n.revision===r.revision&&n.seat===r.seat&&n.ws===r.ws&&
-    s?.turn==='PLAYER'&&!s.responseWindow&&!s.gameOver&&p?.type==='tribute_target'&&p.decision_side==='PLAYER'&&p.card_id===r.cardId&&Number(p.hand_index)===r.index&&
-    s.playerHand?.[r.index]===r.cardId&&(p.legal_targets||[]).includes(r.lane)&&heroImageId(s.playerHeroes?.[r.lane])===r.heroId);
-}
-function glCloseTributeConfirmation(cancel=false){
-  const request=glTributeConfirmation;glTributeConfirmation=null;
-  glTributeConfirmOverlay.classList.remove('open');glTributeConfirmOverlay.setAttribute('aria-hidden','true');
-  if(cancel&&glValidTributeConfirmation(request))intent('cancelPendingAction',[]);
-}
-function glRequestPhoneTributeConfirmation(p,lane){
-  if(!window.GL_PLATFORM?.isPhone?.())return false;
-  if(glTributeConfirmation)return true;
-  const n=glTributeNet(),live=n?.snapshot?.appState,candidate=live?.pending,hero=live?.playerHeroes?.[lane];
-  const r={cardId:p?.card_id,index:Number(p?.hand_index),lane,revision:n?.revision,seat:n?.seat,ws:n?.ws,heroId:heroImageId(hero)};
-  if(!glValidTributeConfirmation(r)||candidate.card_id!==p?.card_id)return true;
-  glTributeConfirmation=r;
-  glTributeConfirmOverlay.querySelector('.gl-tc-card').textContent=cv(r.cardId)?.name||r.cardId;
-  glTributeConfirmOverlay.querySelector('.gl-tc-hero').textContent=(cv(r.heroId)?.name||lane)+' ('+lane+')';
-  glTributeConfirmOverlay.querySelector('.gl-tc-exp').textContent='+'+(cv(r.cardId)?.isUltimate?200:100)+' EXP';
-  glTributeConfirmOverlay.classList.add('open');glTributeConfirmOverlay.setAttribute('aria-hidden','false');
-  glTributeConfirmOverlay.querySelector('.gl-tc-cancel').focus({preventScroll:true});return true;
-}
-glTributeConfirmOverlay.querySelector('.gl-tc-cancel').addEventListener('click',()=>glCloseTributeConfirmation(true));
-glTributeConfirmOverlay.querySelector('.gl-tc-confirm').addEventListener('click',()=>{
-  const r=glTributeConfirmation,valid=glValidTributeConfirmation(r);glCloseTributeConfirmation(false);
-  if(!valid)return;
-  try{queueBattlefieldTributeMotion(glTributeNet()?.snapshot?.appState?.pending,r.lane)}catch{}
-  intent('chooseHeroFromBoard',['PLAYER',r.lane]);
-});
-glTributeConfirmOverlay.addEventListener('click',e=>{if(e.target===glTributeConfirmOverlay)glCloseTributeConfirmation(true)});
-document.addEventListener('keydown',e=>{
-  if(!glTributeConfirmation)return;
-  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();glCloseTributeConfirmation(true)}
-  if(e.key==='Tab'){
-    const buttons=[...glTributeConfirmOverlay.querySelectorAll('button:not(:disabled)')];
-    const i=buttons.indexOf(document.activeElement);
-    if(buttons.length&&e.shiftKey&&i<=0){e.preventDefault();buttons.at(-1).focus()}
-    else if(buttons.length&&!e.shiftKey&&i===buttons.length-1){e.preventDefault();buttons[0].focus()}
-  }
-},true);
-for(const event of ['gl-pvp-intent-error','gl-pvp-local-choice-reset'])window.addEventListener(event,()=>glCloseTributeConfirmation(false));
-
 function queueBattlefieldTributeMotion(p,lane){
   if(!p||p.type!=='tribute_target'||!p.card_id||!Number.isInteger(Number(p.hand_index))||!lane)return false;
   const from=playerHandTrack?.querySelector('.hand-card[data-hand-index="'+Number(p.hand_index)+'"] .hand-art'),to=heroCardEl('PLAYER',lane);
@@ -1635,7 +1583,6 @@ function queueBattlefieldSourceExpMotion(p,lane){
 function runTributeLikeHeroAction(p,side,lane){
   if(side!=='PLAYER'||!lane)return false;
   if(p?.type==='tribute_target'){
-    if(glRequestPhoneTributeConfirmation(p,lane))return true;
     try{queueBattlefieldTributeMotion(p,lane)}catch{}
     intent('chooseHeroFromBoard',[side,lane]);
     return true;
@@ -2350,13 +2297,39 @@ function runPresentationPlan(plan,s){
   E()?.flushBattleFeedback?.();
 }
 function responseOptionsForHand(rw,idx){
-  const out=[];(rw?.options||[]).forEach((o,i)=>{if(Number(o?.hand_index)===Number(idx))out.push(i)});return out;
+  const out=[];(rw?.options||[]).forEach((o,i)=>{if(o?.hand_index!=null&&Number(o.hand_index)===Number(idx))out.push(i)});return out;
 }
 // Source and protected recipient are two separate decisions for an allied
 // Defense. For a team-wide Defense only the source is chosen: its target is
 // ALL allied Heroes, never one arbitrarily selected Hero.
 const RESPONSE_ALLIED_SOURCE_CARDS=new Set(['S0-CLE-010','S0-CLE-022','S0-CLE-025','S0-WAR-004']);
 const RESPONSE_SINGLE_PROTECTED_CARDS=new Set(['S0-CLE-010','S0-WAR-004']);
+function responseRouteFrame(s){
+  const n=window.GL_S0_PVP_NETWORK?.state,rw=s?.responseWindow;
+  if(!n?.connected||n.lastImportedRevision!==n.revision||n.role!=='player'||n.status!=='started'||n.inflight||s?.gameOver||rw?.response_owner!=='PLAYER')return null;
+  return {revision:n.revision,seat:n.seat,ws:n.ws,token:String(rw.response_window_token||''),card:rw.card_id,target:rw.target_lane,kind:rw.kind,options:JSON.stringify(rw.options||[])};
+}
+function clearLocalResponseRoute(){uiResponseSourceChoice=null;responseRollbackSnapshot=null;}
+function clearStaleResponseRoute(s){
+  if(!uiResponseSourceChoice)return false;
+  const a=uiResponseSourceChoice.frame,b=responseRouteFrame(s);
+  if(!a||!b||Object.keys(a).some(k=>a[k]!==b[k])){clearLocalResponseRoute();return true;}
+  return false;
+}
+// Drag and the existing PLAY button enter the same source-selection/payment route.
+function beginDropResponse(index,cardId,side,lane,revision){
+  const n=window.GL_S0_PVP_NETWORK?.state,s=st(),rw=s?.responseWindow,live=n?.snapshot?.appState;
+  if(!responseRouteFrame(s)||uiResponseSourceChoice||n.revision!==revision||side!=='PLAYER'||
+     rw.kind!=='incoming_attack'||rw.target_side!==side||rw.target_lane!==lane||
+     (s.pending&&s.pending.type!=='response_window')||s.playerHand?.[index]!==cardId||
+     live?.playerHand?.[index]!==cardId||live.responseWindow?.target_side!==side||live.responseWindow?.target_lane!==lane||
+     live.responseWindow?.kind!==rw.kind||live.responseWindow?.card_id!==rw.card_id||
+     live.responseWindow?.response_owner!=='PLAYER'||String(live.responseWindow?.response_window_token||'')!==String(rw.response_window_token||'')||
+     JSON.stringify(live.responseWindow?.options||[])!==JSON.stringify(rw.options||[]))return false;
+  const options=responseOptionsForHand(rw,index).filter(i=>rw.options[i].card_id===cardId);
+  if(!options.length)return false;
+  beginResponseFromHand(index,options);return true;
+}
 function responseChoiceLanes(s){
   const choice=uiResponseSourceChoice,rw=s?.responseWindow;
   if(!choice||rw?.response_owner!=='PLAYER')return new Map();
@@ -2371,7 +2344,8 @@ function responseChoiceLanes(s){
   return m;
 }
 function selectResponseRouteHero(side,lane){
-  const choice=uiResponseSourceChoice,s=st(),rw=s?.responseWindow;
+  const s=st();if(clearStaleResponseRoute(s)){renderNow();return;}
+  const choice=uiResponseSourceChoice,rw=s?.responseWindow;
   if(!choice||side!=='PLAYER'||rw?.response_owner!=='PLAYER')return;
   const optionIndex=responseChoiceLanes(s).get(lane);
   if(optionIndex==null)return;
@@ -2457,16 +2431,19 @@ function renderResponseRouteGuide(s){
 function beginResponseFromHand(handIndex,optionIndices){
   optionIndices=(optionIndices||[]).filter(i=>Number.isInteger(Number(i))).map(Number);
   if(!optionIndices.length)return;
-  const s=st(),rw=s?.responseWindow;
+  const s=st(),rw=s?.responseWindow,frame=responseRouteFrame(s);
+  if(!frame)return;
+  optionIndices=optionIndices.filter(i=>rw.options?.[i]?.hand_index!=null&&Number(rw.options[i].hand_index)===Number(handIndex)&&rw.options[i].card_id===s.playerHand?.[handIndex]);
+  if(!optionIndices.length)return;
   responseRollbackSnapshot=B()?.getSnapshot?.()||null;
   const id=rw?.options?.[optionIndices[0]]?.card_id;
   if(rw?.response_owner==='PLAYER'&&rw.kind==='incoming_attack'&&RESPONSE_ALLIED_SOURCE_CARDS.has(id)){
-    uiResponseSourceChoice={handIndex:Number(handIndex),optionIndices,stage:'source',selectedOptionIndex:null};renderNow();return;
+    uiResponseSourceChoice={handIndex:Number(handIndex),optionIndices,stage:'source',selectedOptionIndex:null,frame};renderNow();return;
   }
   if(optionIndices.length===1){confirmResponseOption(optionIndices[0]);return}
   const lanes=optionIndices.map(i=>rw?.options?.[i]?.source_lane).filter(Boolean);
   if(new Set(lanes).size<=1){confirmResponseOption(optionIndices[0]);return}
-  uiResponseSourceChoice={handIndex:Number(handIndex),optionIndices,stage:'source',selectedOptionIndex:null};renderNow();
+  uiResponseSourceChoice={handIndex:Number(handIndex),optionIndices,stage:'source',selectedOptionIndex:null,frame};renderNow();
 }
 function isDefenseResponseArrowCard(cardId){
   const def=rawCardDef(cardId)||cv(cardId)||{},family=String(def.family||'').toLowerCase();
@@ -2487,7 +2464,7 @@ function confirmResponseOption(optionIndex){
   const before=st(),rw=before?.responseWindow,opt=rw?.options?.[Number(optionIndex)];
   if(opt?.card_id&&isDefenseResponseArrowCard(opt.card_id)){
     const target=protectedHeroFromResponse(rw);
-    if(target)transientDefenseConnector={card_id:opt.card_id,...target};
+    if(target){const attack=findAttackContextInWindow(rw)||rw;transientDefenseConnector={card_id:opt.card_id,...target,response_token:String(attack.response_window_token||''),incoming_card_id:String(attack.card_id||''),source_side:attack.source_side,source_lane:attack.source_lane,sequence_index:attack.multi_sequence?.index??null,response_revision:window.GL_S0_PVP_NETWORK?.state?.revision};}
   }
   uiResponseSourceChoice=null;
   intent('selectAndConfirmResponse',[Number(optionIndex)]);
@@ -2496,7 +2473,7 @@ function confirmResponseOption(optionIndex){
   responseRollbackSnapshot=null;
 }
 function cancelResponsePrecommit(){
-  uiResponseSourceChoice=null;
+  uiResponseSourceChoice=null;transientDefenseConnector=null;
   const s=st();
   // Once the Response payment screen is open, cancellation is an authoritative
   // state-machine transition handled by the engine. Do not roll the whole match
@@ -2588,7 +2565,8 @@ function layoutAdaptiveHand(track,side){
   const n=cards.length;
   const left=Math.max(hr.left+8,player?(pool?.right||hr.left)+10:Math.max(identity?.right||hr.left,tokens?.right||hr.left)+10);
   const right=Math.min(hr.right-8,player?Math.min(identity?.left||hr.right,tokens?.left||hr.right)-10:(pool?.left||hr.right)-10);
-  const span=Math.max(1,right-left),normal=(parseFloat(document.documentElement.style.getPropertyValue('--hero-base-w-logical'))||108)*.75;
+  const handFactor=document.documentElement.dataset.glFormFactor==='tablet'?.80:.75;
+  const span=Math.max(1,right-left),normal=(parseFloat(document.documentElement.style.getPropertyValue('--hero-base-w-logical'))||108)*handFactor;
   // Keep the old large size when space permits; reserve extra width for a raised card.
   const gap=4, width=Math.max(1,Math.min(normal,Math.floor((span-12-Math.max(0,n-1)*gap)/Math.max(1,n+0.08)*100)/100));
   const set=(k,v)=>{if(track.style.getPropertyValue(k)!==v)track.style.setProperty(k,v)};
@@ -4125,7 +4103,15 @@ function sourceElementForContext(ctx){
 function activeTargetContexts(s,chain){
   const p=s?.pending;
   if(transientDefenseConnector){
-    if(combatChainStillActive(s)||p?.type==='response_payment_choice'||s?.responseWindow)return[{source_kind:'active-card',target_kind:'hero',target_side:transientDefenseConnector.target_side,target_lane:transientDefenseConnector.target_lane,target_hero_card_id:transientDefenseConnector.target_hero_card_id||null,card_id:transientDefenseConnector.card_id}];
+    const live=p?.type==='response_payment_choice'?p.incoming_response_window:s?.responseWindow;
+    const current=findAttackContextInWindow(live),c=transientDefenseConnector;
+    // Area frames may have no token in the engine. Match the public attack,
+    // source, current Hero and sequence index as well as the token when present.
+    if(current&&(p?.type==='response_payment_choice'||live?.kind!=='incoming_attack'||window.GL_S0_PVP_NETWORK?.state?.revision===c.response_revision)&&current.target_side===c.target_side&&current.target_lane===c.target_lane&&
+       String(current.response_window_token||'')===c.response_token&&String(current.card_id||'')===c.incoming_card_id&&
+       current.source_side===c.source_side&&current.source_lane===c.source_lane&&
+       (current.multi_sequence?.index??null)===c.sequence_index)
+      return[{source_kind:'active-card',target_kind:'hero',target_side:c.target_side,target_lane:c.target_lane,target_hero_card_id:c.target_hero_card_id||null,card_id:c.card_id}];
     transientDefenseConnector=null;
   }
   // Pre-commit Mana selection is still the acting player's decision. Do not show a source->target
@@ -4169,12 +4155,13 @@ function activeTargetContexts(s,chain){
     const opt=rw.options?.[uiResponseSourceChoice.selectedOptionIndex];
     if(opt?.source_lane&&rw.target_lane)return [{source_side:'PLAYER',source_lane:opt.source_lane,target_side:'PLAYER',target_lane:rw.target_lane}];
   }
-  const attack=findActiveAttackWindow(s);
+  const visibleAttack=findActiveAttackWindow(s);
+  const attack=visibleAttack?.source_lane&&visibleAttack?.target_side?visibleAttack:s?.pvpPublicAttackContext;
   if(attack?.source_lane&&attack?.target_side){
     // Area / multi-target Attacks are resolved by the authoritative runtime one Hero at a time.
     // Follow the *current* response frame instead of drawing the whole queued affected_lanes list,
     // otherwise the player cannot tell which Hero a Defense/Response currently protects.
-    if(attack.multi_sequence&&attack.target_lane){
+    if(attack.target_lane&&(attack.kind==='incoming_attack'||attack.multi_sequence)){
       return[{source_side:attack.source_side,source_lane:attack.source_lane,target_side:attack.target_side,target_lane:attack.target_lane}];
     }
     const multi=(attack.affected_lanes&&attack.affected_lanes.length?attack.affected_lanes:[]).filter(Boolean);
@@ -4240,7 +4227,7 @@ function updateCommittedHandSlotVisibility(side){
 function renderHand(s){
   updateCommittedHandSlotVisibility('PLAYER');
   const model=E().getHandModel(),rw=s.responseWindow,p=s.pending,responseMap=new Map();
-  if(rw?.response_owner==='PLAYER')(rw.options||[]).forEach((o,i)=>{if(Number.isInteger(Number(o.hand_index))){const k=Number(o.hand_index);if(!responseMap.has(k))responseMap.set(k,[]);responseMap.get(k).push(i)}});
+  if(rw?.response_owner==='PLAYER')(rw.options||[]).forEach((o,i)=>{if(o.hand_index!=null&&Number.isInteger(Number(o.hand_index))){const k=Number(o.hand_index);if(!responseMap.has(k))responseMap.set(k,[]);responseMap.get(k).push(i)}});
   const responseNeedsDiscard=p?.type==='response_payment_choice'&&Number(p.required_discard_count||0)>0;
   const discardSet=new Set(),discardMode=p&&(['hand_limit_discard','legacy_cost_selection'].includes(p.type)||responseNeedsDiscard)&&pendingOwner(p)==='PLAYER';
   if(discardMode){
@@ -4260,7 +4247,7 @@ function renderHand(s){
     const ds=(discardSelectionState(p,idx).selected||bardSelected.has(idx))?1:0;
     const manaOnlyBlock=!m.canPlay&&Array.isArray(m.playReasons)&&m.playReasons.length>0&&m.playReasons.every(reason=>/not enough mana/i.test(String(reason||'')));
     return [id,m.canPlay?1:0,manaOnlyBlock?1:0,m.canTribute?1:0,r,d,dc,directSelected===dc?1:0,ds,glHiddenCommittedDrawSlots.PLAYER.has(idx)?'H':''].join(':');
-  }).join('|')+'#'+String(p?.type||'')+'#'+String(p?.resolve_to||'')+'#BARD:'+String(bardSelection)+'#'+String(rw?.response_window_token||rw?.card_id||'')+'#'+String(uiResponseSourceChoice?.handIndex??'')+'#'+String(uiResponseSourceChoice?.stage||'')+'#'+String(uiResponseSourceChoice?.selectedOptionIndex??'')+'#'+JSON.stringify(p?.selected_indices||p?.selected_cost_indices||p?.selected||[])+'#HD:'+hiddenDrawKey+'#PR:'+pendingDraws.map(x=>x.id).join(',');
+  }).join('|')+'#'+String(p?.type||'')+'#'+String(p?.resolve_to||'')+'#BARD:'+String(bardSelection)+'#'+String(rw?.response_window_token||rw?.card_id||'')+'#'+String(rw?.target_lane||'')+'#'+JSON.stringify(rw?.options||[])+'#'+String(uiResponseSourceChoice?.handIndex??'')+'#'+String(uiResponseSourceChoice?.stage||'')+'#'+String(uiResponseSourceChoice?.selectedOptionIndex??'')+'#'+JSON.stringify(p?.selected_indices||p?.selected_cost_indices||p?.selected||[])+'#HD:'+hiddenDrawKey+'#PR:'+pendingDraws.map(x=>x.id).join(',');
   if(signature===handRenderKey)return;handRenderKey=signature;
   // Reconcile by index + card ID: a pending/Response update changes PLAY buttons,
   // not the actual card artwork. Keep its IMG and preview/hover bindings alive.
@@ -5172,7 +5159,7 @@ function renderStatusReminder(s){
 }
 function renderNow(){
   const s=st();if(!s)return;
-  if(glTributeConfirmation&&!glValidTributeConfirmation(glTributeConfirmation))glCloseTributeConfirmation(false);
+  clearStaleResponseRoute(s);
   window.GL_TOUCH_DRAG_DIAGNOSTICS?.sync?.();
   // Only normalize objectively inconsistent Response state. Mandatory gameplay choices are never force-cleared.
   if(repairBlockingStateIfNeeded(s)){setTimeout(renderNow,0);return;}
@@ -5321,6 +5308,6 @@ function requestPvpRender(){
   if(pvpRenderQueued)return;
   pvpRenderQueued=true;requestAnimationFrame(()=>{pvpRenderQueued=false;renderNow();window.GL_PVP_TOUCH_SYNC?.()});
 }
-function boot(){if(!E()||!B()){setTimeout(boot,50);return}B().setExternalHumanUi?.(true);E().setExternalHumanUi?.(true);B().setRenderSuppressed(true);document.getElementById('glPendingAttackDirectionLayer')?.remove();clearAuthoredDummyState();configureStaticZones();initStableBattlefieldReviewGestures();initPvpMobilePreviewDismiss();initSidebarControls();lockPrimaryActionWidth();if(window.GL_APP_MODE==='PVP'){lobbyIsOpen=false;lobbyOverlay.classList.remove('open');appRoot?.classList.remove('gl-lobby-hidden');}else renderLobby();updateMatchTimer();setInterval(updateMatchTimer,250);if(window.GL_APP_MODE==='PVP')setInterval(refreshPostMatchCountdown,1000);if(window.GL_APP_MODE!=='PVP')setInterval(()=>{if(!lobbyIsOpen)renderNow()},120);window.addEventListener('resize',()=>requestAnimationFrame(()=>{if(lobbyIsOpen)return;syncPlayerManaPoolToHeroLeft();syncPlayerHandToHeroCenter();syncOpponentHand();syncPlayerNameBox();layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);placePhaseIndicator(document.querySelector('.phase-label.active'),false);renderAttackLine(st(),chainActions(st()))}),{passive:true});window.GL_GAME_UI={render:requestPvpRender,chooseDropTributeHero:runTributeLikeHeroAction,resetRc44FeedbackHistory,renderLocalChoiceDraft:()=>renderCenterChoiceStage(st()),renderManaDraft:renderManaDraftOnly,renderBlindManaDraft:renderBlindManaDraftOnly,manaModalVisible:()=>centerChoiceStage.classList.contains('open')&&centerChoiceStage.classList.contains('gl-center-mode-pay'),state:st,intent,playPvPOpening:beginPvPOpeningPresentation,openingBusy:()=>{if(window.GL_APP_MODE==='PVP'&&openingPresentationActive&&pvpOpeningStartedAt&&Date.now()-pvpOpeningStartedAt>12000)finishPvPOpeningPresentation(pvpOpeningSerial,true);return openingPresentationActive},openLobby:()=>{lobbyIsOpen=true;renderLobby()},closeInspect:closeInspectModal};window.addEventListener('gl-pvp-intent-error',()=>{resetCenterChoiceVisualState();requestPvpRender()});}
+function boot(){if(!E()||!B()){setTimeout(boot,50);return}B().setExternalHumanUi?.(true);E().setExternalHumanUi?.(true);B().setRenderSuppressed(true);document.getElementById('glPendingAttackDirectionLayer')?.remove();clearAuthoredDummyState();configureStaticZones();initStableBattlefieldReviewGestures();initPvpMobilePreviewDismiss();initSidebarControls();lockPrimaryActionWidth();if(window.GL_APP_MODE==='PVP'){lobbyIsOpen=false;lobbyOverlay.classList.remove('open');appRoot?.classList.remove('gl-lobby-hidden');}else renderLobby();updateMatchTimer();setInterval(updateMatchTimer,250);if(window.GL_APP_MODE==='PVP')setInterval(refreshPostMatchCountdown,1000);if(window.GL_APP_MODE!=='PVP')setInterval(()=>{if(!lobbyIsOpen)renderNow()},120);window.addEventListener('resize',()=>requestAnimationFrame(()=>{if(lobbyIsOpen)return;syncPlayerManaPoolToHeroLeft();syncPlayerHandToHeroCenter();syncOpponentHand();syncPlayerNameBox();layoutManaPoolCards(playerManaHost);layoutManaPoolCards(aiManaHost);placePhaseIndicator(document.querySelector('.phase-label.active'),false);renderAttackLine(st(),chainActions(st()))}),{passive:true});window.GL_GAME_UI={render:requestPvpRender,chooseDropTributeHero:runTributeLikeHeroAction,beginDropResponse,responseRouteBusy:()=>!!uiResponseSourceChoice,resetRc44FeedbackHistory,renderLocalChoiceDraft:()=>renderCenterChoiceStage(st()),renderManaDraft:renderManaDraftOnly,renderBlindManaDraft:renderBlindManaDraftOnly,manaModalVisible:()=>centerChoiceStage.classList.contains('open')&&centerChoiceStage.classList.contains('gl-center-mode-pay'),state:st,intent,playPvPOpening:beginPvPOpeningPresentation,openingBusy:()=>{if(window.GL_APP_MODE==='PVP'&&openingPresentationActive&&pvpOpeningStartedAt&&Date.now()-pvpOpeningStartedAt>12000)finishPvPOpeningPresentation(pvpOpeningSerial,true);return openingPresentationActive},openLobby:()=>{lobbyIsOpen=true;renderLobby()},closeInspect:closeInspectModal};window.addEventListener('gl-pvp-intent-error',()=>{clearLocalResponseRoute();transientDefenseConnector=null;resetCenterChoiceVisualState();requestPvpRender()});window.addEventListener('gl-pvp-local-choice-reset',()=>{clearLocalResponseRoute();transientDefenseConnector=null;requestPvpRender()});}
 boot();
 })();

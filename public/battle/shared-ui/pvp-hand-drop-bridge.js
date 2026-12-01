@@ -2,18 +2,31 @@
 (()=>{'use strict';
  const net=()=>window.GL_S0_PVP_NETWORK?.state;
  const snap=()=>net()?.snapshot?.appState;
- const ready=()=>{const n=net(),s=snap();return !!(n?.connected&&n.lastImportedRevision===n.revision&&n.role==='player'&&n.status==='started'&&!n.inflight&&!window.GL_GAME_UI?.openingBusy?.()&&s?.turn==='PLAYER'&&!s.pending&&!s.responseWindow&&!s.gameOver);};
+ const sessionReady=()=>{const n=net(),s=snap();return !!(n?.connected&&n.lastImportedRevision===n.revision&&n.role==='player'&&n.status==='started'&&!n.inflight&&!window.GL_GAME_UI?.openingBusy?.()&&s&&!s.gameOver);};
+ const ready=()=>sessionReady()&&snap().turn==='PLAYER'&&!snap().pending&&!snap().responseWindow;
+ const responseReady=()=>{const s=snap(),rw=s?.responseWindow;return sessionReady()&&!window.GL_GAME_UI?.responseRouteBusy?.()&&(!s.pending||s.pending.type==='response_window')&&rw?.kind==='incoming_attack'&&rw.response_owner==='PLAYER'&&rw.target_side==='PLAYER'&&['LEFT','CENTER','RIGHT'].includes(rw.target_lane);};
+ const responseTargets=(index,cardId)=>{
+   if(!responseReady()||!Number.isInteger(index)||snap().playerHand?.[index]!==cardId)return [];
+   const rw=snap().responseWindow;
+   if(!(rw.options||[]).some(o=>o.card_id===cardId&&o.hand_index!=null&&Number(o.hand_index)===index))return [];
+   return [{side:'PLAYER',lane:rw.target_lane,play:true,tribute:false}];
+ };
  let follow=null;
  const reset=()=>{follow=null;};
  window.addEventListener('gl-pvp-intent-error',reset);
  window.addEventListener('gl-pvp-local-choice-reset',reset);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()});
  const bridge={
-   getSnapshot:()=>ready()?snap():null,
+   getSnapshot:()=>ready()||responseReady()?snap():null,
    getRevision:()=>net()?.revision??null,
-   getTargets:(index,cardId)=>ready()&&snap()?.playerHand?.[index]===cardId?(snap().pvpLocalHandDropTargets||[]).filter(x=>x.hand_index===index&&x.card_id===cardId):[],
+   getTargets:(index,cardId)=>responseReady()?responseTargets(index,cardId):ready()&&snap()?.playerHand?.[index]===cardId?(snap().pvpLocalHandDropTargets||[]).filter(x=>x.hand_index===index&&x.card_id===cardId):[],
    perform(index,cardId,side,lane,mode){
-     const n=net();if(!ready()||follow)return false;
+     const n=net();if(follow)return false;
+     if(responseReady()){
+       if(mode!=='PLAY'||!responseTargets(index,cardId).some(x=>x.side===side&&x.lane===lane))return false;
+       return window.GL_GAME_UI?.beginDropResponse?.(index,cardId,side,lane,n.revision)===true;
+     }
+     if(!ready())return false;
      const legal=bridge.getTargets(index,cardId).some(x=>x.side===side&&x.lane===lane&&(mode==='PLAY'?x.play:mode==='TRIBUTE'&&x.tribute));
      if(!legal)return false;
      const revision=n.revision,seat=n.seat,ws=n.ws;

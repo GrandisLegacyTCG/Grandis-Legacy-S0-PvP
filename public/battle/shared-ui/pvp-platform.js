@@ -11,8 +11,8 @@
  const mobileDevice=nav.userAgentData?.mobile===true||ipadOS||
    /iPhone|iPod|iPad|Android|Windows Phone|IEMobile|Opera Mini|BlackBerry|BB10|Tablet|PlayBook|Silk\/|Kindle|\bKF[A-Z0-9]+\b/i.test(ua);
  const touch=touchOverride||(requested!=='desktop'&&mobileDevice);
- // A tablet and a phone share touch behavior, but only a phone requires
- // an extra Tribute confirmation. Never infer this from viewport dimensions.
+ // Tablet and phone share touch actions, but have distinct layout sizing.
+ // Never infer device identity from viewport dimensions.
  const ipad=/iPad/i.test(ua)||ipadOS;
  const phoneUA=/iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|BB10/i.test(ua)||/Android[^)]*Mobile|Android.*Mobile/i.test(ua);
  const deviceOverride=String(new URLSearchParams(location.search).get('device')||'').toLowerCase();
