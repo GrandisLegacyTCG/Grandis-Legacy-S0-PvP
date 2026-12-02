@@ -251,3 +251,25 @@ body.gl-touch-response-active .gl-combat-card.gl-response-duplicate{visibility:h
 html[data-gl-platform="mobile"] .gl-touch-response-overlay.open{--gl-response-font:19.14px;}
 html:root[data-gl-platform] #phasePrimaryAction.gl-pass{background:#33280d!important;color:#ffe071!important;font-weight:900!important;border:1px solid #96751f!important;border-radius:7px!important;letter-spacing:.04em!important;}
 body:has(.gl-phone-ability-overlay.open,.gl-card-review-overlay.open,.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open,.gl-exp-inspector-overlay.open,.gl-played-detail-overlay.open,.gl-progression-overlay.open,.gl-lobby-overlay.open,.gl-coin-overlay.open,.gl-result-overlay.open,.gl-touch-action-popup.open:not(.gl-action-guiding)) #phasePrimaryAction.gl-pass{visibility:hidden!important;pointer-events:none!important;}
+
+/* P46-P47: calculated payment notice in the existing PvP center stage. */
+.gl-outgoing-notice[hidden],.gl-outgoing-notice [hidden]{display:none!important;}
+.gl-outgoing-notice{
+  --gl-outgoing-base-font:clamp(13px,calc(1.05 * var(--gl-pvp-effective-vw,1vw)),18px);
+  font-size:var(--gl-outgoing-fit-font,var(--gl-outgoing-base-font));
+  display:block;box-sizing:border-box;width:max-content;max-width:100%;min-width:0;
+  padding:.45em .85em;background:#081521;border:1px solid #bd9b48;border-radius:8px;
+  margin:0 auto clamp(10px,calc(.85 * var(--gl-pvp-effective-vw,1vw)),15px);color:#fff;text-align:center;line-height:1.2;
+  overflow:visible;overflow-wrap:anywhere;text-shadow:none;white-space:normal;
+}
+.gl-outgoing-notice h2{margin:0 0 .1em;font-size:1.13em;line-height:1.14;color:#ffe27b;font-weight:900;}
+.gl-outgoing-notice p{margin:0;line-height:1.2;white-space:pre-line;}
+.gl-outgoing-notice .gl-outgoing-damage{font-weight:800;}
+html.gl-adaptive-stage .gl-outgoing-notice{--gl-outgoing-base-font:clamp(18px,calc(1.34 * var(--gl-pvp-effective-vw,1vw)),24px);}
+html:root body.gl-center-choice-active .gl-center-choice-stage.open.gl-center-mode-pay:has(.gl-outgoing-notice:not([hidden])){gap:clamp(6px,calc(.9 * var(--gl-pvp-effective-vh,1vh)),12px)!important;padding-block:8px!important;}
+
+.gl-center-mode-pay:has(.gl-outgoing-notice:not([hidden])) .gl-center-choice-copy{gap:3px;width:100%;max-width:100%;}
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay{--gl-pvp-effective-vw:calc(var(--gl-stage-logical-w,1600px)/100);--gl-pvp-effective-vh:calc(var(--gl-stage-logical-h,747px)/100);}
+
+/* Match the logical landscape portal on both physical orientations. */
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay body.gl-center-choice-active .gl-center-choice-stage.open.gl-center-mode-pay:has(.gl-outgoing-notice:not([hidden])){gap:clamp(6px,calc(.9 * var(--gl-pvp-effective-vh,1vh)),12px)!important;padding-block:8px!important;}

@@ -7291,6 +7291,17 @@
     if(e.amount_by_class) return classMappedNumber(e.amount_by_class, sourceHero);
     return Number(e.amount||0);
   }
+  // Pure healing projection mirrors the authoritative HEAL resolver; does not change HP.
+  function healingProjection(state,targetHero,amount,sourceCard,sourceHero){
+    var before=Number(targetHero&&targetHero.hp||0),max=Number(targetHero&&targetHero.maxHp||100),skip='';
+    if(!targetHero||before<=0)skip='target is not an active Hero';
+    else if(healBlockedByBleed(targetHero))skip='Bleed prevents Healing';
+    else if(itemRequiresReadyHealTarget(sourceCard)&&targetHero.exhausted)skip='Item requires a Ready Hero';
+    else if(before>=max)skip='Hero is already at Max HP';
+    var ring=skip?0:attachmentModifierAmount(state,targetHero,'S0-ITM-013',20),cls=skip?0:classHealingDoneBonus(sourceHero);
+    var after=skip?before:Math.min(max,before+Number(amount||0)+ring+cls);
+    return {before:before,after:after,healed:after-before,ring:ring,cls:cls,skipped:skip};
+  }
   function healHeroIfLegal(state, targetHero, amount, sourceCard, sourceHero, reason){
     function healingSkipped(why){
       // Multi-target HEAL skips can be consequential. Make the actual skipped
@@ -17074,17 +17085,186 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
   }
   window.GL_LAB_V07_PAYMENT_RACIAL_QA_SELF_TEST=simulatePlaytestV07PaymentAndRacialAudit;
 
-  window.GL_LOCAL_AI_BRIDGE={
-    version:GL_VERSION,
-    getSnapshot:glPvpBridgeSnapshot,
-    importSnapshot:glPvpBridgeImport,
-    startSharedMatch:glPvpBridgeStartSharedMatch,
-    mirrorState:glPvpSwapKeys,
-    getPvpIncomingDamage:function(){if(!pvpHeadlessFeedback()||!appState)return null;var rw=appState.responseWindow;while(rw&&rw.kind!=='incoming_attack'&&rw.kind!=='incoming_ability_damage')rw=rw.original_attack_context||rw.response_continuation;var info=conditionalAttackInfo(appState,rw);return info?{damage:Number(info.damage),summary:String(info.summary||'').slice(0,180)}:null;},
-    getPvpResponsePresentation:function(){
-      if(!pvpHeadlessFeedback())return null;
-      var s=appState,rw=s&&s.responseWindow;
-      if(!rw||rw.response_owner!=='PLAYER')return null;
+  // F17: read-only effect projection for the committed Response Window.
+  // An incoming notification is a projection, not a simulated resolution.
+  // Keep On hit / On HP damage / future choice gates, never reveal hidden IDs.
+  function responseEffectProjection(state,rw,c,source,incoming,text){
+    var id=c.card_id,side=rw.source_side,action=rw.action||{},cls=heroClass(source),attack=rw.kind==='incoming_attack';
+    if(side!=='AI'&&side!=='PLAYER')return text;
+    var opp=oppositeSide(side),allies=sideHeroes(state,side),enemies=sideHeroes(state,opp);
+    var lane=attack?rw.target_lane:(action.target_lane||rw.target_lane);
+    var targetSide=attack?rw.target_side:(action.target_side||targetSideForActor(c,side));
+    var target=lane&&targetSide?sideHeroes(state,targetSide)[lane]:null;
+    var continuation=rw.response_continuation||rw.original_attack_context;
+    while(continuation&&continuation.kind!=='incoming_attack'&&continuation.kind!=='incoming_ability_damage')continuation=continuation.response_continuation||continuation.original_attack_context;
+    var originalAttacker=continuation&&continuation.source_lane?sideHeroes(state,continuation.source_side)[continuation.source_lane]:null;
+    var responseTarget=continuation&&continuation.target_lane?sideHeroes(state,continuation.target_side)[continuation.target_lane]:null;
+    var responseUser=isAlliedSourceDefenseCard(c)?source:(responseTarget||source);
+    var deckN=(deckForSide(state,side)||[]).length,handN=(sideHand(state,side)||[]).length,oppHandN=(sideHand(state,opp)||[]).length;
+    // Root reactive cards are paid but still in Hand until the response closes.
+    if(!incoming&&rw.kind==='incoming_card'&&!rw.committed_response_counter&&action._mana_payment_committed&&action.card_id===id)handN=Math.max(0,handN-1);
+    function plural(n,word){return n+' '+word+(n===1?'':'s');}
+    function draw(n,available){return 'Draw '+plural(Math.min(n,available==null?deckN:available),'card')+'.';}
+    function append(line){if(line)text=[text,line].filter(Boolean).join(' ');}
+    function manaGain(n){return Math.max(0,Math.min(n,(state[manaDeckKeyForSide(side)]||[]).length,GL_LAB_MANA_DECK_SIZE-(state[manaPoolCardsKeyForSide(side)]||[]).length));}
+    function manaRemove(n){return Math.max(0,Math.min(n,(state[manaPoolCardsKeyForSide(opp)]||[]).length));}
+    function manaLine(mode,n,gate){var removed=manaRemove(n),gain=manaGain(removed);return (gate||'')+(mode==='STEAL'?'MANA STEAL '+removed+(gain!==removed?' (gain '+gain+')':''):'MANA BURN '+removed)+'.';}
+    function healValue(hero,n){return Math.max(0,healingProjection(state,hero,n,c,source).healed);}
+    function healingLine(n,all,gate,hero){
+      if(all){var vals=LANE_ORDER.filter(function(l){return isActiveHeroSlot(allies[l]);}).map(function(l){return {lane:l,amount:healValue(allies[l],n)};});
+        if(!vals.length)return (gate||'')+'HEAL 0 HP.';
+        if(vals.length===3&&vals.every(function(x){return x.amount===vals[0].amount;}))return (gate||'')+'HEAL +'+vals[0].amount+' HP to all allies.';
+        return (gate||'')+'HEAL (HP): '+vals.map(function(x){return x.lane.charAt(0)+' +'+x.amount;}).join(', ')+'.';}
+      return (gate||'')+'HEAL +'+healValue(hero,n)+' HP'+(hero===source?' to user':hero===target&&lane?' ('+lane.charAt(0)+' ally)':'')+'.';
+    }
+    function withHealCleanse(line,n,all,hero){
+      if(classHealCleanseCount(source)>0&& (all?LANE_ORDER.some(function(l){return healValue(allies[l],n)>0&&negativeStatusChoices(allies[l]).length>0;}):hero&&healValue(hero,n)>0&&negativeStatusChoices(hero).length>0))return line+' On heal: remove up to '+plural(classHealCleanseCount(source),'negative Status')+'.';
+      return line;
+    }
+    // Counts and values that already have authoritative engine helpers.
+    if(!incoming&&id==='S0-EVT-012')return 'All allies: Damage Reduction '+rc41DefensiveReduction(state,side)+' (Physical/Magical)\n2 Turns';
+    if(!incoming&&id==='S0-EVT-011')return 'All allies: Attack Damage +'+rc41CoordinationBonus(state,side)+' (Physical/Magical)\nThis Turn';
+    if(!incoming&&(id==='S0-EVT-001'||id==='S0-EVT-013'))return 'Shuffle '+plural(handN,'Hand card')+' into Deck.\n'+draw(id==='S0-EVT-001'?5:oppHandN,deckN+handN);
+    if(!incoming&&id==='S0-EVT-008')return 'Gain '+plural(Math.max(0,Math.min(1,RACIAL_TOKEN_CAP-Number(state[racialTokenKey(side)]||0))),'Racial Token')+'.';
+    if(!incoming&&(id==='S0-MAG-006'||id==='S0-ITM-005'))return 'Gain '+plural(manaGain(2),'Mana card')+'.';
+    if(!incoming&&id==='S0-THF-005')return manaLine('STEAL',1,'');
+    if(!incoming&&id==='S0-ITM-006')return 'View '+plural(oppHandN,'opponent Hand card')+'.\nShuffle their Hand.';
+    if(!incoming&&id==='S0-ITM-009')return 'Look at and reorder the top '+plural(Math.min(3,deckN),'Deck card')+'.';
+    if(!incoming&&id==='S0-CLE-029')return 'Add up to '+Math.min(3,deckN)+' Zol / Lun / Vae from Deck to Hand.';
+    if(!incoming&&id==='S0-ARC-014'){
+      var count=Math.min(replenishReturnCount(c),(sideDiscard(state,side)||[]).filter(function(cid){return archerNonUltimateSkillCard(card(cid));}).length);
+      return 'Return '+count+' non-Ultimate Archer Skills from Discard to Deck; shuffle.\n'+draw(1,deckN+count);
+    }
+    if(!incoming&&id==='S0-EVT-010')return 'Return '+Math.min(1,(sideDiscard(state,side)||[]).filter(function(cid){return nonUltimateSkillCard(card(cid));}).length)+' non-Ultimate Skill from Discard to Hand.';
+    if(!incoming&&id==='S0-EVT-003'&&target)return 'Discard '+Math.min(1,legalScoutingExpChoices(state,side,lane).length)+' non-Ultimate EXP from '+cardName(card(heroIdFrom(target)))+'.';
+    if(!incoming&&id==='S0-CLE-018'&&source){var wing=(branchEffectText(c,source)||'').match(/\+(\d+)\s+attack\s+damage/i);if(wing)return 'All allied Physical/Magical Attacks: +'+Number(wing[1])+' damage.\nThis turn.';}
+    if(!incoming&&id==='S0-ITM-021'&&target&&statusImmune(target))return 'Burn prevented (Status immunity).';
+    var heal=firstHealAmountForSource(c,source);
+    if(!incoming&&heal>0){
+      if(!target&&!isHealAllCard(c))return 'HEAL '+heal+' (before target modifiers)'+(id==='S0-ITM-002'?'\nExhaust Target on heal':'');
+      if(isHealAllCard(c))return withHealCleanse(healingLine(heal,true),heal,true);
+      if(target){var hl=withHealCleanse(healingLine(heal,false,'',target),heal,false,target);if(id==='S0-ITM-002'&&healValue(target,heal)>0)hl+='\nExhaust Target';return hl;}
+    }
+    if(attack&&id==='S0-CLE-009')text=withHealCleanse(healingLine(20,true,'After Attack: '),20,true);
+    if(attack&&(id==='S0-CLE-020'||id==='S0-CLE-024')&&source){var n=id==='S0-CLE-020'?20:30;text=withHealCleanse(healingLine(n,false,'On HP damage: ',source),n,false,source);}
+    if(!incoming&&continuation&&id==='S0-CLE-025'){
+      text='All allies: INVINCIBLE until next own turn.';
+      if(heroClass(source||responseUser)==='Crusader')append(healingLine(20,true));
+    }
+    if(!incoming&&continuation&&id==='S0-MAG-031'){
+      var reflect=Math.max(0,Number(continuation.damage||0));
+      var immune=!!activeAttachmentForSide(state,continuation.source_side,'S0-CLE-025')||['S0-CLE-031','S0-MAG-011','S0-MAG-031'].some(function(a){return hasActiveAttachmentForHero(state,originalAttacker,a);});
+      text='On hit: REFLECT '+reflectedCardDamageWithBurn(originalAttacker,reflect,immune).total+' damage.';
+      if(heroClass(source||responseUser)==='Arcane Vanguard')append('User: INVINCIBLE until next own turn.');
+    }
+    if(!incoming&&continuation&&['S0-WAR-012','S0-WAR-029','S0-THF-022'].indexOf(id)>=0){
+      var refl=/\bREFLECT\s+(\d+)\b/i.exec(branchEffectText(c,source)||'');
+      if(refl){var rImmune=!!activeAttachmentForSide(state,continuation.source_side,'S0-CLE-025')||['S0-CLE-031','S0-MAG-031'].some(function(a){return hasActiveAttachmentForHero(state,originalAttacker,a);});
+        var rTotal=reflectedCardDamageWithBurn(originalAttacker,Number(refl[1]),rImmune).total;
+        text=text.replace(/\bREFLECT\s+\d+\s+damage(?: to the attacker)?\.?/i,'On hit: REFLECT '+rTotal+' damage.');}
+    }
+    if(!incoming&&id==='S0-ARC-004')return 'Shuffle '+plural(Math.min(1,oppHandN),'random opponent Hand card')+' into Deck.';
+    if(!incoming&&id==='S0-THF-029')return 'Discard '+plural(Math.min(1,oppHandN),'random opponent Hand card')+'.';
+    // Named searches may fail against hidden deck contents; never expose the
+    // number of eligible hidden cards in an opponent-facing preview.
+    if(!incoming&&id==='S0-ARC-029')text=text.replace(/Add 1 "Vae" from your deck to your hand\.?/i,'Add 1 Vae from Deck if available.');
+    if(!incoming&&id==='S0-CLE-028')text=text.replace(/Add 1 "Zol" from your deck to your hand\.?/i,'Add 1 Zol from Deck if available.');
+    if(!incoming&&id==='S0-THF-006')return 'Add up to '+Math.min(1,deckN)+' Defense Skill from Deck.';
+    // Ordinary draw is capped by available Main Deck cards. Searches remain
+    // qualified where eligible identities are still private before resolution.
+    var draws=firstDrawCount(c);
+    if(!incoming&&draws>0){text=text.replace(/\bDraw\s+\d+\s+cards?(?:\s+from your deck)?(?:\s+to your hand)?\.?/gi,draw(draws));}
+    if(attack&&id==='S0-THF-030')text='On hit: '+draw(1);
+    if(attack&&id==='S0-ARC-019'&&cls==='Grand Ranger')text='On HP damage: shuffle '+plural(Math.min(2,oppHandN),'random opponent Hand card')+' into Deck.';
+    // The actual response's mana interactions resolve after the attack, never
+    // state them as already resolved. Multiple recipients remain conditional.
+    if(attack){
+      var mana=0,mode='BURN',perHit=false;
+      if(id==='S0-MAG-021'&&['Mage','Spell Blade','Arcane Duelist'].indexOf(cls)>=0){mana=cls==='Mage'?1:2;mode='STEAL';}
+      else if(id==='S0-MAG-023')mana=cls==='Arcane Duelist'?5:3;
+      else if(id==='S0-MAG-024'&&['Spell Blade','Arcane Duelist'].indexOf(cls)>=0){mana=cls==='Arcane Duelist'?2:1;perHit=true;}
+      else if(id==='S0-MAG-026'||id==='S0-MAG-020'){var burn=(branchEffectText(c,source)||'').match(/When this Attack hits,\s*MANA BURN\s*(\d+)/i);if(burn)mana=Number(burn[1]);}
+      if(mana){perHit=perHit||!!rw.multi_sequence&&(id==='S0-MAG-026'||id==='S0-MAG-020');text=text.replace(/(?:On (?:each )?hit:\s*|Each time this Attack hits,\s*|When this Attack hits,\s*)?MANA (?:STEAL|BURN)\s*\d+\.?/gi,'').trim();var priorHits=perHit&&rw.multi_sequence?Number(rw.multi_sequence.connected_hits||0):0;append(manaLine(mode,mana*(priorHits+1),perHit?(priorHits?'If this hit connects (total so far): ':'Per hit: '):'On hit: '));}
+      if(physicalAttackConvertedByAether(c,source)){var aetherPrior=rw.multi_sequence?Number(rw.multi_sequence.connected_hits||0):0;append(manaLine('BURN',3*(aetherPrior+1),aetherPrior?'If this hit connects (Aether total): ':rw.multi_sequence?'Per hit (Aether): ':'On hit (Aether): '));}
+    }
+    // Status quantities are the engine's class-specific effect plus the
+    // same passive, cap and merge function used when actually applying them.
+    // Preserve different trigger semantics for Poison Vial and regular hits.
+    function statusPreview(e,h,src,srcSide,opts){
+      opts=opts||{};var name=e.status,base=durationForEffect(e,src),n=opts.noPassive?base:base+classStatusDurationBonus(src,h,name),prev=h&&(h.statuses||[]).find(function(x){return statusName(x).toLowerCase()===String(name).toLowerCase();});
+      if(opts.wakeSleep&&name==='Sleep')prev=null;
+      if(opts.counters&&Object.prototype.hasOwnProperty.call(opts.counters,name))prev={duration:opts.counters[name]};
+      if(opts.prevented||h&&!opts.ignoreStatusImmune&&(statusImmune(h)||(heroRuntimeLocation(state,h)||{}).side!==srcSide&&opponentInvincibleStatusProtection(state,h)))return name+' prevented';
+      var capped=/^(Bleed|Burn|Freeze|Poison|Sleep|Stun)$/i.test(name)?Math.min(6,Math.max(0,n)):n;
+      var after=mergeStatusDuration(prev,capped,name),before=Number(prev&&prev.duration||0);
+      if(opts.counters)opts.counters[name]=after;
+      return prev?name+' '+before+'→'+after+' turns':name+' '+plural(after,'turn');
+    }
+    if(attack&&target&&!isExecuteEffect(c)){
+      var statusEffects=(c.effect||[]).filter(function(e){return e.kind==='inflict_status'&&classBranchAllowsStatus(c,e.status,source);});
+      var calc=incoming&&incoming.calculation||{},statusOpts={wakeSleep:true,counters:{},prevented:!!(rw.preapplied_immunity||calc.blessing_immune||calc.attachment_immune)};
+      var lines=statusEffects.map(function(e){return statusPreview(e,target,source,side,statusOpts);});
+      if(statusEffects.length){
+        text=text.replace(/\bInflict\s+(?:(?:\d+\s+)?(?:Bleed|Burn|Freeze|Poison|Sleep|Stun))(?:\s+and\s+(?:Bleed|Burn|Freeze|Poison|Sleep|Stun))?(?:\s+on\s+them)?\s+for\s+\d+\s+turns?\.?/gi,'').trim();
+        // Present status after the correct hit trigger; do not predict that
+        // an uncommitted Defense will allow it through.
+        append('On hit: '+lines.join(', ')+'.');
+      }
+      if(enrageAppliesToAttack(c,source))append('On hit (Enrage): '+statusPreview({status:'Bleed',duration_turns:1},target,source,side,statusOpts)+'.');
+      if(source&&rw.damage_type==='Physical'&&isPoisonVialEligibleAttack(c)&&hasActiveAttachmentForHero(state,source,'S0-ITM-011')){
+        // Vial adds a fixed 2 counters directly, without class passive. A
+        // regular Poison effect from this same hit precedes it.
+        var poison=statusEffects.find(function(e){return e.status==='Poison';}),before=poisonDurationOn(target),after=before;
+        if(poison&&!statusImmune(target)&&!opponentInvincibleStatusProtection(state,target))after=Math.min(6,before+durationForEffect(poison,source)+classStatusDurationBonus(source,target,'Poison'));
+        if(!statusOpts.prevented)append('On HP damage (Vial): Poison '+after+'→'+Math.min(6,after+2)+' turns.');
+      }
+      if(id==='S0-THF-019'&&cls==='Renegade'){text=text.replace(/If this Attack hits and the target has at least 5 Poison counters, defeat them instantly\.?/i,'').trim();append('On hit with 5+ Poison: instant Defeat.');}
+    }else if(!incoming&&id==='S0-MAG-011'&&source){
+      text='User: INVINCIBLE until next own turn.';append('Self: '+statusPreview({status:'Freeze',duration_turns:2},source,source,side,{noPassive:true,ignoreStatusImmune:true})+'.');
+    }else if(!incoming&&id==='S0-MAG-012'&&originalAttacker){
+      text=text.replace(/\band inflict Burn on the attacking Hero for \d+ turns?\.?/i,'.');
+      append('Attacker: '+statusPreview({status:'Burn',duration_turns:2},originalAttacker,responseUser,side)+'.');
+    }else if(!incoming&&isStatusTactical(c)){
+      var effects=(c.effect||[]).filter(function(e){return e.kind==='inflict_status'&&classBranchAllowsStatus(c,e.status,source);});
+      if(id==='S0-MAG-013'&&effects.length){var es=effects[0],values=LANE_ORDER.filter(function(l){return isActiveHeroSlot(enemies[l]);}).map(function(l){return {lane:l.charAt(0),value:statusPreview(es,enemies[l],source,side)};});return 'Opponent Heroes: '+(values.length&&values.every(function(v){return v.value===values[0].value;})?values[0].value:values.map(function(v){return v.lane+': '+v.value;}).join('; '))+'.';}
+      if(target&&effects.length)return effects.map(function(e){return statusPreview(e,target,source,side);}).join(', ')+'.';
+    }
+    // Explicit special-case secondary damage still has its own trigger and
+    // must not be mistaken for the primary incoming damage number.
+    if(attack&&target&&(id==='S0-THF-015'||id==='S0-MAG-008'&&['Elementalist','Elemental Lord'].indexOf(cls)>=0)){
+      if(id==='S0-MAG-008')text=text.replace(/If this attack is dodged, it still deals 40 damage\.?/i,'').trim();
+      var f=conditionalFollowUpsForCard(c)[0];if(f){var amt=conditionalFollowUpEffectValue(f.effect,source),red=defensiveFormationBonus(state,rw.target_side,side,f.effect.damage_type),imm=!!activeAttachmentForSide(state,rw.target_side,'S0-CLE-025')||['S0-CLE-031','S0-MAG-011','S0-MAG-030','S0-MAG-031'].some(function(a){return hasActiveAttachmentForHero(state,target,a);});append((id==='S0-THF-015'?'On hit if Poisoned: +':'On DODGE: ')+(imm?0:Math.max(0,amt-red))+' Magical damage.');}
+    }
+    return text.replace(/\s+\./g,'.').replace(/\.{2,}/g,'.').trim();
+  }
+  function compactProjectedEffect(text){
+    return String(text||'')
+      .replace(/\bWhen this Attack hits,\s*/gi,'On hit: ')
+      .replace(/\bWhen this Attack deals HP damage,\s*/gi,'On HP damage: ')
+      .replace(/\bThat Hero becomes Exhausted\.?/gi,'Exhaust Target')
+      .replace(/\bHEAL\s*\+?(\d+)\s*HP(?:\s*\([LCR] ally\))?/gi,'HEAL $1')
+      .replace(/\bDraw\s+(\d+)\s+cards?(?:\s+from your Deck)?(?:\s+to your Hand)?/gi,'DRAW $1')
+      .replace(/\bGain\s+(\d+)\s+Mana cards?/gi,'Gain $1 Mana')
+      .replace(/\bInflict\s+(Bleed|Burn|Freeze|Poison|Sleep|Stun)\s+for\s+(\d+)\s+turns?/gi,'$1 $2 Turns')
+      .replace(/\bDODGE incoming\s+/gi,'DODGE ')
+      .replace(/\bUntil the start of your next turn\b/gi,'Until next own turn')
+      .replace(/\b(?:you may|Use this card to)\s+/gi,'')
+      .replace(/\bWhen targeted by a (?:single target )?attack, negate the Attack Card and discard it\./gi,'Negate and discard Attack.')
+      .replace(/\bWhen an enemy uses a Defense Skill, negate that Skill and discard it\./gi,'Negate and discard Defense Skill.')
+      .replace(/\bWhen targeted by an attack, negate and return the Attack Card to its owner.s hand\./gi,'Negate Attack; return to Hand.')
+      .replace(/\(You cannot negate a Casting or Ultimate Attack\.\)/gi,'No Casting/Ultimate.')
+      .replace(/\(This card cannot be used against Ultimate Card\.\)/gi,'No Ultimate.')
+      .replace(/\(This card cannot be used against Area Attacks\.\)/gi,'No Area Attack.')
+      .replace(/\bIf an allied Hero is targeted by an attack, move this Hero to that Hero.s position and redirect the attack to this Hero\./gi,'Swap to allied target; redirect Attack to user.')
+      .replace(/\bIf possible, swap this Hero.s position with the allied Hero directly in front of the attacker\./gi,'If possible: swap with ally facing attacker.')
+      .replace(/\bThat Hero.s Physical Attack card will also (?:inflict )?Bleed (\d+) Turns?/gi,'Physical Attack: Bleed $1 Turn')
+      .replace(/\bThis turn, increase this Hero.s Physical Attack damage by (\d+)\./gi,'This Turn: +$1 Physical Attack.')
+      .replace(/\bUntil the end of your next turn, this Hero.s Physical Attack becomes a Magical Attack\./gi,'Through next own turn: Physical → Magical Attack.')
+      .replace(/\bEach time that Attack hits,\s*/gi,'On each hit: ')
+      .replace(/\bThis turn, this Hero cannot be inflicted with any negative status effects\./gi,'This Turn: Status immunity.')
+      .replace(/\.\s*\n/g,'\n').replace(/\.(?=\s*$)/g,'').replace(/[ \t]{2,}/g,' ').trim();
+  }
+  function responsePresentationFor(s,rw){
       var c=card(rw.card_id)||{},source=rw.source_side&&rw.source_lane?sideHeroes(s,rw.source_side)[rw.source_lane]:null;
       var ability=rw.kind==='incoming_ability_damage',a=ability&&source?resolvedRacialTrait(source):null;
       var abilityKind=a&&a.name===rw.ability_name?'Racial Trait':'Ability';
@@ -17201,11 +17381,105 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
         };
         if(Object.prototype.hasOwnProperty.call(concise,rw.card_id))text=concise[rw.card_id];
       }
-      var modifierText=modifiers.length?'Modifier: '+modifiers.join(', ')+'.':'';
+      text=compactProjectedEffect(responseEffectProjection(s,rw,c,source,incoming,text));
+      var isInstantDefeat=!!(rw.kind==='incoming_attack'&&(rw.execute_non_damage||(rw.post&&rw.post.execute_defeat)||isExecuteEffect(c)));
+      if(isInstantDefeat){damage=null;text='On hit: instant Defeat.';modifiers=rw.cannot_dodge?['SURE HIT']:[];}
+      var modifierText=modifiers.length?'Modifier: '+modifiers.join(', '):'';
       // Respect the remaining display rows without dropping any clause.
-      var effectLineBudget=3-(incoming?1:0)-(modifierText?1:0);
-      if(text.split('\n').length>effectLineBudget)text=text.replace(/\s*\n\s*/g,' ');
-      return {card_id:rw.card_id,name:ability?(rw.ability_name||cardName(c)):cardName(c),kind:ability?abilityKind:[cardFamily(c),cardSubtype(c)].filter(Boolean).join(' · '),effect:text,modifier:modifierText,damage:damage,damage_summary:incoming?incoming.summary:'',damage_type:incoming?(rw.damage_type||''):''};
+      var effectLineBudget=3-(damage!=null?1:0)-(modifierText?1:0);
+      if(text.split('\n').length>effectLineBudget)text=text.replace(/\s*\n\s*/g,'; ');
+      return {card_id:rw.card_id,name:ability?(rw.ability_name||cardName(c)):cardName(c),kind:ability?abilityKind:[cardFamily(c),cardSubtype(c)].filter(Boolean).join(' · '),effect:text,modifier:modifierText,damage:damage,damage_summary:incoming&&!isInstantDefeat?incoming.summary:'',damage_type:incoming?(rw.damage_type||''):''};
+  }
+  // F21: payment is a preview, not a committed card or a new Response Window.
+  // Keep simple fixed draws/searches out of this UI; reuse the existing read-only
+  // effect presentation for numeric combat/resource effects.
+  function calculatedPaymentEffectEligible(c,source,context){
+    if(!c)return false;
+    if(isAttackCard(c)||legalDefSkillCard(c)||isHealCard(c)||String(c.classification||'')==='Protection')return true;
+    if(['S0-EVT-011','S0-EVT-012','S0-MAG-006','S0-ITM-005','S0-THF-005'].indexOf(c.card_id)>=0)return true;
+    var row=branchEffectText(c,source)||String(c.card_text||'');
+    if(isStatusTactical(c)&&hasInflictStatusEffect(c))return true;
+    if(/\bREFLECT\b|\bBLOCK incoming\b/i.test(row))return true;
+    // Combat modifiers with quantities (including class-dependent buff rows).
+    return /(?:increase|reduce)[^.]*damage[^.]*\d+|[+-]\d+[^.]*damage|damage[^.]*[+-]\d+|double damage/i.test(row);
+  }
+  function outgoingAttackPresentation(state){
+    var p=state&&state.pending;
+    if(!p||!['mana_shard_payment_choice','response_payment_choice'].includes(p.type)||p.side!=='PLAYER')return null;
+    var responsePay=p.type==='response_payment_choice',opt=p.response_option||{},continuation=responsePay?p.incoming_response_window:null;
+    var a=clone(p.action||{}),c=card(responsePay?opt.card_id:p.card_id),side=a.source_side||p.side;
+    if(!c)return null;
+    if(responsePay){a.source_lane=opt.source_lane||continuation&&continuation.target_lane;a.target_lane=opt.chosen_affected_lane||continuation&&continuation.target_lane;a.target_side=side;}
+    var source=a.source_lane?sideHeroes(state,side)[a.source_lane]:null;
+    if(!calculatedPaymentEffectEligible(c,source,continuation))return null;
+    var saved=appState,sim=clone(state);
+    try{
+      // Some existing modifier helpers consult appState. Use the same isolated
+      // state for them, including selected payment and the optional Surge cost.
+      appState=sim;
+      var src=a.source_lane?sideHeroes(sim,side)[a.source_lane]:null;
+      a.card_id=c.card_id;a.source_side=side;a.target_side=a.target_side||targetSideForActor(c,side);
+      var surge=responsePay?null:manaPaymentSurgeSummary(sim,p);
+      if(surge&&surge.selected&&surge.available)a.magical_surge_bonus=Number(surge.bonus||0);
+      var plan=computeExactManaPayment(sim,side,c,responsePay?p.mana_cost:p.cost,p.selected_shard_uids||[]);
+      if(plan.ok){
+        // Preview capacity-dependent Mana effects using the post-payment pool.
+        // Move only the clone's selected Shards; never invoke a payment resolver.
+        var uids=(plan.selected_shard_uids||[]).map(String);
+        a.mana_cards_spent=uids.length;a.mana_spent=Number(plan.value||0);
+        if(surge&&surge.selected&&surge.available&&surge.surge_mana_uid)uids.push(String(surge.surge_mana_uid));
+        var pool=manaPoolCardsForSide(sim,side),deck=sim[manaDeckKeyForSide(side)]||[];
+        for(var i=pool.length-1;i>=0;i--)if(uids.indexOf(String(pool[i].uid))>=0)deck.push(pool.splice(i,1)[0]);
+        syncManaCountForSide(sim,side);
+      }
+      if(responsePay||!isAttackCard(c)){
+        // A selected defense uses the original attack as its continuation;
+        // ordinary items/events may not have a source Hero at all.
+        a._mana_payment_committed=true;
+        return responsePresentationFor(sim,{kind:'incoming_card',card_id:c.card_id,source_side:side,source_lane:a.source_lane,target_side:a.target_side,target_lane:a.target_lane,action:a,response_continuation:continuation});
+      }
+      if(!src)return null;
+      a.target_side=a.target_side||oppositeSide(side);
+      var venom=isVenomDetonationCard(c),area=attackActsAsAreaForSource(sim,c,src)||!!a.triple_shot_area||isDualArrowCard(c),lanes;
+      if(venom){
+        lanes=LANE_ORDER.filter(function(l){var h=sideHeroes(sim,a.target_side)[l];return isActiveHeroSlot(h)&&hasStatus(h,'Poison');});
+        a.venom_detonation=true;a.venom_multiplier=heroClass(src)==='Renegade'?20:10;a.venom_damage_by_lane={};a.venom_poison_duration_by_lane={};
+        lanes.forEach(function(l){var h=sideHeroes(sim,a.target_side)[l],n=poisonDurationOn(h);a.venom_poison_duration_by_lane[l]=n;a.venom_damage_by_lane[l]=window.GL_RULES_RUNTIME.venomDetonationDamage(n,a.venom_multiplier);removePoison(h);});
+      }else if(area){
+        // Same affected-lane calculation as resolveMultiTargetAttack.
+        lanes=isDualArrowCard(c)?dualArrowAffectedLanesForAction(sim,a):(isAllTargetAttack(c)||attackHasRangeForSource(c,src)?LANE_ORDER.slice():targetCoverage(a.source_lane));
+        lanes=lanes.filter(function(l){return isActiveHeroSlot(sideHeroes(sim,a.target_side)[l]);});
+      }else lanes=a.target_lane?[a.target_lane]:[];
+      if(!lanes.length)return {name:cardName(c),damage_summary:venom?'No poisoned targets':'Target not selected',modifier:'',effect:venom?'':'Damage calculated after target selection'};
+      var views=lanes.map(function(lane){
+        var target=sideHeroes(sim,a.target_side)[lane],action=Object.assign({},a,{target_lane:lane}),damage=venom?a.venom_damage_by_lane[lane]:computedAttackDamageForAction(sim,action,src,target);
+        var immune=!!activeAttachmentForSide(sim,a.target_side,'S0-CLE-025');
+        return {lane:lane,view:responsePresentationFor(sim,{kind:'incoming_attack',card_id:c.card_id,source_side:side,source_lane:a.source_lane,target_side:a.target_side,target_lane:lane,damage:damage,damage_type:venom?'Magical':damageTypeForActionSource(c,src),cannot_dodge:attackCannotBeDodged(c,src)||s0AttackHasGrantedSureHit(sim,src),cannot_block:venom?false:attackCannotBeBlocked(c),preapplied_immunity:immune,preapplied_block:immune?damage:0,action:action})};
+      });
+      var v=Object.assign({},views[0].view);
+      if(views.length>1){
+        var same=views.every(function(x){return x.view.damage_summary===v.damage_summary;});
+        v.damage_summary=same?v.damage_summary+' / target':views.map(function(x){return x.lane.charAt(0)+': '+(x.view.damage==null?'Defeat':x.view.damage);}).join(' / ')+' '+v.damage_type+' Damage';
+        if(!views.every(function(x){return x.view.modifier===v.modifier;}))v.modifier='Modifiers vary by target';
+        if(!views.every(function(x){return x.view.effect===v.effect;}))v.effect=views.map(function(x){return x.lane.charAt(0)+': '+x.view.effect;}).filter(function(x){return x.length>3;}).join(' / ');
+      }
+      if(venom)v.effect='Remove Poison before Attack';
+      if(isCastingCard(c))v.damage_summary=(v.damage_summary||'')+' (on release; current state)';
+      return v;
+    }finally{appState=saved;}
+  }
+  window.GL_LOCAL_AI_BRIDGE={
+    version:GL_VERSION,
+    getSnapshot:glPvpBridgeSnapshot,
+    importSnapshot:glPvpBridgeImport,
+    startSharedMatch:glPvpBridgeStartSharedMatch,
+    mirrorState:glPvpSwapKeys,
+    getPvpIncomingDamage:function(){if(!pvpHeadlessFeedback()||!appState)return null;var rw=appState.responseWindow;while(rw&&rw.kind!=='incoming_attack'&&rw.kind!=='incoming_ability_damage')rw=rw.original_attack_context||rw.response_continuation;var info=conditionalAttackInfo(appState,rw);return info?{damage:Number(info.damage),summary:String(info.summary||'').slice(0,180)}:null;},
+    getPvpResponsePresentation:function(){
+      if(!pvpHeadlessFeedback())return null;
+      var s=appState,rw=s&&s.responseWindow;
+      if(!rw||rw.response_owner!=='PLAYER')return null;
+      return responsePresentationFor(s,rw);
     },
     beginPvpFeedbackTransaction:function(){if(pvpHeadlessFeedback())GL_PVP_FEEDBACK_BOUNDARY=Number(appState&&appState.pvpRc44FeedbackSeq||0);},
     getCanonicalSnapshot:function(seat){
@@ -17652,6 +17926,25 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     getHandModel:function(){var s=appState;if(!s)return[];return (s.playerHand||[]).map(function(id,idx){var lp=legalPlayState(s,id),tp=legalTributeState(s,id);return{card_id:id,index:idx,canPlay:!!lp.can,playReasons:clone(lp.reasons||[]),canTribute:!!tp.can,tributeReasons:clone(tp.reasons||[])};});},
     getHeroActions:function(side,lane){var s=appState;if(!s)return{classAbilities:[],racialAbilities:[],legacyAbilities:[]};return{classAbilities:clone(getActivatedHeroAbilities(s,side,lane)||[]),racialAbilities:clone(getActivatedRacialAbilities(s,side,lane)||[]),legacyAbilities:clone(getActivatedLegacyAbilities(s,side,lane)||[]),components:clone(getResolvedHeroComponents(sideHeroes(s,side)[lane])||{})};},
     getRepositionPairs:function(){return clone(manualRepositionPairs(appState)||[]);},
+    getPvpCalculatedPaymentPresentation:function(draft){
+      var saved=appState,p=saved&&saved.pending;
+      if(window.GL_PVP_LOCAL_ROLE==='spectator'||!p||p.decision_side!=='PLAYER'||p.side!=='PLAYER'||['mana_shard_payment_choice','response_payment_choice'].indexOf(p.type)<0||!draft||saved.gameOver)return null;
+      var work=clone(saved),local=work.pending;
+      var selected=Array.isArray(draft.selected_shard_uids)?draft.selected_shard_uids.map(String):[];
+      if(selected.length>12||new Set(selected).size!==selected.length)return null;
+      var responsePay=local.type==='response_payment_choice',c=card(responsePay?(local.response_option||{}).card_id:local.card_id);
+      if(!c)return null;
+      var plan=computeExactManaPayment(work,'PLAYER',c,responsePay?local.mana_cost:local.cost,selected);
+      if(!plan.ok)return null;
+      local.selected_shard_uids=selected;
+      local.use_magical_surge=!responsePay&&draft.use_magical_surge===true;
+      local.selected_surge_mana_uid=local.use_magical_surge?String(draft.selected_surge_mana_uid||''):null;
+      if(local.use_magical_surge){
+        var surge=manaPaymentSurgeSummary(work,local);
+        if(!surge||!surge.available||surge.surge_mana_uid!==local.selected_surge_mana_uid)return null;
+      }
+      try{appState=work;return outgoingAttackPresentation(work);}finally{appState=saved;}
+    },
     getManaPlan:function(){var s=appState,p=s&&s.pending;if(!p)return null;if(p.type==='mana_shard_payment_choice'){var c=card(p.card_id),plan=computeExactManaPayment(s,p.side,c,p.cost,p.selected_shard_uids||[]);return clone({pending:p,plan:plan,pool:manaPoolCardsForSide(s,p.side),surge:manaPaymentSurgeSummary(s,p)});}if(p.type==='response_payment_choice'&&Number(p.mana_cost||0)>0){var rc=card(p.response_option&&p.response_option.card_id),rplan=computeExactManaPayment(s,p.side,rc,p.mana_cost,p.selected_shard_uids||[]);return clone({pending:p,plan:rplan,pool:manaPoolCardsForSide(s,p.side)});}return null;},
     getResponseModel:function(){var s=appState;return s&&s.responseWindow?clone(s.responseWindow):null;},
     setExternalHumanUi:function(active){EXTERNAL_HUMAN_UI=!!active;return EXTERNAL_HUMAN_UI;},

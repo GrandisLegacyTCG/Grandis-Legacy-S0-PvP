@@ -306,7 +306,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
 <link rel="stylesheet" href="runtime/pvp-vsai-followup-20261125.css?v=20261202-rc45-p44">
 <link rel="stylesheet" href="runtime/pvp-vsai-rc43-ui.css?v=pvp-rc44-ui-20261126">
 <link rel="stylesheet" href="shared-ui/combat-feedback.css?v=rc44">
-<link rel="stylesheet" href="shared-ui/pvp-touchscreen-layout.css?v=20261202-rc45-p44">
+<link rel="stylesheet" href="shared-ui/pvp-touchscreen-layout.css?v=20261202-rc45-p44&amp;update=p45-p49-20261203">
 <link rel="stylesheet" href="shared-ui/pvp-touch-hand-drag.css?v=20261202-step2">
 </head>
 <body>
@@ -403,12 +403,8 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
 <script src="shared-ui/pvp-platform.js?v=pvp-rc44-ui-20261129-v9&amp;patch=20261201-p29"></script>
 <script id="gl-responsive-stage-js">
 (() => {
-  const REF_W=1600, REF_H=747, STEP=.05, NORMAL_MIN=.85, NORMAL_MAX=1.20, EMERGENCY_MIN=.75;
+  const REF_W=1600, REF_H=747;
   const root=document.documentElement, body=document.body;
-  const round2=v=>Math.round(v*100)/100;
-  const snapNearest=v=>round2(Math.round(v/STEP)*STEP);
-  const snapDown=v=>round2(Math.floor((v+1e-9)/STEP)*STEP);
-  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
   const touchDevice=()=>window.GL_PLATFORM?.isMobile?.()===true;
   function publish(scale,logicalW,logicalH){
     root.style.setProperty('--ui-scale',String(scale));
@@ -475,12 +471,11 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
     root.style.removeProperty('--gl-stage-phase-height');
     root.style.setProperty('--gl-stage-transform','none');
     body.style.removeProperty('transform');
-    const dpr=Math.max(1,window.devicePixelRatio||1),physicalW=cssW*dpr,physicalH=cssH*dpr;
-    let scale=clamp(snapNearest(physicalW/REF_W),NORMAL_MIN,NORMAL_MAX);
-    const heightCeiling=snapDown(physicalH/REF_H);
-    if(heightCeiling<scale)scale=Math.max(EMERGENCY_MIN,heightCeiling);
-    scale=round2(scale);
-    publish(scale,cssW/scale,cssH/scale);
+    // CSS viewport only; DPR affects raster density, not battlefield geometry.
+    const scale=Math.min(cssW/REF_W,cssH/REF_H);
+    const lw=cssW/scale,lh=cssH/scale;
+    publish(scale,lw,lh);
+    root.style.setProperty('--hero-base-w-logical',Math.min(lw*.0675,lh*(108/747))+'px');
     refreshDependentGeometry();
   }
   // Portrait phones rotate the ENTIRE live game, not just .app: this keeps
@@ -498,11 +493,14 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
   if(app)new MutationObserver(syncGameOrientation).observe(app,{attributes:true,attributeFilter:['class']});
   new MutationObserver(syncGameOrientation).observe(root,{attributes:true,attributeFilter:['class']});
   const syncLater=()=>requestAnimationFrame(syncGameOrientation);
+  let scaleFrame=0;
+  function requestResponsiveScale(){if(scaleFrame)return;scaleFrame=requestAnimationFrame(()=>{scaleFrame=0;updateResponsiveScale();syncLater();});}
   updateResponsiveScale();syncLater();
-  window.addEventListener('resize',syncLater,{passive:true});
-  window.addEventListener('orientationchange',syncLater,{passive:true});
-  window.addEventListener('resize',updateResponsiveScale,{passive:true});
-  window.addEventListener('orientationchange',()=>setTimeout(updateResponsiveScale,50),{passive:true});
+  window.addEventListener('resize',requestResponsiveScale,{passive:true});
+  window.addEventListener('orientationchange',requestResponsiveScale,{passive:true});
+  document.addEventListener('fullscreenchange',requestResponsiveScale);
+  document.addEventListener('webkitfullscreenchange',requestResponsiveScale);
+  window.visualViewport?.addEventListener('resize',requestResponsiveScale,{passive:true});
 })();
 </script>
 
@@ -528,7 +526,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
   <script src="shared-app/db158-card-review.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
 <script src="runtime/season0-generated/rc44-main-deck-r40-active.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
 <script src="runtime/season0-generated/rc44-card-review-current.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
-  <script src="engine/shared-app/app.bundle.js?v=20261202-rc45-p44"></script>
+  <script src="engine/shared-app/app.bundle.js?v=20261202-rc45-p44&amp;update=p45-p49-20261203"></script>
   <script src="runtime/adapters/authority-adapter.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
   <script src="runtime/adapters/pvp-adapter.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
   <script src="../build-meta.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
@@ -537,7 +535,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
   <script src="runtime/pvp-card-thumbnails.js?v=20261129-rc44-v9"></script>
   <script src="runtime/pvp-artwork-loader.js?v=20261125-ui-sync1"></script>
   <script src="shared-ui/pvp-mobile-preview-hold.js?v=20261202-rc45-p44"></script>
-  <script src="shared-app/app-runtime.js?v=20261202-rc45-p44"></script>
+  <script src="shared-app/app-runtime.js?v=20261202-rc45-p44&amp;update=p45-p49-20261203"></script>
   <script src="shared-ui/pvp-hand-drop-bridge.js?v=20261202-rc45"></script>
   <script src="shared-ui/pvp-touch-hand-drag.js?v=20261202-rc45"></script>
   <script src="shared-ui/pvp-mobile-card-list-scroll.js?v=20261126-rc43-collection-scroll"></script>
