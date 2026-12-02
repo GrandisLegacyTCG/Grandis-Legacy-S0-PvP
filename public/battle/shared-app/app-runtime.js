@@ -504,7 +504,11 @@ function isPvpMobilePreviewStage(){
   const c=document.documentElement.classList;
   return c.contains('gl-adaptive-stage')&&c.contains('gl-pvp-mobile-gameplay')&&!c.contains('gl-mobile-landscape-stage');
 }
-function registerPvpMobileCardHold(element,show,tap){window.GL_MOBILE_PREVIEW_HOLD?.bind(element,show,tap)}
+function registerPvpMobileCardHold(element,show,tap,scope){window.GL_MOBILE_PREVIEW_HOLD?.bind(element,show,tap,scope)}
+function pvpChoiceGestureScope(){const n=window.GL_S0_PVP_NETWORK?.state;return [n?.revision,n?.seat,n?.role,n?.ws,n?.connected,n?.status,glPresentationEpoch];}
+function bindPvpDraftCardTap(card,show){
+  registerPvpMobileCardHold(card,()=>show(),()=>{if(!card.isConnected||centerChoiceBusy)return true;show();if(card.classList.contains('is-clickable')&&card.classList.contains('is-face-up')&&!card.classList.contains('is-concealed'))card.onclick?.();return true;},pvpChoiceGestureScope);
+}
 function normalizePvpPortraitCardPreview(layer){
   const cls=document.documentElement.classList;
   if(!isPvpMobilePreviewStage()||!layer)return false;
@@ -559,33 +563,20 @@ function mobilePreviewPlacement(x,y,met){
   const py=Math.min(met.logicalH-met.height-met.gap,Math.max(met.gap,y));
   return {x:px,y:py,left:px,top:py,right:px+met.width,bottom:py+met.height};
 }
-function placeMobilePopupPreview(anchor){
+function placeMobilePopupPreview(anchor,lockedSide=null){
   if(!isPvpMobilePreviewStage()||!anchor)return false;
   normalizePvpPortraitCardPreview(modalHoverPreview);
   const compact=mobilePreviewIsCollectionChoice(anchor);
   const met=mobilePreviewMetrics(!compact);
   const ar=mobilePopupLogicalRect(anchor),group=mobilePreviewGroupBounds(anchor);
   if(!ar||!group)return false;
-  const y=ar.top+(ar.height-met.height)/2,g=met.gap;
-  const candidates=[
-    mobilePreviewPlacement(group.right+g,y,met),
-    mobilePreviewPlacement(group.left-met.width-g,y,met),
-    mobilePreviewPlacement(ar.left+(ar.width-met.width)/2,group.top-met.height-g,met),
-    mobilePreviewPlacement(ar.left+(ar.width-met.width)/2,group.bottom+g,met)
-  ];
-  // Never choose a side purely from the full-width invisible selection frame.
-  // Score against actual visible cards and footer actions to keep the enlarged
-  // image outside the choice whenever its available space permits it.
-  const choiceGroup=anchor.closest?.('.gl-center-choice-cards,.choice-grid');
-  const choices=[...choiceGroup?.querySelectorAll('.gl-center-choice-card,.card-search-choice,.discard-choice,.gl-inspect-card')||[]]
-    .map(mobilePopupLogicalRect).filter(Boolean);
-  const actions=mobilePopupLogicalRect(anchor.closest?.('.gl-center-choice-stage')?.querySelector('.gl-center-choice-actions'));
-  const best=candidates.map((p,i)=>{
-    const overlap=choices.reduce((sum,c)=>sum+mobilePreviewOverlap(p,c),0);
-    const actionOverlap=actions?mobilePreviewOverlap(p,actions):0;
-    const dist=Math.hypot((p.x+met.width/2)-(ar.left+ar.width/2),(p.y+met.height/2)-(ar.top+ar.height/2));
-    return {p,score:overlap*8+actionOverlap*8+dist*.06+i*.01};
-  }).sort((a,b)=>a.score-b.score)[0].p;
+  const g=met.gap,y=(met.logicalH-met.height)/2;
+  const inset=Math.max(g,Math.min(68,Math.round(met.logicalW*.042)));
+  const left=mobilePreviewPlacement(inset,y,met),right=mobilePreviewPlacement(met.logicalW-inset-met.width,y,met);
+  const preferred=(ar.left+ar.width/2)<met.logicalW/2?right:left;
+  const other=preferred===right?left:right;
+  const best=lockedSide==='left'?left:lockedSide==='right'?right:mobilePreviewOverlap(preferred,ar)>0&&mobilePreviewOverlap(other,ar)===0?other:preferred;
+  modalPreviewSide=best===left?'left':'right';
   modalHoverPreview.classList.toggle('gl-mobile-preview-large',!compact);
   modalHoverPreview.style.setProperty('--gl-popup-preview-width',Math.round(met.width)+'px');
   modalHoverPreview.style.setProperty('--gl-popup-preview-height',Math.round(met.height)+'px');
@@ -637,8 +628,8 @@ function placeMobileBattlefieldPreview(kind,anchor,layer){
   layer.style.setProperty('--gl-field-preview-height',Math.round(met.height)+'px');
   return true;
 }
-function pvpPlaceMobilePopupPreview(anchor){return placeMobilePopupPreview(anchor)}
-let pvpSidebarPreviewSource=null, pvpModalPreviewSource=null;
+function pvpPlaceMobilePopupPreview(anchor){return placeMobilePopupPreview(anchor,pvpModalPreviewSource===anchor?modalPreviewSide:null)}
+let pvpSidebarPreviewSource=null, pvpModalPreviewSource=null,modalPreviewSide=null;
 function hideBattlefieldHoverPreview(){battlefieldHoverSource=null;battlefieldHoverPreview.classList.remove('open','is-hero');battlefieldHoverPreview.style.removeProperty('width');battlefieldHoverPreview.style.removeProperty('height');battlefieldHoverPreview.setAttribute('aria-hidden','true');battlefieldHoverImg.removeAttribute('src');['--gl-field-preview-x','--gl-field-preview-y','--gl-field-preview-width','--gl-field-preview-height'].forEach(k=>battlefieldHoverPreview.style.removeProperty(k))}
 function placeBattlefieldHoverPreview(kind,anchor){
   if(!anchor||!battlefieldHoverPreview)return;
@@ -763,7 +754,7 @@ function bindSidebarPreview(img){
   img.addEventListener('mouseleave',e=>{if(pvpMouseHoverEvent(e))hideSidebarHoverPreview()});
   registerPvpMobileCardHold(img,show);
 }
-function hideModalHoverPreview(){pvpModalPreviewSource=null;modalHoverPreview.style.removeProperty('width');modalHoverPreview.style.removeProperty('height');modalHoverPreview.classList.remove('open');modalHoverPreview.setAttribute('aria-hidden','true');modalHoverImg.removeAttribute('src');modalHoverPreview.classList.remove('gl-mobile-preview-large');['--gl-popup-preview-x','--gl-popup-preview-y','--gl-popup-preview-width','--gl-popup-preview-height'].forEach(k=>modalHoverPreview.style.removeProperty(k))}
+function hideModalHoverPreview(){pvpModalPreviewSource=null;modalPreviewSide=null;modalHoverPreview.style.removeProperty('width');modalHoverPreview.style.removeProperty('height');modalHoverPreview.classList.remove('open');modalHoverPreview.setAttribute('aria-hidden','true');modalHoverImg.removeAttribute('src');modalHoverPreview.classList.remove('gl-mobile-preview-large');['--gl-popup-preview-x','--gl-popup-preview-y','--gl-popup-preview-width','--gl-popup-preview-height'].forEach(k=>modalHoverPreview.style.removeProperty(k))}
 function fixedChoicePreviewSlot(){return choiceOverlay.querySelector('.gl-choice-fixed-preview-slot')}
 function setFixedChoicePreview(src,alt){
   const slot=fixedChoicePreviewSlot();if(!slot)return false;
@@ -800,10 +791,11 @@ function placeModalHoverPreview(anchor){
 function togglePvpChoicePreview(img,show){if(!phonePreviewSourceVisible(img))return;if(pvpModalPreviewSource===img&&modalHoverPreview.classList.contains('open'))hideModalHoverPreview();else show();}
 function bindModalPreview(img){
   if(!img||img.dataset.glModalPreviewBound==='1')return;img.dataset.glModalPreviewBound='1';
-  const show=()=>{if(backgroundPreviewSuppressed(img))return;pvpModalPreviewSource=img;promoteTemporaryCardPreview(modalHoverPreview);modalHoverPreview.classList.remove('is-context-hero');modalHoverImg.src=img.src;placeModalHoverPreview(img);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
+  const show=()=>{if(backgroundPreviewSuppressed(img))return;if(pvpModalPreviewSource!==img)modalPreviewSide=null;pvpModalPreviewSource=img;promoteTemporaryCardPreview(modalHoverPreview);modalHoverPreview.classList.remove('is-context-hero');modalHoverImg.src=img.src;placeModalHoverPreview(img);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
   img.addEventListener('mouseenter',e=>{if(pvpMouseHoverEvent(e))show()});
   img.addEventListener('mousemove',e=>{if(pvpMouseHoverEvent(e)&&!backgroundPreviewSuppressed(img))placeModalHoverPreview(img)});
   img.addEventListener('mouseleave',e=>{if(pvpMouseHoverEvent(e))hideModalHoverPreview()});
+  img.__glShowChoicePreview=(side=null)=>{show();if(side&&pvpModalPreviewSource===img)placeMobilePopupPreview(img,side);};
   registerPvpMobileCardHold(img,show,()=>togglePvpChoicePreview(img,show));
 }
 function placeContextualModalHoverPreview(anchor,compactHero){
@@ -844,7 +836,7 @@ function placeFixedOppositeChoicePreview(anchor){
   const width=Math.max(1,Math.min(230,(vp.height-2*margin)*5/7,(vp.width-2*inset-margin)/2));
   const height=width*7/5;
   const dock={left:inset,right:vp.width-inset-width};
-  let y=Math.max(margin,Math.min(Math.round(vp.height*.36),vp.height-height-margin));
+  let y=Math.max(margin,Math.round((vp.height-height)/2));
   const preferred=(ar.left+ar.width/2)<vp.width/2?'right':'left';
   let side=preferred;
   const overlap=(x,top)=>x<ar.right+4&&x+width>ar.left-4&&top<ar.bottom+4&&top+height>ar.top-4;
@@ -871,10 +863,10 @@ function bindClassChoiceHoverPreview(card,cardId){
   if(!card||!cardId||card.dataset.glClassChoicePreviewBound==='1')return;
   card.dataset.glClassChoicePreviewBound='1';
   let leaveTimer=null;
-  const show=()=>{
+  const show=(side=null)=>{
     clearTimeout(leaveTimer);
-    if(backgroundPreviewSuppressed(card)||!card.isConnected)return;
-    classChoiceHoverOwner=card;pvpModalPreviewSource=card;
+    if(backgroundPreviewSuppressed(card)||!card.isConnected||!card.classList.contains('is-face-up')||card.classList.contains('is-concealed'))return;
+    classChoiceHoverOwner=card;if(pvpModalPreviewSource!==card)modalPreviewSide=null;pvpModalPreviewSource=card;if(side)modalPreviewSide=side;
     promoteTemporaryCardPreview(modalHoverPreview);
     modalHoverPreview.classList.remove('is-context-hero');
     modalHoverImg.src=art(cardId);
@@ -902,21 +894,19 @@ function bindClassChoiceHoverPreview(card,cardId){
     clearTimeout(leaveTimer);
     if(classChoiceHoverOwner===card&&!isPvpMobilePreviewStage()){classChoiceHoverOwner=null;hideModalHoverPreview()}
   });
-  registerPvpMobileCardHold(card,()=>{
-    // Never reveal a face-down opponent choice during inspection.
-    if(!card.classList.contains('is-face-up'))return;
-    show();
-  });
+  card.__glShowChoicePreview=show;
+  bindPvpDraftCardTap(card,show);
 }
 function bindContextualModalPreview(img,cardId){
   if(!img||img.dataset.glContextModalPreviewBound==='1')return;img.dataset.glContextModalPreviewBound='1';
   const v=cv(cardId),family=String(v?.family||v?.type||'').toLowerCase(),compactHero=/hero|legacy/.test(family)||/-(H\d{3}|L\d{3}|LEG)/i.test(String(cardId||''));
-  const show=()=>{if(backgroundPreviewSuppressed(img))return;pvpModalPreviewSource=img;promoteTemporaryCardPreview(modalHoverPreview);modalHoverImg.src=img.src;placeContextualModalHoverPreview(img,compactHero);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
+  const show=()=>{if(backgroundPreviewSuppressed(img))return;if(pvpModalPreviewSource!==img)modalPreviewSide=null;pvpModalPreviewSource=img;promoteTemporaryCardPreview(modalHoverPreview);modalHoverImg.src=img.src;placeContextualModalHoverPreview(img,compactHero);modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false')};
   img.addEventListener('mouseenter',e=>{if(pvpMouseHoverEvent(e))show()});
   img.addEventListener('mousemove',e=>{if(pvpMouseHoverEvent(e)&&!backgroundPreviewSuppressed(img))placeContextualModalHoverPreview(img,compactHero)});
   img.addEventListener('mouseleave',e=>{if(pvpMouseHoverEvent(e)){modalHoverPreview.classList.remove('is-context-hero');hideModalHoverPreview()}});
   // Center-choice buttons own their gesture. List images and other inspectable
   // cards use the same donor hold controller with no click-side effects.
+  img.__glShowChoicePreview=(side=null)=>{show();if(side&&pvpModalPreviewSource===img)placeMobilePopupPreview(img,side);};
   if(!img.closest('.gl-center-choice-card'))registerPvpMobileCardHold(img,show,img.closest('.gl-exp-inspector-card')?undefined:()=>togglePvpChoicePreview(img,show));
 }
 function bindChoicePreview(img,cardId,mode){
@@ -2513,7 +2503,7 @@ function touchResponseWindowKey(s){
   return JSON.stringify([rw.response_window_token||rw.commit_token||rw.card_played_chain_id||'',rw.kind,rw.card_id,rw.ability_id,rw.source_side,rw.source_lane,rw.target_side,rw.target_lane,rw.damage,rw.card_played_chain_target_step,s.round,s.phase,rw.options||[]]);
 }
 function closeTouchResponse(){
-  touchResponseKey='';touchResponseSignature='';touchResponseOverlay.classList.remove('open');
+  touchResponseKey='';touchResponseSignature='';responseFitKey='';touchResponseOverlay.classList.remove('open');
   document.body.classList.remove('gl-touch-response-active');
   document.querySelectorAll('.gl-combat-card.gl-response-duplicate').forEach(el=>el.classList.remove('gl-response-duplicate'));
 }
@@ -2546,17 +2536,45 @@ function renderTouchResponse(s){
   const inset=touch?8:Math.min(60,Math.max(8,(phase.top-field.top)*.14));
   const band=Math.max(0,phase.top-field.top-inset-8);
   const screenW=uiViewportSize().width;
-  const w=touch?Math.min(screenW-16,field.width*.76,1180):Math.min(screenW-16,640,screenW*.62);
-  const x=Math.max(8,field.left+(field.width-w)/2);
+  const w=Math.max(1,Math.min(screenW-16,screenW*.5));
+  const x=(screenW-w)/2;
   touchResponseOverlay.style.setProperty('--gl-touch-response-x',x+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-y',(field.top+inset)+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-w',w+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-h',band+'px');
   touchResponseOverlay.classList.add('open');document.body.classList.add('gl-touch-response-active');
+  fitResponseNotification(w,band,sig+'|'+touch);
   // Hide only the duplicated incoming card face, not its underlying action or arrow.
   document.querySelectorAll('.gl-combat-card[data-response-card-id]').forEach(el=>el.classList.toggle('gl-response-duplicate',
     !!info.card_id&&el.dataset.responseCardId===info.card_id&&el.dataset.responseSourceSide===String(rw.source_side||'')&&
     (!rw.source_lane||el.dataset.responseSourceLane===String(rw.source_lane))));
+}
+let responseFitKey='';
+function fitResponseNotification(width,height,signature){
+  const copy=touchResponseOverlay.querySelector('.gl-touch-response-copy');
+  const body=touchResponseOverlay.querySelector('.gl-touch-response-body');
+  const content=touchResponseOverlay.querySelector('.gl-touch-response-content');
+  if(!copy||!body||!content)return;
+  const key=[width,height,signature,document.fonts?.status||''].join('|');
+  if(responseFitKey===key)return;
+  responseFitKey=key;
+  // Resolve the CSS variable through a real computed font size, including clamp/calc.
+  copy.style.removeProperty('--gl-response-fit-font');
+  const base=parseFloat(getComputedStyle(copy).fontSize)||16;
+  const rows=[...copy.children].filter(el=>!el.hidden);
+  const fits=()=>{
+    const lines=rows.reduce((sum,el)=>sum+Math.max(1,Math.round(el.getBoundingClientRect().width===0?0:el.offsetHeight/(parseFloat(getComputedStyle(el).lineHeight)||base))),0);
+    return lines<=4&&body.offsetHeight<=height+1&&body.offsetWidth<=width+1&&copy.scrollWidth<=copy.clientWidth+1;
+  };
+  if(fits())return;
+  // Only exceptionally long effects need a smaller size. Retain every word
+  // rather than hiding the end of a sentence to meet a fixed line budget.
+  let lo=4,hi=base;
+  for(let i=0;i<12;i++){
+    const mid=(lo+hi)/2;copy.style.setProperty('--gl-response-fit-font',mid+'px');
+    if(fits())lo=mid;else hi=mid;
+  }
+  copy.style.setProperty('--gl-response-fit-font',Math.floor(lo*10)/10+'px');
 }
 function renderResponseRouteGuide(s){
   const choice=uiResponseSourceChoice,rw=s?.responseWindow;
@@ -3336,9 +3354,13 @@ function renderCenterChoiceStage(s){
     otherTarget=centerChoiceDestinationForZone('AI','Hand');
   }
 
+  identity+='|'+JSON.stringify([glPresentationEpoch,s.round,s.turn,s.phase,p.choice_id||'',p.commit_token||'']);
+  sig=identity+'|'+sig;
   const newSession=centerChoiceKey!==identity;if(newSession){classChoiceHoverOwner=null;hideModalHoverPreview();centerChoiceKey=identity;centerChoiceRenderSig='';resetCenterChoiceVisualState();if(mode==='magic-scope')centerChoiceMagicRevealed=false}
   sig=mode==='magic-scope'?identity+'|'+String(centerChoiceMagicRevealed):sig;
   if(centerChoiceRenderSig===sig)return;
+  const restoreCenter=!newSession&&phonePrototype()&&modalHoverPreview.classList.contains('open')&&pvpModalPreviewSource?.closest?.('.gl-center-choice-card')&&cardsHost.contains(pvpModalPreviewSource)?{key:pvpModalPreviewSource.dataset.choiceKey,art:pvpModalPreviewSource.querySelector('.gl-center-choice-front img')?.getAttribute('src'),side:modalPreviewSide}:null;
+  if(restoreCenter)hideModalHoverPreview();
   centerChoiceRenderSig=sig;title.parentElement?.classList.remove('is-fading');actions.classList.remove('is-fading');centerChoiceStage.classList.toggle('is-busy',!!centerChoiceBusy);title.textContent=titleText;helper.textContent=helperText;status.textContent=statusText;
   // The PAY MANA buttons are rebuilt when a Surge toggle/payment changes.
   // Do not leave a tooltip anchored to a now-detached button/wrapper.
@@ -3346,28 +3368,29 @@ function renderCenterChoiceStage(s){
   cardsHost.innerHTML='';actions.innerHTML='';
   cardsHost.style.setProperty('--gl-choice-count',String(Math.max(1,cards.length)));
   cardsHost.innerHTML=cards.map(centerChoiceCardHtml).join('');
-  // Donor RC42 points #7/#9: every legally face-up central prompt can be
-  // inspected with a 400ms hold, including Read-only Stoneblood/Draw,
-  // Rank Up EXP, mana payments, and class/legacy choices. Hidden opposing
-  // Shards/Hand cannot reveal until the authoritative view marks them face-up.
-  // Specialized preview binders below may replace this generic handler.
-  cardsHost.querySelectorAll('.gl-center-choice-card').forEach((card,i)=>{
+  // Payment and blind Shard choices never open artwork previews. Other face-up
+  // direct choices may be inspected; their existing click handler remains draft-only.
+  if(!['pay','opponent-shard'].includes(mode))cardsHost.querySelectorAll('.gl-center-choice-card').forEach((card,i)=>{
     const front=card.querySelector('.gl-center-choice-front img');
-    if(!front)return;
-    registerPvpMobileCardHold(card,()=>{
-      if(!card.classList.contains('is-face-up')||!card.isConnected||backgroundPreviewSuppressed(card))return;
-      classChoiceHoverOwner=card;pvpModalPreviewSource=card;
+    if(!front||(!cards[i]?.faceUp&&mode!=='magic-scope'))return;
+    const show=(side=null)=>{
+      if(!card.classList.contains('is-face-up')||card.classList.contains('is-concealed')||!card.isConnected||backgroundPreviewSuppressed(card))return;
+      classChoiceHoverOwner=card;if(pvpModalPreviewSource!==card)modalPreviewSide=null;pvpModalPreviewSource=card;if(side)modalPreviewSide=side;
       promoteTemporaryCardPreview(modalHoverPreview);
       modalHoverPreview.classList.remove('is-context-hero');
       modalHoverImg.src=front.currentSrc||front.src;
       placeClassChoiceHoverPreview(card);
       modalHoverPreview.classList.add('open');modalHoverPreview.setAttribute('aria-hidden','false');
-    });
+    };
+    card.__glShowChoicePreview=show;
+    card.dataset.glFacePreview='1';
+    bindPvpDraftCardTap(card,show);
   });
   if(mode==='opponent-hand'&&p.reveal_cards){
     cardsHost.querySelectorAll('.gl-center-choice-card').forEach((c,i)=>{const id=p.candidates?.[i]?.card_id,front=c.querySelector('.gl-center-choice-front img');if(front&&id)bindContextualModalPreview(front,id)});
   }
 
+  if(restoreCenter)queueMicrotask(()=>{if(centerChoiceKey!==identity||centerChoiceRenderSig!==sig)return;const c=[...cardsHost.querySelectorAll('.gl-center-choice-card')].find(x=>x.dataset.choiceKey===restoreCenter.key&&x.querySelector('.gl-center-choice-front img')?.getAttribute('src')===restoreCenter.art);c?.__glShowChoicePreview?.(restoreCenter.side);});
   if(mode==='legacy'){
     cardsHost.querySelectorAll('.gl-center-choice-card').forEach((c,i)=>{
       const id=cards[i]?.card_id;if(id)bindClassChoiceHoverPreview(c,id);
@@ -4194,6 +4217,7 @@ function renderCombatStacks(s){
     heldCombatCards=merged;
   }else heldCombatCards=now.slice();
   const chain=heldCombatCards.slice(),groups={};
+  if(phonePrototype()){if(!combatChainStillActive(s))heldCombatCards=[];lastChainKey=JSON.stringify(chain);return chain;}
   chain.forEach(a=>{
     // v6.82: Item/Event visual source is the sidebar Active Card, not a Hero duplicate.
     const family=String(rawCardDef(a.card_id)?.family||cv(a.card_id)?.family||'').toLowerCase();if(family==='item'||family==='event')return;
@@ -4810,6 +4834,8 @@ function choiceCardTile(id,idx,selected,selectHandler,previewMode='contextual'){
   const im=document.createElement('img');im.src=v?.thumb||art(id);im.alt=(v?.name||id)+' thumbnail';previewBtn.appendChild(im);
   const name=document.createElement('span');name.textContent=v?.name||id;previewBtn.appendChild(name);bindChoicePreview(im,id,previewMode);
   const select=document.createElement('button');select.type='button';select.className='discard-select';select.textContent=selected?'Selected':'Select';select.onclick=selectHandler;
+  article.dataset.glChoicePreviewIndex=String(idx);article.dataset.glChoicePreviewCard=id;
+  registerPvpMobileCardHold(im,()=>im.__glShowChoicePreview?.(),()=>{if(article.isConnected&&phonePreviewSourceVisible(im)){im.__glShowChoicePreview?.();selectHandler();}return true;},pvpChoiceGestureScope);
   article.append(previewBtn,select);return article;
 }
 // RC41 F15 -- compact two-row Card Search / Return-to-Hand display.
@@ -5041,7 +5067,7 @@ function renderAllowedModal(s){
   const swapSide=isTargetSwap?p.target_side:p.source_side;
   const candidateZone=candidateSourceZone(p),swapHeroSig=swapChoice?
     laneOrder.map(l=>{const h=sideHeroes(s,swapSide)?.[l];return [l,heroImageId(h)||'',Number(h?.hp||0),!!h?.legacy_mode,(h?.statuses||[]).map(x=>[x.name,x.duration])];}):null,
-    modalSig=JSON.stringify({type:p.type,choice_id:p.choice_id||'',title:p.title||'',candidates:(p.candidates||[]).map(x=>typeof x==='string'?x:(x.card_id||x.id||x.hand_index||'')),selected_index:selectedChoiceIndex(p),selected_indices:p.selected_indices||[],selected_order:p.selected_order||[],exp_choices:(p.exp_choices||[]).map(x=>[x.card_id,x.exp_index]),selected_exp_choice:p.selected_exp_choice??null,required_count:p.required_count||p.required_choices||p.max_count||p.quota||0,multi_select:!!p.multi_select,committing:!!p.committing,confirm_text:p.confirm_text||'',candidate_zone:candidateZone,resolve_to:p.resolve_to||'',swap_lane:(isTargetSwap?p.target_lane:p.source_lane)||'',swap_options:p.swap_options||[],swap_card:p.card_id||'',swap_hero_state:swapHeroSig,swap_identity:swapIdentity,swap_revision:swapRevision,swap_seat:swapSeat});
+    modalSig=JSON.stringify({epoch:glPresentationEpoch,round:s.round,turn:s.turn,phase:s.phase,type:p.type,choice_id:p.choice_id||'',commit_token:p.commit_token||'',title:p.title||'',candidates:(p.candidates||[]).map(x=>typeof x==='string'?x:[x.card_id||x.id||'',x.deck_index??x.discard_index??x.hand_index??x.exp_index??null]),selected_index:selectedChoiceIndex(p),selected_indices:p.selected_indices||[],selected_order:p.selected_order||[],exp_choices:(p.exp_choices||[]).map(x=>[x.card_id,x.exp_index]),selected_exp_choice:p.selected_exp_choice??null,required_count:p.required_count||p.required_choices||p.max_count||p.quota||0,multi_select:!!p.multi_select,committing:!!p.committing,confirm_text:p.confirm_text||'',candidate_zone:candidateZone,resolve_to:p.resolve_to||'',swap_lane:(isTargetSwap?p.target_lane:p.source_lane)||'',swap_options:p.swap_options||[],swap_card:p.card_id||'',swap_hero_state:swapHeroSig,swap_identity:swapIdentity,swap_revision:swapRevision,swap_seat:swapSeat});
   activeModalType=p.type;choiceOverlay.classList.add('open');
   const handSearch=isReturnToHandSearch(p);
   const collection=!handSearch&&!swapChoice&&['card_search_choice','legacy_card_choice','crystal_ball_reorder'].includes(p.type);
@@ -5049,6 +5075,7 @@ function renderAllowedModal(s){
   // WebSocket snapshots deserialize a NEW pending object after every Select.
   // F18 donor's p===previous test would always reset scroll in multiplayer.
   const searchSessionKey=handSearch?returnToHandSearchSessionKey(s,p):'';
+  const sameSearchSession=!!searchSessionKey&&searchSessionKey===glHandSearchSessionKey;
   const gridBefore=choiceOverlay.querySelector('.gl-choice-body .card-search-choice-grid');
   const scrollBefore=handSearch&&searchSessionKey===glHandSearchSessionKey&&gridBefore?
     Math.max(0,gridBefore.scrollTop):0;
@@ -5064,10 +5091,13 @@ function renderAllowedModal(s){
     &&!handSearch&&!swapChoice
     ?JSON.stringify([glPresentationEpoch,s?.round||0,s?.turn||'',s?.phase||'',p.type,
       p.choice_id||'',p.source_card_id||'',p.commit_token||'',p.title||'',candidateZone,
-      (p.candidates||[]).map(x=>typeof x==='string'?x:(x.card_id||x.id||''))]):'';
+      (p.candidates||[]).map(x=>typeof x==='string'?x:[x.card_id||x.id||'',x.deck_index??x.discard_index??x.hand_index??x.exp_index??null])]):'';
   const priorListBody=choiceOverlay.querySelector('.gl-choice-body');
   const listScrollY=mobileListSession&&mobileListSession===glPvpMobileListScrollSession
     ?(collection?(priorListBody?.querySelector('.choice-grid')?.scrollTop||0):(priorListBody?.scrollTop||0)):0;
+  const sameListSession=!!mobileListSession&&mobileListSession===glPvpMobileListScrollSession;
+  const previewTile=pvpModalPreviewSource?.closest?.('.card-search-choice');
+  const restoreList=(sameSearchSession||sameListSession)&&phonePrototype()&&modalHoverPreview.classList.contains('open')&&previewTile&&priorListBody?.contains(previewTile)?{idx:previewTile.dataset.glChoicePreviewIndex,id:previewTile.dataset.glChoicePreviewCard,side:modalPreviewSide}:null;
   glPvpMobileListScrollSession=mobileListSession;
   // Polling renders used to destroy/recreate the modal buttons every 120 ms, which could eat
   // ordinary mouse clicks. Rebuild only when the choice state actually changes.
@@ -5187,6 +5217,7 @@ function renderAllowedModal(s){
     });confirm.textContent='Confirm Order';confirm.disabled=false;
   }
   confirm.onclick=()=>intent('handleChoiceConfirm',[]);
+  if(restoreList){const tile=[...grid.querySelectorAll('.card-search-choice')].find(x=>x.dataset.glChoicePreviewIndex===restoreList.idx&&x.dataset.glChoicePreviewCard===restoreList.id);tile?.querySelector('img')?.__glShowChoicePreview?.(restoreList.side);}
   if(collection){fitCollectionPopup();requestAnimationFrame(fitCollectionPopup);}
   if(mobileListSession){
     const scrollOwner=collection?grid:body;
@@ -5355,6 +5386,7 @@ function renderNow(){
   if(phoneSidebarOpen()&&sidebarDecision!==phoneSidebarDecisionKey&&(s.gameOver||localDecision||localResponse))setPhoneSidebar(false);phoneSidebarDecisionKey=sidebarDecision;
   if(battlefieldHoverSource&&!phonePreviewSourceVisible(battlefieldHoverSource))hideBattlefieldHoverPreview();
   if(pvpModalPreviewSource&&!phonePreviewSourceVisible(pvpModalPreviewSource))hideModalHoverPreview();
+  else if(phonePrototype()&&pvpModalPreviewSource&&modalHoverPreview.classList.contains('open'))placeMobilePopupPreview(pvpModalPreviewSource,modalPreviewSide);
   clearStaleResponseRoute(s);
   window.GL_TOUCH_DRAG_DIAGNOSTICS?.sync?.();
   // Only normalize objectively inconsistent Response state. Mandatory gameplay choices are never force-cleared.

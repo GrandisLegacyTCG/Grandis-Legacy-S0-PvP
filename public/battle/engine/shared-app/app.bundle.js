@@ -8527,6 +8527,11 @@
     pushLog(state,'Swap canceled — '+reason+' ('+cardName(card(action.card_id))+').');
   }
   function resolvePostAttackChoices(state, action, post, result, options){
+    if(!state)return false;
+    if(state.gameOver){
+      if(post&&(post.defer_reposition_discard||post.deferred_discard_card_id))finalizeDeferredRepositionDiscard(state,post,action&&action.source_side,action&&action.card_id);
+      return false;
+    }
     options=options||{};
     var legacyPending=(state&&state.pending&&state.pending.type==='legacy_defeat_choice')?state.pending:null;
     post=post||{}; result=result||{};
@@ -9328,7 +9333,7 @@
   }
   function resolveResponseWindow(responseOption,committedContext){
     var activeResponseContext=committedContext||appState&&appState.responseWindow;
-    if(!appState || !activeResponseContext) return false;
+    if(!appState || appState.gameOver || !activeResponseContext) return false;
 
     if(responseOption && isHandCardResponseOption(responseOption) && !responseOption._payment_complete){
       // Choosing a Response is still pre-commit. Revalidate before opening its payment gate.
@@ -9835,6 +9840,7 @@
     return Math.max(0,Math.min(Math.max(0,Number(requested||0)),oppPool.length));
   }
   function finishOpponentManaInteraction(state,p,selectedCandidates){
+    if(!state||state.gameOver)return false;
     selectedCandidates=selectedCandidates||[];
     var targetSide=p.target_side||oppositeSide(p.side),pool=manaPoolCardsForSide(state,targetSide),removed=[];
     if(p.direct_pool_to_deck_animation){var visualShards=selectedCandidates.map(function(cand){return pool.find(function(sh){return sh&&sh.uid===cand.uid;});}).filter(Boolean);queueDirectOpponentShardReturnPresentation(state,targetSide,visualShards);}
@@ -9888,6 +9894,7 @@
     return finishOpponentManaInteraction(appState,p,chosen);
   }
   function startOpponentManaSelection(state,opts){
+    if(!state||state.gameOver)return false;
     opts=opts||{}; var side=opts.side||'PLAYER',targetSide=oppositeSide(side),pool=manaPoolCardsForSide(state,targetSide),required=opts.mode==='REMOVE_AND_GAIN_OWN'
       ? manaStealEffectiveCount(state,side,Number(opts.amount||1))
       : Math.min(Math.max(0,Number(opts.amount||1)),pool.length);
@@ -9912,7 +9919,7 @@
     var p={side:sourceSide,target_side:targetSide,mode:'REMOVE_ONLY',reason:reason||'Effect'}; finishOpponentManaInteraction(state,p,cands.slice(0,n)); return n;
   }
   function applySourcePostAttackEffects(state, cardId, sourceHero, sourceSide, sourceLane, targetSide, targetLane, result){
-    var c=card(cardId); if(!sourceHero || !c || !attackEffectAllowed('DEFAULT',result)) return;
+    var c=card(cardId); if(!state||state.gameOver||!sourceHero || !c || !attackEffectAllowed('DEFAULT',result)) return;
     var dealtDamage=attackEffectAllowed('ON_DAMAGE',result), connectedHits=connectedHitCount(result), cls=heroClass(sourceHero);
     // Opponent Mana identity is hidden during selection. Transfer-style effects remove the chosen
     // opponent Shard to its owner's deck, then gain from the acting player's own Shard Deck.
@@ -16216,6 +16223,9 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
     __glPvpSilentRender=true;
     try{
       appState=incoming;
+      // Imported decisions own their selection; a previous local Hand Limit
+      // draft must not survive a new authoritative snapshot or recovery.
+      selectedDiscardIndexes=appState.pending?.type==='hand_limit_discard'&&Array.isArray(appState.pending.selected)?appState.pending.selected.slice():[];
       matchStarted=payload.matchStarted!==false;
       if(appState){ if(opts.notice) pushLog(appState, opts.notice); syncCounts(appState); applyPvpLocalOpponentPlayedTimeline(appState); }
       render(); glPvpRunImportAnimations(plan,appState);
@@ -17116,16 +17126,16 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
         if(/\bSURE HIT\b/i.test(text)||rw.cannot_dodge)restrictions.push('SURE HIT');
         if(/\bPIERCING\b/i.test(text)||rw.cannot_block)restrictions.push('PIERCING');
         text=text.replace(/\b(?:SURE HIT|PIERCING)\b\s*/gi,'').trim();
-        if(restrictions.length)modifiers.push(restrictions.join(' · '));
+        if(restrictions.length)modifiers.push(restrictions.join(' / '));
         var calc=incoming.calculation||{},committed=Number(rw.damage||0);
-        if(incoming.declared_formula)modifiers.push(incoming.declared_formula);
-        else if(printed>0&&committed!==printed)modifiers.push('Attack modifier: '+(committed>printed?'+':'')+(committed-printed)+' damage.');
-        if(calc.burn_damage)modifiers.push('Burn: +'+calc.burn_damage+' incoming damage.');
-        if(calc.passive_block)modifiers.push('Passive reduction: -'+calc.passive_block+' damage.');
-        if(calc.active_reduction)modifiers.push('Active reduction: -'+calc.active_reduction+' damage.');
-        if(calc.formation_reduction)modifiers.push('Defensive Formation: -'+calc.formation_reduction+' damage.');
-        if(calc.response_block)modifiers.push('Committed BLOCK: -'+calc.response_block+' damage.');
-        if(calc.prevented)modifiers.push('Incoming damage prevented.');
+        if(incoming.declared_formula)modifiers.push(incoming.declared_formula.replace(/ (?:Physical|Magical) Damage$/i,''));
+        else if(printed>0&&committed!==printed)modifiers.push((committed>printed?'+':'')+(committed-printed)+' Attack');
+        if(calc.burn_damage)modifiers.push('+'+calc.burn_damage+' Burn');
+        if(calc.passive_block)modifiers.push('-'+calc.passive_block+' Passive');
+        if(calc.active_reduction)modifiers.push('-'+calc.active_reduction+' Active');
+        if(calc.formation_reduction)modifiers.push('-'+calc.formation_reduction+' Formation');
+        if(calc.response_block)modifiers.push('-'+calc.response_block+' BLOCK');
+        if(calc.prevented)modifiers.push('Damage prevented');
       }else{
         // A committed Defense can itself be countered. Its continuation carries
         // the actual attack damage type and the source/recipient Hero.
@@ -17153,7 +17163,49 @@ function withUnshuffledSelfTest(fn){ return function(){ var old=STARTUP_SHUFFLE_
         // but preserve limitations that describe the effect itself.
         text=text.replace(/^REACTION\s+/i,'').replace(/^Use this card when [^,]+,\s*/i,'').trim();
       }
-      return {card_id:rw.card_id,name:ability?(rw.ability_name||cardName(c)):cardName(c),kind:ability?abilityKind:[cardFamily(c),cardSubtype(c)].filter(Boolean).join(' · '),effect:text,modifier:modifiers.join('\n'),damage:damage,damage_summary:incoming?incoming.summary:'',damage_type:incoming?(rw.damage_type||''):''};
+      // Only presentation changes: compact already-committed actions, preserve
+      // actual effect conditions, durations, quantities and scope.
+      text=text.replace(/When this Attack hits,\s*/gi,'On hit: ')
+        .replace(/When this Attack deals (HP )?damage,\s*/gi,(_,hp)=>hp?'On HP damage: ':'On damage: ')
+        .replace(/Whenever this Attack hits,\s*/gi,'On each hit: ')
+        .replace(/^During your (?:Draw|Deploy|Battle|Reform|End) Phase,\s*(?:you may\s*)?/i,'')
+        .replace(/^Use this card to\s*/i,'')
+        .replace(/(HEAL \+\d+ HP) (one of|all) /gi,'$1 to $2 ')
+        .replace(/\.\s*If used, that Hero becomes exhausted\.?/gi,'.\nThat Hero becomes Exhausted.')
+        .replace(/\(That Hero becomes exhausted the turn they were revived\.\)/gi,'\nExhausted on revival.')
+        .replace(/\(You cannot take (?:an |any )?Ultimate Skill Cards?(?: from the discard pile)?\.\)/gi,'(Non-Ultimate only.)')
+        .replace(/\(You cannot discard Ultimate EXP Cards\.\)/gi,'(Non-Ultimate EXP only.)')
+        .replace(/\.\s*It has no effect and is discarded\./gi,' and discard it.')
+        .trim();
+      // Specific printed effects with verbose prose can be separated into
+      // clear outcome lines. No changes to the underlying card definition.
+      if(!incoming){
+        var concise={
+          'S0-EVT-003':'Discard 1 non-Ultimate EXP from an opposing Hero.',
+          'S0-EVT-004':'Tribute 1 non-Ultimate Skill from Hand to one of your Heroes.\nRank up immediately if EXP is sufficient.',
+          'S0-EVT-007':'Negate an incoming Physical/Magical Attack; return it to its owner’s Hand.\nCannot negate Casting or Ultimate Attacks.',
+          'S0-EVT-008':'Gain 1 Racial Token.',
+          'S0-EVT-009':'Negate and discard an opponent’s Tactical or Event Card.\nNon-Ultimate only.',
+          'S0-EVT-010':'Return 1 non-Ultimate Skill from Discard to Hand.',
+          'S0-EVT-011':'All allied Physical/Magical Attacks: +10 damage this turn.\n+10 if 3 different base classes; +10 if all Heroes alive.',
+          'S0-EVT-012':'All allies: -40 Physical/Magical damage for 2 turns.\n-20 if 3 different base classes; -20 if all Heroes alive.',
+          'S0-ITM-006':'View all cards in opponent’s Hand.',
+          'S0-ITM-009':'Look at and reorder the top 3 cards of your Deck.',
+          'S0-ITM-010':'Attach to the using Hero this turn.\nThis Battle Phase: +20 Magical Attack damage.',
+          'S0-ITM-011':'Attach to the using Hero this turn.\nOn that Hero’s Physical Skill damage: Poison for 2 turns.',
+          'S0-ITM-013':'Attach to the using Hero this turn.\nHealing received by that Hero: +20 HP.',
+          'S0-ITM-014':'Attach to the using Hero this turn.\nThis Battle Phase: +20 Physical/Magical Attack damage.',
+          'S0-ITM-015':'Attach to the using Hero until your 2nd turn starts.\nOpponent cannot target that Hero with Attacks.',
+          'S0-ITM-017':'Negate and discard opponent’s Item Card.',
+          'S0-ITM-018':'Add 1 non-Ultimate Skill from Deck to Hand.'
+        };
+        if(Object.prototype.hasOwnProperty.call(concise,rw.card_id))text=concise[rw.card_id];
+      }
+      var modifierText=modifiers.length?'Modifier: '+modifiers.join(', ')+'.':'';
+      // Respect the remaining display rows without dropping any clause.
+      var effectLineBudget=3-(incoming?1:0)-(modifierText?1:0);
+      if(text.split('\n').length>effectLineBudget)text=text.replace(/\s*\n\s*/g,' ');
+      return {card_id:rw.card_id,name:ability?(rw.ability_name||cardName(c)):cardName(c),kind:ability?abilityKind:[cardFamily(c),cardSubtype(c)].filter(Boolean).join(' · '),effect:text,modifier:modifierText,damage:damage,damage_summary:incoming?incoming.summary:'',damage_type:incoming?(rw.damage_type||''):''};
     },
     beginPvpFeedbackTransaction:function(){if(pvpHeadlessFeedback())GL_PVP_FEEDBACK_BOUNDARY=Number(appState&&appState.pvpRc44FeedbackSeq||0);},
     getCanonicalSnapshot:function(seat){

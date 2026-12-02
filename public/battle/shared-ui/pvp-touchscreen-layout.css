@@ -41,7 +41,7 @@ html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl
 }
 html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card{
   /* RC45: upright, independently centered; no Ready/Exhausted bottom-edge coupling. */
-  top:calc(50% - var(--attach-h) * .5)!important;
+  top:min(calc(100% - var(--attach-h) - 10 * var(--gl-hero-ui-unit,1px)),calc(50% - var(--attach-h) * .28))!important;
 }
 html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .attachment-card.left{
   left:max(calc(12 * var(--gl-hero-ui-unit,1px)),calc(50% - var(--gl-touch-hero-face-half) - var(--attach-w) * .82))!important;
@@ -83,9 +83,8 @@ html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl
 }
 .gl-phone-fullscreen[hidden]{display:none!important;}
 html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .sidebar.gl-phone-can-fullscreen>.sidebox:first-child{padding-right:102px!important;}
-/* Shared touchscreen review: match the actual Ready/Exhausted Hero footprint. */
-html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane{--gl-touch-hero-face-half:calc(var(--hero-w)*.5);--gl-touch-hero-face-bottom-half:calc(var(--hero-h)*.5);}
-html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane:has(.gl-hero-physical-stack.is-exhausted){--gl-touch-hero-face-half:calc(var(--hero-h)*.5);--gl-touch-hero-face-bottom-half:calc(var(--hero-w)*.5);}
+/* Touchscreen attachments use the same horizontal footprint in both poses. */
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay.gl-adaptive-stage:not(.gl-mobile-landscape-stage) .hero-lane{--gl-touch-hero-face-half:calc(var(--hero-h)*.5);}
 html[data-gl-platform="mobile"] .gl-phone-fullscreen svg{width:29px;height:29px;display:block;color:inherit;pointer-events:none;}
 html[data-gl-platform="mobile"] :is(.gl-phone-fullscreen,.gl-phone-sidebar-close):focus-visible{outline:2px solid currentColor;outline-offset:-2px;}
 /* Logical EXP grid fits below the actual summary and above the fixed hint. */
@@ -135,6 +134,10 @@ html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-
 }
 html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner:not(.is-turn-player,.is-turn-ai)>strong{font-size:calc(clamp(15px,2.5vw,25px)*1.25);}
 html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner:not(.is-turn-player,.is-turn-ai)>small{font-size:calc(clamp(10px,1.3vw,14px)*1.25);overflow-wrap:anywhere;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner:is(.is-turn-player,.is-turn-ai){padding:16.25px 30px;gap:6.25px;}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner:is(.is-turn-player,.is-turn-ai)>strong{font-size:calc(clamp(15px,2.5vmax,25px)*1.25);}
+html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner:is(.is-turn-player,.is-turn-ai)>small{font-size:calc(clamp(10px,1.3vmax,14px)*1.25);}
+html[data-gl-platform="mobile"] .gl-center-choice-card[data-gl-face-preview="1"].is-face-up:not(.is-concealed):not(.is-clickable){pointer-events:auto;cursor:zoom-in;}
 html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art{padding:13.75px 17.5px;gap:8.75px;}
 html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art>strong{font-size:calc(clamp(12px,1.7vw,17px)*1.25);}
 html[data-gl-platform="mobile"].gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .gl-counter-banner.is-card-art>small{font-size:calc(clamp(9px,1.2vw,12px)*1.25);}
@@ -190,11 +193,11 @@ html[data-gl-platform="mobile"] :is(.gl-phone-ability-overlay,.gl-stoneblood-pan
 .gl-touch-response-overlay{display:none;}
 .gl-touch-response-overlay.open{display:block;position:fixed;inset:0;z-index:11850;pointer-events:none;overflow:hidden;--gl-response-font:clamp(16px,1.35vw,24px);}
 
-.gl-touch-response-panel{position:absolute;left:var(--gl-touch-response-x,0px);top:var(--gl-touch-response-y,0px);width:var(--gl-touch-response-w,660px);height:var(--gl-touch-response-h,330px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 12px;color:#fff;text-shadow:0 1px 3px #000,0 1px 6px #000;pointer-events:none;}
+.gl-touch-response-panel{position:absolute;left:var(--gl-touch-response-x,0px);top:var(--gl-touch-response-y,0px);width:var(--gl-touch-response-w,660px);height:var(--gl-touch-response-h,330px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;color:#fff;text-shadow:0 1px 3px #000,0 1px 6px #000;pointer-events:none;}
 .gl-touch-response-body{display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.2vw,24px);width:100%;min-height:0;flex:1 1 auto;}
-.gl-touch-response-copy{flex:0 1 auto;min-width:0;max-width:78%;max-height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;pointer-events:auto;font-size:var(--gl-response-font);line-height:1.28;overflow-wrap:anywhere;scrollbar-width:thin;}
-.gl-touch-response-copy h2{font-size:calc(var(--gl-response-font)*1.19);line-height:1.15;margin:0 0 4px;color:#f4d77c;}
-.gl-touch-response-damage{display:block;color:#ffdf85;margin-bottom:4px;}
+.gl-touch-response-copy{flex:0 1 auto;min-width:0;max-width:100%;max-height:none;overflow:visible;pointer-events:none;font-size:var(--gl-response-fit-font,var(--gl-response-font));line-height:1.18;overflow-wrap:normal;scrollbar-width:none;}
+.gl-touch-response-copy h2{font-size:1.13em;line-height:1.12;margin:0 0 2px;color:#f4d77c;}
+.gl-touch-response-damage{display:block;color:#ffdf85;line-height:1.18;margin-bottom:1px;}
 .gl-touch-response-damage[hidden],.gl-touch-response-copy p[hidden]{display:none;}
 .gl-touch-response-copy p{margin:0;white-space:pre-line;}
 body.gl-touch-response-active #glRc36ConditionalAttack{display:none!important;}
@@ -204,16 +207,16 @@ body:has(.app.gl-phone-sidebar-open,.gl-phone-ability-overlay.open,.gl-card-revi
 
 .gl-touch-response-panel{gap:0;}
 .gl-touch-response-body{padding:0;}
-.gl-touch-response-content{position:relative;display:flex;align-items:center;justify-content:center;width:max-content;max-width:100%;min-width:0;max-height:100%;}
-.gl-touch-response-content>.gl-touch-response-copy{flex:0 1 auto;max-width:100%;min-width:0;max-height:calc(var(--gl-touch-response-h) - 12px);text-align:center;}
+.gl-touch-response-content{position:relative;display:flex;align-items:center;justify-content:center;width:max-content;max-width:100%;min-width:0;max-height:none;}
+.gl-touch-response-content>.gl-touch-response-copy{flex:0 1 auto;max-width:100%;min-width:0;max-height:none;text-align:center;}
 /* RC45: solid compact notice, artwork scales with the available notification band and font. */
 html[data-gl-platform="mobile"] .gl-touch-response-panel{
-  --gl-notice-pad:clamp(8px,calc(var(--gl-response-font)*.6),16px);
-  --gl-notice-gap:clamp(10px,calc(var(--gl-response-font)*.65),22px);
-  --gl-notice-art-w:min(calc(var(--gl-touch-response-h) * .40),calc(var(--gl-touch-response-w) * .18),calc(var(--gl-response-font) * 5.6));
+  --gl-notice-pad:clamp(5px,calc(var(--gl-response-font)*.4),11px);
+  --gl-notice-gap:clamp(6px,calc(var(--gl-response-font)*.4),12px);
+  --gl-notice-art-w:min(calc(var(--gl-touch-response-h)*.35),calc(var(--gl-touch-response-w)*.19),calc(var(--gl-response-font)*4.5));
 }
 html[data-gl-platform="mobile"] .gl-touch-response-body{
-  flex:0 1 auto;width:max-content;max-width:100%;min-width:min(225px,100%);min-height:0;max-height:100%;box-sizing:border-box;
+  flex:0 1 auto;width:max-content;max-width:100%;min-width:0;min-height:0;max-height:none;box-sizing:border-box;
   padding:var(--gl-notice-pad);background:#07111d;border:1px solid rgba(241,203,89,.8);border-radius:9px;
   box-shadow:0 8px 24px rgba(0,0,0,.50);text-shadow:none;
 }
@@ -226,25 +229,25 @@ html[data-gl-platform="mobile"] .gl-touch-response-content>img:not([hidden]){
   aspect-ratio:5/7;object-fit:contain;border-radius:5px;pointer-events:none;
 }
 html[data-gl-platform="mobile"] .gl-touch-response-copy{
-  min-width:0;max-height:calc(var(--gl-touch-response-h) - 2 * var(--gl-notice-pad) - 14px);overflow-y:auto;
+  min-width:0;max-height:none;overflow:visible;
 }
 html[data-gl-platform="mobile"] .gl-touch-response-copy h2{font-weight:900;color:#ffe27b;}
 .gl-touch-response-content>img[hidden]{display:none!important;}
 html[data-gl-platform="desktop"] .gl-touch-response-overlay.open{--gl-response-font:clamp(13px,1vw,17px);}
 html[data-gl-platform="desktop"] .gl-touch-response-panel{justify-content:center;padding:0;}
 html[data-gl-platform="desktop"] .gl-touch-response-body{
-  flex:0 1 auto;width:max-content;min-width:min(225px,100%);max-width:100%;min-height:0;max-height:100%;box-sizing:border-box;
+  flex:0 1 auto;width:max-content;min-width:0;max-width:100%;min-height:0;max-height:none;box-sizing:border-box;
   padding:9px 17px;background:rgba(4,12,22,.94);border:1px solid rgba(241,203,89,.8);border-radius:9px;
   box-shadow:0 8px 24px rgba(0,0,0,.50);text-shadow:none;
 }
 html[data-gl-platform="desktop"] .gl-touch-response-content>img{display:none!important;}
-html[data-gl-platform="desktop"] .gl-touch-response-copy{max-height:calc(var(--gl-touch-response-h) - 20px);}
+html[data-gl-platform="desktop"] .gl-touch-response-copy{max-height:none;}
 html[data-gl-platform="desktop"] .gl-touch-response-copy h2{font-weight:900;color:#ffe27b;}
 
 .gl-touch-response-damage{color:#fff;font-weight:800;}
 .gl-touch-response-modifier,.gl-touch-response-effect{color:#fff;font-weight:400;}
-.gl-touch-response-copy p:not([hidden])+p:not([hidden]){margin-top:4px;}
+.gl-touch-response-copy p:not([hidden])+p:not([hidden]){margin-top:1px;}
 body.gl-touch-response-active .gl-combat-card.gl-response-duplicate{visibility:hidden!important;pointer-events:none!important;}
-html[data-gl-platform="mobile"] .gl-touch-response-overlay.open{--gl-response-font:22px;}
+html[data-gl-platform="mobile"] .gl-touch-response-overlay.open{--gl-response-font:19.14px;}
 html:root[data-gl-platform] #phasePrimaryAction.gl-pass{background:#33280d!important;color:#ffe071!important;font-weight:900!important;border:1px solid #96751f!important;border-radius:7px!important;letter-spacing:.04em!important;}
 body:has(.gl-phone-ability-overlay.open,.gl-card-review-overlay.open,.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open,.gl-exp-inspector-overlay.open,.gl-played-detail-overlay.open,.gl-progression-overlay.open,.gl-lobby-overlay.open,.gl-coin-overlay.open,.gl-result-overlay.open,.gl-touch-action-popup.open:not(.gl-action-guiding)) #phasePrimaryAction.gl-pass{visibility:hidden!important;pointer-events:none!important;}

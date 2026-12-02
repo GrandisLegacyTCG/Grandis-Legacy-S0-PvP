@@ -29,6 +29,7 @@
     const element = getTarget(e);
     if (!element || !registrations.has(element) || (phone() && !visibleCard(element))) return;
     const item = { element, pointerId:e.pointerId, x:e.clientX, y:e.clientY, timer:null, triggered:false, tolerance:element.closest('.gl-vsai-choice-overlay.open .choice-grid')?7:MOVE_TOLERANCE };
+    item.scope=registrations.get(element)?.scope?.();
     held = item;
     item.timer = setTimeout(() => {
       if (held !== item || !element.isConnected || !mobile() || (phone() && !visibleCard(element))) return;
@@ -46,13 +47,19 @@
     document.addEventListener(type, e => {
       if (!held || held.pointerId !== e.pointerId) return;
       const item=held;
-      if(phone()&&item.triggered&&type==='pointerup')suppressClick={element:item.element,until:Date.now()+1000};
-      // A short touchscreen tap is inspection, never an action-selection override.
-      // Keep native click for legal target/payment selections and existing review gestures.
+      if(phone()&&type==='pointerup'&&(item.triggered||(item.scope&&!item.element.isConnected)))suppressClick={element:item.element,consumed:!!item.scope,until:Date.now()+1000};
+      // Only registered local-draft choices may consume a short tap. A captured
+      // scope invalidates a gesture across revision/seat/socket changes.
       if(type==='pointerup' && phone() && !item.triggered && visibleCard(item.element) &&
          Math.hypot(e.clientX-item.x,e.clientY-item.y)<item.tolerance){
         const registration=registrations.get(item.element);
-        registration?.tap?.();
+        const current=registration?.scope?.();
+        const sameScope=!registration?.scope||(Array.isArray(item.scope)&&Array.isArray(current)&&item.scope.length===current.length&&item.scope.every((v,i)=>v===current[i]));
+        if(!sameScope||registration?.tap?.()===true){
+          // This gesture has already selected (or was invalidated). Its native
+          // click can target a newly-rendered element; swallow it until next down.
+          suppressClick={element:item.element,consumed:true,until:Date.now()+1000};
+        }
       }
       cancelPending();
     }, true)
@@ -61,7 +68,7 @@
     const item = suppressClick;
     if (!item || Date.now() > item.until) {suppressClick=null;return;}
     const clicked = e.target;
-    if (clicked && (item.element===clicked || item.element.contains(clicked) || clicked.contains?.(item.element))) {
+    if (item.consumed || (clicked && (item.element===clicked || item.element.contains(clicked) || clicked.contains?.(item.element)))) {
       e.preventDefault();e.stopImmediatePropagation();
       suppressClick = null;
     }
@@ -71,10 +78,10 @@
   }, true);
   document.addEventListener('visibilitychange', () => {if (document.hidden) cancelPending();});
   window.GL_MOBILE_PREVIEW_HOLD = {
-    bind(element,show,tap) {
+    bind(element,show,tap,scope) {
       if (!element || typeof show!=='function') return;
       element.setAttribute(marker, '');
-      registrations.set(element,{show,tap});
+      registrations.set(element,{show,tap,scope});
     },
     recentTouch:()=>Date.now()<touchUntil,
     isPreviewHoldTriggered:(pointerId)=>!!(held&&held.triggered&&(pointerId==null||held.pointerId===pointerId)),

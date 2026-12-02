@@ -97,11 +97,6 @@ html.gl-adaptive-stage.gl-pvp-mobile-gameplay .gl-hp-overlay{
   border-radius:calc(6 * var(--gl-hero-ui-unit))!important;
   background:#050d14!important;
 }
-html.gl-adaptive-stage.gl-pvp-mobile-gameplay .hero-lane:has(.gl-hero-physical-stack.is-exhausted) .gl-hp-overlay{
-  /* Match the top-right of the rotated face; the live HP stays upright. */
-  left:calc(50% + var(--gl-hero-face-h) / 2 + var(--gl-hero-ui-unit))!important;
-  top:calc(50% - var(--gl-hero-face-w) / 2 - 4 * var(--gl-hero-ui-unit))!important;
-}
 html.gl-adaptive-stage.gl-pvp-mobile-gameplay .gl-hp-text{width:100%!important;height:calc(14 * var(--gl-hero-ui-unit))!important;font-size:calc(9 * var(--gl-hero-ui-unit))!important;line-height:calc(14 * var(--gl-hero-ui-unit))!important;padding:0 calc(2 * var(--gl-hero-ui-unit))!important;}
 html.gl-adaptive-stage.gl-pvp-mobile-gameplay .gl-hp-track{left:calc(6 * var(--gl-hero-ui-unit))!important;bottom:calc(2 * var(--gl-hero-ui-unit))!important;width:calc(34 * var(--gl-hero-ui-unit))!important;height:calc(5 * var(--gl-hero-ui-unit))!important;}
 html.gl-adaptive-stage.gl-pvp-mobile-gameplay .gl-status-stack{left:calc(6 * var(--gl-hero-ui-unit))!important;top:calc(6 * var(--gl-hero-ui-unit))!important;gap:calc(4 * var(--gl-hero-ui-unit))!important;width:calc(22.5 * var(--gl-hero-ui-unit))!important;max-width:calc(22.5 * var(--gl-hero-ui-unit))!important;}
