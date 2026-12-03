@@ -273,3 +273,116 @@ html.gl-adaptive-stage.gl-pvp-mobile-gameplay{--gl-pvp-effective-vw:calc(var(--g
 
 /* Match the logical landscape portal on both physical orientations. */
 html.gl-adaptive-stage.gl-pvp-mobile-gameplay body.gl-center-choice-active .gl-center-choice-stage.open.gl-center-mode-pay:has(.gl-outgoing-notice:not([hidden])){gap:clamp(6px,calc(.9 * var(--gl-pvp-effective-vh,1vh)),12px)!important;padding-block:8px!important;}
+
+
+/* RC45 P50-P58: shared field geometry, scoped to Battlefield; retain PvP rotated stage and pending overlays. */
+html[data-ui-scale] .battlefield{padding-inline:calc(8 * var(--gl-field-unit))!important;grid-template-rows:var(--gl-hand-strip-h) minmax(0,1fr) 41px minmax(0,1fr) var(--gl-hand-strip-h)!important;}
+html[data-ui-scale] .battlefield :is(.hand.top,.bottom-hud){height:var(--gl-hand-strip-h)!important;min-height:var(--gl-hand-strip-h)!important;max-height:var(--gl-hand-strip-h)!important;}
+html[data-ui-scale] .battlefield .field-row{grid-template-columns:calc(var(--zone-w) + 7 * var(--gl-field-unit)) minmax(0,1fr) calc(var(--zone-w) + 7 * var(--gl-field-unit))!important;gap:calc(7 * var(--gl-field-unit))!important;padding-block:calc(2 * var(--gl-field-unit))!important;}
+html[data-ui-scale] .battlefield .hero-grid{gap:calc(7 * var(--gl-field-unit))!important;}
+html[data-ui-scale] .battlefield .hero-lane{height:calc(2 * var(--zone-h) + var(--rail-gap))!important;max-height:calc(2 * var(--zone-h) + var(--rail-gap))!important;}
+html[data-ui-scale] .battlefield .rail-pair{gap:var(--gl-deck-rail-gap)!important;}
+html[data-ui-scale] .battlefield .rail-pair .zone{width:var(--gl-deck-zone-w)!important;height:var(--gl-deck-zone-h)!important;flex:0 0 var(--gl-deck-zone-h)!important;padding-block:calc(3 * var(--gl-field-unit))!important;}
+html[data-ui-scale] .battlefield .rail-pair .zone :is(img,.zoneCard){width:var(--gl-deck-face-w)!important;height:var(--gl-deck-face-h)!important;object-fit:contain!important;}
+html[data-ui-scale] .battlefield .rail-pair .zone.empty:before{width:var(--gl-deck-face-w)!important;height:var(--gl-deck-face-h)!important;}
+html[data-ui-scale] .battlefield .player-field>.rail-pair{top:calc(-1 * var(--gl-deck-grow))!important;}
+html[data-ui-scale] .battlefield .opponent-field>.rail-pair{top:var(--gl-deck-grow)!important;}
+html[data-ui-scale] .battlefield .racial-row{width:var(--gl-deck-zone-w)!important;gap:calc(5 * var(--gl-field-unit))!important;}
+html[data-ui-scale] .battlefield .racial-token{width:var(--gl-token-size)!important;height:var(--gl-token-size)!important;flex:0 0 var(--gl-token-size)!important;}
+html[data-ui-scale] .battlefield .mana-pool{height:var(--mana-pool-h)!important;padding:calc(3 * var(--gl-field-unit)) calc(6 * var(--gl-field-unit))!important;}
+html[data-ui-scale] .battlefield .player-mana-pool{top:auto!important;bottom:calc(var(--player-identity-edge) - var(--gl-hand-strip-h))!important;}
+html[data-ui-scale] .battlefield .opponent-mana-pool{bottom:auto!important;top:calc(var(--opponent-identity-edge) - var(--gl-hand-strip-h))!important;}
+html[data-ui-scale] .battlefield .mana-cards{overflow:hidden!important;}
+html[data-ui-scale] .battlefield .mana-card{--gl-mana-original-width:var(--mana-card-w);max-width:none!important;max-height:none!important;}
+html[data-ui-scale] .battlefield .mana-card:is(.selected,.is-selected,.gl-selected){transform:translateY(calc(-50% - var(--gl-pvp-mana-lift,0px)))!important;}
+html[data-ui-scale] .battlefield .phase-label{font-size:9.4px!important;}
+html[data-ui-scale] .battlefield .phase-actions .phase-action{box-sizing:border-box!important;height:26px!important;min-height:26px!important;max-height:26px!important;border-width:1px!important;border-style:solid!important;}
+html[data-ui-scale] .gl-center-choice-stage .gl-center-choice-actions button{border:0!important;}
+.gl-outgoing-notice{transform:translateY(-5px);}
+html[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage){--hero-ratio:0.7142857142857143;--hero-w:calc(var(--hero-base-w)*1.32);--hero-h:calc(var(--hero-w)/var(--hero-ratio));--attach-w:var(--gl-normal-hand-w);--attach-h:calc(var(--attach-w)/var(--hero-ratio));--hand-w:var(--gl-normal-hand-w);--hand-h:calc(var(--hand-w)/var(--hero-ratio));--player-identity-edge:var(--gl-phone-edge-inset,4px);--opponent-identity-edge:var(--gl-phone-edge-inset,4px);}
+html[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .battlefield{grid-template-rows:var(--gl-hand-strip-h) minmax(0,1fr) var(--gl-stage-phase-height) minmax(0,1fr) var(--gl-hand-strip-h)!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .battlefield .phase-label{font-size:13px!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .battlefield .phase-actions .phase-action{height:36px!important;min-height:36px!important;max-height:36px!important;}
+/* Supersede older mobile dense-hand rules without disturbing gesture/drag events. */
+html[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay[data-ui-scale] .hand .hand-track{left:var(--gl-hand-left,0px)!important;width:var(--gl-hand-space,100%)!important;--hand-w:var(--gl-fit-hand-w,var(--gl-normal-hand-w));--hand-h:var(--gl-fit-hand-h,calc(var(--hand-w)*7/5));gap:0!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay[data-ui-scale] .hand .hand-track .hand-card{width:var(--hand-w)!important;height:var(--hand-h)!important;flex:0 0 var(--hand-w)!important;margin-left:var(--gl-hand-spacing,0px)!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay[data-ui-scale] .hand .hand-track .hand-card:first-child{margin-left:0!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay[data-ui-scale] .hand.bottom .hand-track .card-actions{width:var(--gl-action-card-w)!important;gap:var(--gl-action-card-gap)!important;bottom:calc(100% + var(--gl-action-card-gap))!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay[data-ui-scale] .hand.bottom .hand-track .card-actions button{width:var(--gl-action-card-w)!important;height:var(--gl-action-card-h)!important;min-height:0!important;max-height:none!important;min-width:0!important;font-size:var(--gl-action-card-font)!important;padding:0 calc(var(--hand-w)*.025)!important;border-radius:calc(var(--hand-w)*.045)!important;}
+
+/* F26 v8: a single Hand corridor implementation on both profiles. The
+ * strip never changes height when a card is drawn; only spacing/density do. */
+html[data-ui-scale] .bottom-hud .hand{transform:none!important;}
+html[data-ui-scale] .hand .hand-track{
+  position:absolute!important;left:var(--gl-hand-left,0px)!important;
+  width:var(--gl-hand-space,100%)!important;height:100%!important;top:0!important;
+  --hand-w:var(--gl-fit-hand-w,var(--gl-normal-hand-w));--hand-h:var(--gl-fit-hand-h,calc(var(--hand-w)*7/5));
+  padding:0!important;transform:none!important;gap:0!important;pointer-events:none!important;
+}
+html[data-ui-scale] .hand .hand-track .hand-card{margin-left:var(--gl-hand-spacing,0px)!important;pointer-events:auto!important;flex:0 0 var(--hand-w)!important;width:var(--hand-w)!important;height:var(--hand-h)!important;transition:transform .14s ease,filter .14s ease!important;}
+html[data-ui-scale] .hand .hand-track .hand-card:first-child{margin-left:0!important;}
+html[data-ui-scale] .hand .hand-track.gl-hand-dense .hand-card{--fan-rot:0deg!important;--opp-fan-rot:0deg!important;--fan-lift:0px!important;--opp-fan-lift:0px!important;}
+html[data-ui-scale][data-gl-platform="mobile"] .hand .hand-track.gl-hand-dense .hand-card{transition:none!important;}
+html[data-ui-scale][data-gl-platform="desktop"] .hand .hand-track.gl-hand-dense .hand-card{transition:transform .14s ease-out,filter .14s ease!important;}
+html[data-ui-scale] .hand.bottom .hand-track.gl-hand-dense .hand-card:after{left:0!important;right:0!important;}
+/* Dense cursor Hands use one active hover owner from the stable slot router.
+   Suppress the transient native :hover on a sibling under the raised face. */
+html[data-ui-scale][data-gl-platform="desktop"] .hand.bottom .hand-track.gl-hand-dense .hand-card:hover:not(.is-hovered):not(.is-selected):not(:focus-within){transform:translateY(calc(var(--hand-h)*.15))!important;z-index:1!important;}
+html[data-ui-scale][data-gl-platform="desktop"] .hand.bottom .hand-track.gl-hand-dense .hand-card.gl-has-action:hover:not(.is-hovered):not(.is-selected):not(:focus-within){z-index:92!important;}
+html[data-ui-scale][data-gl-platform="desktop"] .hand.bottom .hand-track.gl-hand-dense .hand-card.is-hovered{z-index:290!important;}
+html[data-ui-scale][data-gl-platform="desktop"] .battlefield.gl-focus-response .hand.bottom .hand-track.gl-hand-dense .hand-card.gl-has-action:hover:not(.is-hovered):not(.is-selected):not(:focus-within){z-index:990!important;}
+html[data-ui-scale][data-gl-platform="desktop"] .battlefield.gl-focus-response .hand.bottom .hand-track.gl-hand-dense .hand-card.is-hovered{z-index:991!important;}
+/* The raised face must still own its original lower hit area, including
+   the larger travel distance at fullscreen. Never animate width or gap. */
+html[data-ui-scale][data-gl-platform="desktop"] .hand.bottom .hand-track.gl-hand-dense .hand-card:after{bottom:max(18px,calc(var(--hand-h) * .15 + 4px))!important;}
+@media(prefers-reduced-motion:reduce){html[data-ui-scale][data-gl-platform="desktop"] .hand .hand-track.gl-hand-dense .hand-card{transition:none!important;}}
+html[data-ui-scale] .hand.bottom .hand-track .card-actions{
+  bottom:calc(100% + var(--gl-action-card-gap))!important;
+  gap:var(--gl-action-card-gap)!important;width:var(--gl-action-card-w)!important;
+  transition:opacity .12s ease!important;
+}
+/* F33: all Hand action controls share the fitted card's actual width, not
+ * the viewport alone. The exposed step caps button width in dense Hands. */
+html[data-ui-scale] .hand.bottom .hand-track{
+  --gl-action-card-w:max(1px,min(calc(var(--hand-w)*.66),calc(var(--hand-w) + min(0px,var(--gl-hand-spacing,0px)) - .025 * var(--hand-w))));
+  --gl-action-card-h:calc(var(--hand-w)*.22);
+  --gl-action-card-gap:calc(var(--hand-w)*.025);
+  --gl-action-card-font:min(calc(var(--hand-w)*.102),calc(var(--gl-action-card-w)*.19));
+}
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay[data-ui-scale] .hand.bottom .hand-track{--gl-action-card-h:calc(var(--hand-w)*.20);}
+html[data-ui-scale] .hand.bottom .hand-track .card-actions button{
+  box-sizing:border-box!important;width:var(--gl-action-card-w)!important;min-width:0!important;
+  height:var(--gl-action-card-h)!important;font-size:var(--gl-action-card-font)!important;
+  padding:0 calc(var(--hand-w)*.025)!important;border-radius:calc(var(--hand-w)*.045)!important;
+  border-width:calc(var(--hand-w)*.0105)!important;line-height:1!important;
+}
+html[data-ui-scale] .hand.bottom .hand-track .hand-card.gl-has-action:after{
+  top:calc(-1 * (var(--gl-action-card-h) + 2 * var(--gl-action-card-gap)))!important;
+}
+html[data-ui-scale] .hand.bottom .hand-track .hand-card:has(.card-actions>button:nth-child(2)):after{
+  top:calc(-1 * (2 * var(--gl-action-card-h) + 3 * var(--gl-action-card-gap)))!important;
+}
+
+/* F38: a persistent, noninteractive touch-only tip during the Coin Flip.
+   Pulse the accent twice, not the text; keep it legible after the pulse. */
+.gl-coin-touch-tip{display:none;}
+html[data-gl-platform="mobile"] .gl-coin-touch-tip{
+  display:block;margin:12px auto 0;padding:7px 12px;max-width:100%;
+  border:1px solid #a88b3b;border-radius:8px;background:#192331;
+  color:#fff1bd;font-size:18px;font-weight:750;line-height:1.3;
+  text-align:center;pointer-events:none;
+}
+.gl-coin-touch-tip strong{color:#ffd85d;letter-spacing:.04em;}
+html[data-gl-platform="mobile"] .gl-coin-overlay.open .gl-coin-touch-tip{animation:glCoinTouchTipPulse 1.15s ease-in-out 2;}
+@keyframes glCoinTouchTipPulse{0%,100%{box-shadow:0 0 0 0 rgba(244,211,94,0);border-color:#a88b3b;}50%{box-shadow:0 0 12px 2px rgba(244,211,94,.34);border-color:#ffdc68;}}
+@media(prefers-reduced-motion:reduce){html[data-gl-platform="mobile"] .gl-coin-overlay.open .gl-coin-touch-tip{animation:none;}}
+
+/* F26: field-only indicator dimensions track the shared card scale; popup and
+   sidebar typography retain their existing profiles. */
+html[data-gl-platform="desktop"] .battlefield .attachment-turn{min-width:calc(17 * var(--gl-field-unit))!important;height:calc(17 * var(--gl-field-unit))!important;font-size:calc(8 * var(--gl-field-unit))!important;}
+html[data-gl-platform="desktop"] .battlefield .gl-hero-actions .gl-hero-action-icon{width:calc(30 * var(--gl-field-unit))!important;min-width:calc(30 * var(--gl-field-unit))!important;max-width:calc(30 * var(--gl-field-unit))!important;height:calc(30 * var(--gl-field-unit))!important;min-height:calc(30 * var(--gl-field-unit))!important;max-height:calc(30 * var(--gl-field-unit))!important;}
+html[data-gl-platform] .battlefield :is(.zone,.mana-pool)>.count{font-size:calc(12 * var(--gl-field-unit))!important;min-width:calc(22 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;line-height:calc(18 * var(--gl-field-unit))!important;}
+html[data-gl-platform] .battlefield .zone:is([data-zone-type="Main Deck"],[data-zone-type="Legacy Deck"],[data-zone-type="Shard Deck"])>.count{font-size:calc(13 * var(--gl-field-unit))!important;}
+html[data-gl-platform="mobile"] .battlefield .zone:is([data-zone-type="Main Deck"],[data-zone-type="Legacy Deck"],[data-zone-type="Shard Deck"])>.count{font-size:calc(15 * var(--gl-field-unit))!important;height:calc(20 * var(--gl-field-unit))!important;line-height:calc(20 * var(--gl-field-unit))!important;}
+html[data-gl-platform] .battlefield .zone[data-zone-type="Shard Deck"]>.gl-regen-counter{min-width:calc(26 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;font-size:calc(13 * var(--gl-field-unit))!important;}
+

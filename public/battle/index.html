@@ -12,26 +12,48 @@
 :root{
   --sidebar-w:15vw;
   --hero-base-w:clamp(84px,7.25vw,112px);
-  --hero-ratio:.68;
+  --hero-ratio:0.7142857142857143;
+  --gl-field-unit:1px;
+  --gl-field-scale:1;
   --hero-base-h:calc(var(--hero-base-w) / var(--hero-ratio));
   /* v6.90.5: root fix for opponent Shard center choice — preserve the real opponent pool as absolute/right-anchored; center selection uses overlay clones only. */
   --hero-layout-w:calc(var(--hero-base-w) * 1.10);
   --hero-layout-h:calc(var(--hero-layout-w) / var(--hero-ratio));
-  --hero-w:calc(var(--hero-base-w) * 1.20);
+  --hero-w:calc(var(--hero-base-w) * 1.32);
   --hero-h:calc(var(--hero-w) / var(--hero-ratio));
   --std-w:calc(var(--hero-base-w) * .65);
   --std-h:calc(var(--hero-base-h) * .65);
-  --hand-w:calc(var(--hero-base-w) * .75);
-  --hand-h:calc(var(--hero-base-h) * .75);
+  --gl-hand-hero-ratio:.68;
+  --hand-w:calc(var(--hero-w) * var(--gl-hand-hero-ratio));
+  --hand-h:calc(var(--hand-w) / var(--hero-ratio));
+  --gl-hand-strip-h:calc(var(--hand-h) * .85 + 7px);
+  /* F36: Mana faces are 56% of the Hero. Preserve the existing Pool width;
+     reserve vertical padding, borders and a small clearance independently. */
+  --gl-mana-hero-ratio:.56;
+  --mana-card-w:calc(var(--hero-w) * var(--gl-mana-hero-ratio));
+  --mana-card-h:calc(var(--mana-card-w) / var(--hero-ratio));
+  --mana-pool-h:calc(var(--mana-card-h) + 8 * var(--gl-field-unit) + 2px);
+  --opponent-identity-edge:calc(5 * var(--gl-field-unit));
+  --player-identity-edge:calc(2 * var(--gl-field-unit));
   --hover-preview-w:259px;
   --hover-preview-h:362px;
   --hero-hover-preview-w:248px;
   --hero-hover-preview-h:347px;
-  --attach-w:calc(var(--hero-layout-w) * .70);
-  --attach-h:calc(var(--hero-layout-h) * .70);
+  /* F26: Attachment equals the normal Hand face, independent of transient Hand density. */
+  --attach-w:var(--gl-normal-hand-w,var(--hand-w));
+  --attach-h:calc(var(--attach-w) / var(--hero-ratio));
   --zone-w:calc(var(--std-w) / .90);
-  --zone-h:calc(var(--std-h) + 8px);
-  --rail-gap:4px;
+  --zone-h:calc(var(--std-h) + 8 * var(--gl-field-unit));
+  --rail-gap:calc(4 * var(--gl-field-unit));
+  /* F34/F35: minor optional rail refinements use existing clearance, not the Hero/Mana budget. */
+  --gl-deck-grow:0px;
+  --gl-token-grow:0px;
+  --gl-deck-zone-w:calc(var(--zone-w) + 2 * var(--gl-deck-grow));
+  --gl-deck-zone-h:calc(var(--zone-h) + 2 * var(--gl-deck-grow));
+  --gl-deck-face-w:calc(var(--std-w) + 2 * var(--gl-deck-grow) * var(--hero-ratio));
+  --gl-deck-face-h:calc(var(--std-h) + 2 * var(--gl-deck-grow));
+  --gl-deck-rail-gap:calc(var(--rail-gap) - 2 * var(--gl-deck-grow));
+  --gl-token-size:calc(28 * var(--gl-field-unit) + var(--gl-token-grow));
   --gold:#f3cf58;--gold2:#9d7b1d;--text:#f2f6fb;--muted:#8ca0b5;
 }
 @media(max-height:820px){:root{--hero-base-w:clamp(77px,6.75vw,98px)}}
@@ -41,12 +63,12 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111c;col
 body{background-image:linear-gradient(rgba(3,10,18,.30),rgba(3,10,18,.30)),url('/assets/ui/Background.png');background-size:cover;background-position:center}
 button{font:inherit}
 .app{width:100vw;height:100vh;display:grid;grid-template-columns:85vw 15vw;overflow:hidden}
-.battlefield{position:relative;height:100vh;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr) 39px minmax(0,1fr) auto;overflow:hidden;border-right:1px solid rgba(244,211,94,.20);padding:0 8px}
+.battlefield{position:relative;height:100vh;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr) 41px minmax(0,1fr) auto;overflow:hidden;border-right:1px solid rgba(244,211,94,.20);padding:0 calc(8 * var(--gl-field-unit))}
 
 /* Hands: default 85% visible. */
-.hand{position:relative;display:flex;justify-content:center;overflow:hidden;min-height:calc(var(--hand-h) * .85 + 7px);z-index:40}
+.hand{position:relative;display:flex;justify-content:center;overflow:hidden;min-height:var(--gl-hand-strip-h);z-index:40}
 .hand.top{align-items:flex-start;overflow:visible}.hand.bottom{align-items:flex-end}
-.hand-track{height:calc(var(--hand-h) * .85 + 7px);display:flex;justify-content:center;align-items:flex-end;gap:0;overflow:visible;min-width:0;padding:0 10px}
+.hand-track{height:var(--gl-hand-strip-h);display:flex;justify-content:center;align-items:flex-end;gap:0;overflow:visible;min-width:0;padding:0 10px}
 .hand.top .hand-track{align-items:flex-start}
 .hand.top .hand-track{transform:translateX(var(--opponent-hand-align-shift,0px))}
 .hand-card{position:relative;width:var(--hand-w);height:var(--hand-h);flex:0 0 var(--hand-w);margin-left:-5px;filter:drop-shadow(0 5px 8px rgba(0,0,0,.55));transition:.14s ease;z-index:1}
@@ -116,15 +138,15 @@ button{font:inherit}
 .action-feedback.show{opacity:1}
 
 /* Main field: order preserved. Hero background itself is deliberately shorter. */
-.field-row{position:relative;min-height:0;display:grid;grid-template-columns:calc(var(--zone-w) + 7px) minmax(0,1fr) calc(var(--zone-w) + 7px);gap:7px;padding:2px 0;overflow:visible}
-.player-field{padding-top:2px}.opponent-field{padding-bottom:2px}
-.rail-pair{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:var(--rail-gap);position:relative;z-index:10}
-.zone{position:relative;width:var(--zone-w);height:var(--zone-h);border:1px solid rgba(244,211,94,.28);border-radius:8px;background:linear-gradient(180deg,rgba(9,19,30,.92),rgba(4,10,17,.96));display:flex;align-items:flex-start;justify-content:center;padding-top:3px;padding-bottom:3px;overflow:visible;box-shadow:inset 0 0 0 1px rgba(255,255,255,.015)}
-.zone img{width:var(--std-w);height:var(--std-h);flex:0 0 auto;object-fit:cover;border-radius:5px;box-shadow:0 4px 10px rgba(0,0,0,.52)}
-.zone.empty:before{content:"";width:var(--std-w);height:var(--std-h);flex:0 0 auto;border:1px dashed rgba(118,149,177,.48);border-radius:5px}
+.field-row{position:relative;min-height:0;display:grid;grid-template-columns:calc(var(--zone-w) + 7 * var(--gl-field-unit)) minmax(0,1fr) calc(var(--zone-w) + 7 * var(--gl-field-unit));gap:calc(7 * var(--gl-field-unit));padding:calc(2 * var(--gl-field-unit)) 0;overflow:visible}
+.player-field{padding-top:calc(2 * var(--gl-field-unit))}.opponent-field{padding-bottom:calc(2 * var(--gl-field-unit))}
+.rail-pair{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:var(--gl-deck-rail-gap);position:relative;z-index:10}
+.zone{position:relative;width:var(--gl-deck-zone-w);height:var(--gl-deck-zone-h);border:1px solid rgba(244,211,94,.28);border-radius:8px;background:linear-gradient(180deg,rgba(9,19,30,.92),rgba(4,10,17,.96));display:flex;align-items:flex-start;justify-content:center;padding-top:calc(3 * var(--gl-field-unit));padding-bottom:calc(3 * var(--gl-field-unit));overflow:visible;box-shadow:inset 0 0 0 1px rgba(255,255,255,.015)}
+.zone img{width:var(--gl-deck-face-w);height:var(--gl-deck-face-h);flex:0 0 auto;object-fit:cover;border-radius:5px;box-shadow:0 4px 10px rgba(0,0,0,.52)}
+.zone.empty:before{content:"";width:var(--gl-deck-face-w);height:var(--gl-deck-face-h);flex:0 0 auto;border:1px dashed rgba(118,149,177,.48);border-radius:5px}
 .zone-label{position:absolute;left:2px;right:2px;bottom:1px;z-index:4;padding:0 2px;border-radius:0;background:transparent;font-size:6.6px;line-height:.90;font-weight:950;text-align:center;white-space:normal;overflow:visible;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
 .count{position:absolute;right:-4px;top:-4px;z-index:5;min-width:20px;height:20px;padding:0 4px;border-radius:999px;display:grid;place-items:center;background:#07131f;border:1px solid var(--gold);color:#ffe16b;font-size:9px;font-weight:900}
-.hero-grid{min-width:0;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;align-items:center}
+.hero-grid{min-width:0;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(7 * var(--gl-field-unit));align-items:center}
 .opponent-field .hero-grid{align-items:end}.opponent-field>.rail-pair{justify-content:flex-end}
 .player-field .hero-grid{align-items:start}.player-field>.rail-pair{justify-content:flex-start}
 /* v20 opponent-only geometry fix: on short viewports the opponent rail content used
@@ -156,7 +178,7 @@ button{font:inherit}
 .phase-turn{flex:0 0 150px;min-width:0;display:flex;align-items:center;align-self:stretch}
 .turn{font-size:10px;font-weight:950;line-height:1.05}.turn small{display:block;margin-top:2px;color:#aebdca;font-size:7px;font-weight:500}
 .phase-track{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:space-around;gap:10px;padding:0 26px}
-.phase-label{display:block;padding:0;border:0;background:none;color:#697785;font-size:7.4px;font-weight:850;letter-spacing:.025em;line-height:1;white-space:nowrap;text-align:center;cursor:default;user-select:none}
+.phase-label{display:block;padding:0;border:0;background:none;color:#697785;font-size:9.4px;font-weight:850;letter-spacing:.025em;line-height:1;white-space:nowrap;text-align:center;cursor:default;user-select:none}
 .phase-label.active{color:#efcb5f;font-weight:950;text-shadow:0 0 7px rgba(239,203,95,.12)}
 .phase-actions{flex:0 0 auto;display:flex;align-items:center;gap:8px}
 .phase-action{width:auto;min-width:0;height:27px;padding:0 12px;border:1px solid #9b8030;border-radius:7px;background:rgba(9,19,28,.36);color:#ffe47a;font-size:7.4px;font-weight:950;letter-spacing:.025em;line-height:1;white-space:nowrap;box-shadow:none}
@@ -165,14 +187,14 @@ button{font:inherit}
 .phase-action.cancel-mode{border-color:#9a4149;background:rgba(56,14,19,.72);color:#ffc0c6}
 
 /* Bottom HUD holds only the centered hand; resource pools are anchored to their battlefield rail so deck -> deck -> pool gaps stay equal. */
-.bottom-hud{position:relative;min-height:calc(var(--hand-h) * .85 + 7px);overflow:visible;z-index:60}
+.bottom-hud{position:relative;min-height:var(--gl-hand-strip-h);overflow:visible;z-index:60;pointer-events:none}
 .bottom-hud .hand{height:100%;min-height:inherit;position:absolute;inset:0;pointer-events:none;overflow:visible;justify-content:center}
 .bottom-hud .hand-track{pointer-events:auto}
-.mana-pool{position:absolute;width:21.5%;height:var(--zone-h);border:1px solid rgba(244,211,94,.28);border-radius:8px;background:linear-gradient(180deg,rgba(9,19,30,.92),rgba(4,10,17,.96));box-shadow:inset 0 0 0 1px rgba(255,255,255,.015);display:flex;align-items:center;padding:3px 6px;z-index:65;overflow:visible}
-.player-mana-pool{left:4px;top:calc(2px + (var(--zone-h) * 2) + (var(--rail-gap) * 2))}
-.opponent-mana-pool{right:4px;bottom:calc(2px + (var(--zone-h) * 2) + (var(--rail-gap) * 2))}
+.mana-pool{position:absolute;width:21.5%;height:var(--mana-pool-h);border:1px solid rgba(244,211,94,.28);border-radius:8px;background:linear-gradient(180deg,rgba(9,19,30,.92),rgba(4,10,17,.96));box-shadow:inset 0 0 0 1px rgba(255,255,255,.015);display:flex;align-items:center;padding:calc(3 * var(--gl-field-unit)) calc(6 * var(--gl-field-unit));z-index:65;overflow:visible}
+.player-mana-pool{left:calc(4 * var(--gl-field-unit));bottom:calc(var(--player-identity-edge) - var(--gl-hand-strip-h))}
+.opponent-mana-pool{right:calc(4 * var(--gl-field-unit));top:calc(var(--opponent-identity-edge) - var(--gl-hand-strip-h))}
 .mana-pool .count{right:-4px;top:-4px}
-.mana-cards{position:relative;height:100%;width:100%;min-width:0;overflow:hidden;padding-left:2px;padding-right:2px}.mana-card{position:absolute;top:50%;left:2px;width:var(--std-w);height:var(--std-h);margin:0;transform:translateY(-50%);filter:drop-shadow(0 3px 5px rgba(0,0,0,.55));transition:left .14s ease}.mana-card img{width:100%;height:100%;object-fit:cover;border-radius:4px;border:1px solid rgba(255,255,255,.15)}
+.mana-cards{position:relative;height:100%;width:100%;min-width:0;overflow:hidden;padding-left:2px;padding-right:2px}.mana-card{position:absolute;top:50%;left:2px;width:var(--mana-card-w);height:var(--mana-card-h);margin:0;transform:translateY(-50%);filter:drop-shadow(0 3px 5px rgba(0,0,0,.55));transition:left .14s ease}.mana-card img{width:100%;height:100%;object-fit:cover;border-radius:4px;border:1px solid rgba(255,255,255,.15)}
 .mana-controls{position:absolute;left:calc(21.5% + 12px);top:calc(2px + (var(--zone-h) * 2) + (var(--rail-gap) * 2) + (var(--zone-h) - 49px)/2);display:flex;flex-direction:column;gap:5px;z-index:85}.mana-controls button{width:27px;height:22px;border:1px solid #315b7f;border-radius:5px;background:#0a2238;color:#dff0ff;font-size:12px;font-weight:900;line-height:1;box-shadow:0 3px 8px rgba(0,0,0,.45)}
 /* v30 Option 1: extend only the PLAYER Mana Pool to the right edge of HERO LEFT.
    Width is synced in JS so it stays aligned across responsive 5% scale steps. */
@@ -182,11 +204,11 @@ button{font:inherit}
 /* Racial Tokens are part of both mirrored battlefield rails. */
 .player-right-rail{justify-content:flex-start;padding-top:0;overflow:visible}
 .opponent-left-rail{justify-content:flex-end;padding-bottom:0;overflow:visible}
-.racial-row{width:var(--zone-w);display:flex;justify-content:center;gap:5px;flex:0 0 auto}
+.racial-row{width:var(--gl-deck-zone-w);display:flex;justify-content:center;gap:calc(5 * var(--gl-field-unit));flex:0 0 auto}
 /* Keep the normal 4px deck-to-deck rhythm, but give Main Deck -> Racial Token 8px. */
-.player-right-rail .racial-row{margin-top:4px}
-.opponent-left-rail .racial-row{margin-bottom:4px}
-.racial-token{width:28px;height:28px;border-radius:50%;border:1px solid rgba(244,211,94,.55);background:#15120a;box-shadow:0 3px 7px rgba(0,0,0,.5);object-fit:cover}
+.player-right-rail .racial-row{margin-top:calc(4 * var(--gl-field-unit))}
+.opponent-left-rail .racial-row{margin-bottom:calc(4 * var(--gl-field-unit))}
+.racial-token{width:var(--gl-token-size);height:var(--gl-token-size);border-radius:50%;border:1px solid rgba(244,211,94,.55);background:#15120a;box-shadow:0 3px 7px rgba(0,0,0,.5);object-fit:cover}
 
 .cancel-action{position:absolute;display:none;width:66px;height:24px;padding:0 8px;border:1px solid #8b4249;border-radius:6px;background:rgba(38,13,17,.94);color:#ffbbc1;font-size:7px;font-weight:950;letter-spacing:.035em;line-height:1;z-index:98;box-shadow:0 4px 10px rgba(0,0,0,.42);cursor:pointer}
 .cancel-action.is-visible{display:block}
@@ -295,7 +317,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
 .opponent-field .zone>.count,.opponent-field .opponent-mana-pool>.count{left:-4px;right:auto;top:auto;bottom:-4px}
 </style>
 
-<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=20261202-step2">
+<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=20261203-p50-p58">
 <link rel="stylesheet" href="runtime/pvp-mobile-landscape-fix.css?v=gl-s0-pvp-rc44-r40-r40-20261129-v9&amp;ui=20261120-preview&amp;mobile=20261120-v2">
 <link rel="stylesheet" href="runtime/pvp-image-stability.css?v=20261120-smooth-1">
 <link rel="stylesheet" href="runtime/pvp-mobile-all5.css?v=20261124-pvp-all5-v1">
@@ -306,7 +328,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
 <link rel="stylesheet" href="runtime/pvp-vsai-followup-20261125.css?v=20261202-rc45-p44">
 <link rel="stylesheet" href="runtime/pvp-vsai-rc43-ui.css?v=pvp-rc44-ui-20261126">
 <link rel="stylesheet" href="shared-ui/combat-feedback.css?v=rc44">
-<link rel="stylesheet" href="shared-ui/pvp-touchscreen-layout.css?v=20261202-rc45-p44&amp;update=p45-p49-20261203">
+<link rel="stylesheet" href="shared-ui/pvp-touchscreen-layout.css?v=20261202-rc45-p44&amp;update=p50-p58-20261203">
 <link rel="stylesheet" href="shared-ui/pvp-touch-hand-drag.css?v=20261202-step2">
 </head>
 <body>
@@ -411,8 +433,53 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
     root.style.setProperty('--logical-w',logicalW+'px');
     root.style.setProperty('--logical-h',logicalH+'px');
     root.style.setProperty('--logical-sidebar-w',(logicalW*.15)+'px');
-    root.style.setProperty('--hero-base-w-logical',(logicalW*.0675)+'px');
     root.dataset.uiScale=String(Math.round(scale*100));
+  }
+  // F26: one card-family scale from the complete two-sided field
+  // footprint and lane width. Hand density is fitted to its measured corridor
+  // separately; crowded Hands must not shrink Heroes or resource cards.
+  // Both orientations use the same logical units; apply the stage transform once.
+  function publishBattlefield(logicalW,logicalH,touch,phaseH,scale){
+    const ratio=5/7, heroPerBase=1.32;
+    const handRatio=Number(getComputedStyle(root).getPropertyValue('--gl-hand-hero-ratio'))||.68;
+    const handPerBase=heroPerBase*handRatio;
+    const fieldW=logicalW*(touch?1:.85);
+    const lanePerBase=2*(.65/ratio+8/108)+4/108;
+    // 85% visible hand, plus the field action row. Raised cards may still
+    // temporarily cover their own lower lane, as in the existing interaction.
+    // Use the existing action reserve more efficiently; the larger face and
+    // action button share that reserve, instead of shrinking Hero/Mana.
+    const manaRatio=Number(getComputedStyle(root).getPropertyValue('--gl-mana-hero-ratio'))||.56;
+    const stripPerBase=Math.max(handPerBase/ratio*.85+(touch?21.75:24.25)/108,
+      .65/ratio+(10+5+8)/108+(touch?2/scale/108:0),
+      heroPerBase*manaRatio/ratio+(8+5+2)/108);
+    const heightFit=(logicalH-phaseH)/(2*(lanePerBase+stripPerBase+4/108));
+    // Keep sufficient horizontal space for Hero/Attachment/EXP and both
+    // deck rails. Hand count and identity length do not constrain this scale.
+    const heroLaneFit=(fieldW-24)/(3*2.45+2*(.65/.9+7/108)+2*7/108);
+    const base=Math.max(1,Math.floor(Math.min(heightFit,heroLaneFit)*100)/100);
+    const unit=base/108;
+    root.style.setProperty('--hero-base-w-logical',base+'px');
+    root.style.setProperty('--gl-field-scale',String(unit));
+    root.style.setProperty('--gl-field-unit',unit+'px');
+    root.style.setProperty('--gl-normal-hand-w',base*handPerBase+'px');
+    // F34: 1.25 field units per frame edge, consuming part of the existing
+    // 4-unit rail gap, while retaining a 1.5-unit gap and 0.75-unit phase clearance.
+    // F35: modest token enlargement, within the reserved outer rail. Both
+    // refinements are optional where screen clearance is too small to benefit.
+    const railSpace=(fieldW-24)-3*2.45*base-2*(.65/.9+7/108)*base-2*7*unit;
+    const phaseClearance=2*unit;
+    const stripRoom=(logicalH-phaseH)/2-base*lanePerBase-4*unit;
+    const phone=window.GL_PLATFORM.isPhone();
+    const smallPhone=phone&&unit*scale<.85;
+    const deckGrow=!smallPhone&&phaseClearance*scale>=1.5&&railSpace>=-.1?1.25*unit:0;
+    // Two tokens plus their gap must stay within the existing rail width, and
+    // the enlarged row must fit between the outer deck edge and identity edge.
+    const tokenGrow=!smallPhone&&stripRoom>=79*unit&&2*31*unit+5*unit<=base*.65/.9?3*unit:0;
+    root.style.setProperty('--gl-deck-grow',deckGrow+'px');
+    root.style.setProperty('--gl-token-grow',tokenGrow+'px');
+    root.style.setProperty('--gl-hand-strip-h',Math.max(base*stripPerBase,(logicalH-phaseH)/2-base*lanePerBase-4*unit)+'px');
+    root.style.setProperty('--gl-hero-ui-scale',String(touch?unit*(1.32/1.14):unit));
   }
   function refreshDependentGeometry(){
     requestAnimationFrame(()=>{
@@ -440,12 +507,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
       // PvP transforms the BODY so all server-driven portal overlays share it.
       const stageW=portrait?cssH:cssW,stageH=portrait?cssW:cssH;
       const scale=Math.min(stageW/REF_W,stageH/REF_H);
-      const logicalW=stageW/scale,logicalH=stageH/scale,phaseH=46.8;
-      const standardBase=108,cardRatio=5/7,zonePerBase=.65/cardRatio,handPerBase=(.90*.85)/cardRatio;
-      const laneFit=(logicalH-phaseH-66)/(2*handPerBase+4*zonePerBase);
-      const manaFit=((logicalH-phaseH)/2-40)/(3*zonePerBase);
-      const mobileBaseW=Math.max(1,
-        Math.floor(Math.min(standardBase*1.34,laneFit,manaFit,Math.max(1,(logicalW-60)/10.5))*10)/10);
+      const logicalW=stageW/scale,logicalH=stageH/scale,phaseH=48.8;
       root.style.setProperty('--gl-stage-logical-w',logicalW+'px');
       root.style.setProperty('--gl-stage-logical-h',logicalH+'px');
       root.style.setProperty('--gl-stage-phase-height',phaseH+'px');
@@ -455,8 +517,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
         ?`translate(${vp.x+cssW}px,${vp.y}px) rotate(90deg) scale(${scale})`
         :`translate(${vp.x}px,${vp.y}px) scale(${scale})`);
       publish(scale,logicalW,logicalH);
-      root.style.setProperty('--hero-base-w-logical',mobileBaseW+'px');
-      root.style.setProperty('--gl-hero-ui-scale',String(mobileBaseW/standardBase*(1.32/1.14)));
+      publishBattlefield(logicalW,logicalH,true,phaseH,scale);
       root.style.setProperty('--gl-phone-sidebar-w',Math.min(logicalW*.34,Math.max(330,logicalW*.18))+'px');
       root.style.setProperty('--gl-phone-edge-inset',(2/scale)+'px');
       root.style.setProperty('--gl-phone-ability-copy',Math.max(22,14/scale)+'px');
@@ -475,7 +536,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
     const scale=Math.min(cssW/REF_W,cssH/REF_H);
     const lw=cssW/scale,lh=cssH/scale;
     publish(scale,lw,lh);
-    root.style.setProperty('--hero-base-w-logical',Math.min(lw*.0675,lh*(108/747))+'px');
+    publishBattlefield(lw,lh,false,41,scale);
     refreshDependentGeometry();
   }
   // Portrait phones rotate the ENTIRE live game, not just .app: this keeps
@@ -526,7 +587,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
   <script src="shared-app/db158-card-review.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
 <script src="runtime/season0-generated/rc44-main-deck-r40-active.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
 <script src="runtime/season0-generated/rc44-card-review-current.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
-  <script src="engine/shared-app/app.bundle.js?v=20261202-rc45-p44&amp;update=p45-p49-20261203"></script>
+  <script src="engine/shared-app/app.bundle.js?v=20261203-p50-p58"></script>
   <script src="runtime/adapters/authority-adapter.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
   <script src="runtime/adapters/pvp-adapter.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
   <script src="../build-meta.js?v=gl-s0-pvp-rc44-r40-r40-20261129-v9"></script>
@@ -535,7 +596,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
   <script src="runtime/pvp-card-thumbnails.js?v=20261129-rc44-v9"></script>
   <script src="runtime/pvp-artwork-loader.js?v=20261125-ui-sync1"></script>
   <script src="shared-ui/pvp-mobile-preview-hold.js?v=20261202-rc45-p44"></script>
-  <script src="shared-app/app-runtime.js?v=20261202-rc45-p44&amp;update=p45-p49-20261203"></script>
+  <script src="shared-app/app-runtime.js?v=20261203-p50-p58&amp;update=p50-p58-20261203"></script>
   <script src="shared-ui/pvp-hand-drop-bridge.js?v=20261202-rc45"></script>
   <script src="shared-ui/pvp-touch-hand-drag.js?v=20261202-rc45"></script>
   <script src="shared-ui/pvp-mobile-card-list-scroll.js?v=20261126-rc43-collection-scroll"></script>
