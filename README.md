@@ -1,7 +1,7 @@
 # Grandis Legacy — Season 0 PvP Standalone
 
-**Status:** RC45 — Local QA Candidate. Production stability requires deployment acceptance.  
-**Standalone UI donor reference:** **VS AI RC45 Standalone** (presentation reference; existing PvP gameplay baseline retained). Card data targets Main Deck R4.0 / Legacy R4.0 and Rulebook v3.6.  
+**Status:** RC46 P59–P68 — Local QA Candidate. Production stability requires deployment acceptance.  
+**Standalone UI donor reference:** **VS AI RC46 Standalone (v2)** (gameplay and presentation reference; PvP network authority retained). Card data targets Main Deck R4.0 / Legacy R4.0 and Rulebook v3.7.  
 **Network ownership:** Independent PvP server-authoritative multiplayer. It must not be overwritten by VS AI integration.
 
 ## What this repository contains

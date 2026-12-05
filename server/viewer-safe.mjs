@@ -82,6 +82,7 @@ const safeEvent = (event) => {
     if(typeof event.effect_card_id==='string'&&/^S0-[A-Z0-9]+-[A-Z0-9]+$/.test(event.effect_card_id))out.effect_card_id=event.effect_card_id;
     if(typeof event.effect_action_id==='string'&&/^pvp_(PLAYER|AI)_/.test(event.effect_action_id))out.effect_action_id=publicScalar(event.effect_action_id,120);
     out.removed_count=Math.max(0,Math.min(12,Math.trunc(Number(event.removed_count)||0)));
+    out.mana_debt_added=Math.max(0,Math.trunc(Number(event.mana_debt_added)||0));
     out.shard_details=String(event.shard_details||'').slice(0,220);
     out.loss_kind=event.source_side==='PLAYER'?'ABILITY_SPEND':'OPPONENT_REMOVE';
     out.removed_shards=(Array.isArray(event.removed_shards)?event.removed_shards:[]).slice(0,12).map(sh=>({
@@ -404,13 +405,14 @@ function currentPublicAttackContext(st){
   if(a.kind==='incoming_attack'&&!publicCardId(a.card_id))return null;
   return {kind:a.kind,...(a.kind==='incoming_attack'?{card_id:a.card_id}:{}),source_side:a.source_side,source_lane:a.source_lane,target_side:a.target_side,target_lane:a.target_lane};
 }
-/** Opaque shuffled choice list: neither UID, kind, class nor pool order may escape. */
+/** Revision-bound handles for the losing seat's own Color Mana. Physical UID and deck order never escape. */
 export function makeBlindChoices(st, revision, secret, seat) {
   const p = st?.pending;
-  if (!p || p.type !== 'opponent_mana_selection' || ownerOf(p) !== 'PLAYER') return new Map();
+  if (!p || p.type !== 'opponent_mana_selection' || ownerOf(p) !== 'PLAYER' || p.target_side !== 'PLAYER') return new Map();
   // The server owns and resolves the selected physical card. Never use this array's
   // order as the visible opponent pool's order.
   const source = Array.isArray(p.candidates) ? p.candidates : [];
+  if (source.some(c=>!st.playerManaPoolCards?.some(sh=>sh.uid===c.uid&&sh.kind==='CLASS'))) return new Map();
   const keyed = source.map((cand,index) => ({index, key:createHmac('sha256',secret).update(`order|${seat}|${revision}|${cand.uid}`).digest('hex'), handle:createHmac('sha256',secret).update(`choice|${seat}|${revision}|${cand.uid}`).digest('hex').slice(0,32)}));
   keyed.sort((a,b) => a.key.localeCompare(b.key));
   return new Map(keyed.map(x=>[x.handle,x.index]));
@@ -451,7 +453,7 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   }
   // RC38 visible Mana Pool: Mana Shard faces (Regular / Color Class) are public
   // while the canonical physical UID and private Mana Deck order are NOT.
-  // Blind Mana selection remains server-owned and randomly mapped by handle.
+  // Own Color Mana loss selection is server-authorized and mapped by revision-bound handle.
   st.aiManaPoolCards = (st.aiManaPoolCards || []).map((sh,i)=>({
     uid:`PVP-OPPONENT-PUBLIC-${i}`,
     kind:sh?.kind==='CLASS'?'CLASS':'MANA',
@@ -502,9 +504,17 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   if (st.pending?.type === 'opponent_mana_selection' && ownerOf(st.pending) === 'PLAYER') {
     const choices = makeBlindChoices(raw.appState, revision, secret, seat);
     const sel = new Set((rawPending.selected_indices||[]).map(Number));
-    st.pending.candidates = [...choices.keys()].map(choice_handle=>({uid:choice_handle,choice_handle}));
-    st.pending.selected_indices = [...choices.values()].map((index,visible)=>sel.has(index)?visible:-1).filter(i=>i>=0);
-    st.pending.pvp_pool_revision = revision;
+    // RC46: the losing player owns the visible Color Mana choice. Do not
+    // expose the acting player's canonical action, continuation, or private costs.
+    st.pending = {type:'opponent_mana_selection',decision_side:'PLAYER',target_side:'PLAYER',
+      side:'AI',title:'Discard Color Mana',commit_stage:'committed',
+      required_count:Number(rawPending.required_count),requested_count:Number(rawPending.requested_count),
+      mode:rawPending.mode==='REMOVE_AND_GAIN_OWN'?'REMOVE_AND_GAIN_OWN':'REMOVE_ONLY',
+      candidates:[...choices].map(([choice_handle,index])=>{
+        const sh=raw.appState.playerManaPoolCards.find(x=>x.uid===rawPending.candidates[index].uid);
+        return {uid:choice_handle,choice_handle,kind:'CLASS',class_name:String(sh.class_name||'')};
+      }),selected_indices:[...choices.values()].map((index,visible)=>sel.has(index)?visible:-1).filter(i=>i>=0),
+      pvp_pool_revision:revision};
   }
   // No client may rely on, inspect, or import canonical hidden information.
   board.pvpPrivateStateMasked = true;
@@ -535,7 +545,11 @@ export function assertViewerSafeBoard(view) {
   if((st.aiManaPoolCards||[]).some(c=>!/^PVP-OPPONENT-PUBLIC-\d+$/.test(String(c.uid||''))||c.hidden!==false||!['MANA','CLASS'].includes(c.kind)||(c.kind==='MANA'&&c.class_name)))throw new Error('Opponent Mana view invalid or physical UID leaked.');
   for(const k of ['playerManaDeck','aiManaDeck']) if ((st[k]||[]).some(c=>c?.hidden!==true)) throw new Error('Mana Deck order leaked.');
   if(st.pending?.private_masked && Object.keys(st.pending).some(k=>!['type','decision_side','private_masked'].includes(k)))throw new Error('Private pending leaked.');
-  if(st.pending?.type==='opponent_mana_selection'&&st.pending.candidates?.some(c=>!c.choice_handle||c.uid!==c.choice_handle||c.kind||c.class_name))throw new Error('Opponent Shard choice leaked.');
+  if(st.pending?.type==='opponent_mana_selection'&&!st.pending.private_masked){
+    const p=st.pending,allowed=['type','decision_side','target_side','side','title','commit_stage','required_count','requested_count','mode','candidates','selected_indices','pvp_pool_revision'];
+    if(p.decision_side!=='PLAYER'||p.target_side!=='PLAYER'||p.side!=='AI'||Object.keys(p).some(k=>!allowed.includes(k))||
+      p.candidates?.some(c=>!c.choice_handle||c.uid!==c.choice_handle||c.kind!=='CLASS'||!['Warrior','Mage','Cleric','Thief','Archer'].includes(c.class_name)||Object.keys(c).some(k=>!['uid','choice_handle','kind','class_name'].includes(k))))throw new Error('Unsafe Color Mana choice.');
+  }
   if(st.pending?.type==='opponent_hand_choice'&&!st.pending.reveal_cards&&st.pending.candidates?.some(c=>c.card_id!==HIDDEN))throw new Error('Opponent Hand blind choice leaked.');
   for(const side of ['PLAYER','AI'])for(const e of st.pvpActionEventsBySide?.[side]||[]){
     if(!publicCardId(e.card_id)||e.source_side!==side||Object.hasOwn(e,'privateHand')||Object.hasOwn(e,'privateDeck'))

@@ -25,9 +25,9 @@ const BASE=path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC=path.join(BASE,'public');
 const PORT=Number(process.env.PORT||3000);
 const HOST=String(process.env.HOST||'0.0.0.0').trim()||'0.0.0.0';
-const VERSION='S0-RC44-PVP-V9';
-const BUILD_ID='gl-s0-pvp-rc44-r40-r40-20261129-v9';
-const BUILD_LABEL=`Grandis Legacy PvP · Season 0 RC44 · Main R4.0 / Legacy R4.0 · Rulebook v3.6 · Network RC6 Stage 2 · Local QA Candidate`;
+const VERSION='S0-RC46-PVP-P59-P68';
+const BUILD_ID='gl-s0-pvp-rc46-r40-r40-20261206-p68';
+const BUILD_LABEL=`Grandis Legacy PvP · Season 0 RC46 · Main R4.0 / Legacy R4.0 · Rulebook v3.7 · Network RC6 Stage 2 · Local QA Candidate`;
 const AUTHORITY_BUNDLE_SHA256=createHash('sha256').update(readFileSync(path.join(PUBLIC,'battle/engine/shared-app/app.bundle.js'))).digest('hex');
 // Parse the approved Season 0 RC42 engine BEFORE the server accepts players. This
 // removes script reads + JS compilation from the synchronous START MATCH path.
@@ -250,20 +250,20 @@ class Season0BattleAuthority {
     // No direct unblinded numeric candidate indices via the network. The
     // only supported commit path is the revision-bound opaque handle packet.
     if(['selectOpponentManaChoice','commitOpponentManaSelection','commitExactOpponentManaSelectionIndices'].includes(name))
-      throw new Error('Blind Mana choice must use the protected commit.');
+      throw new Error('Color Mana choice must use the protected commit.');
     if(name==='commitExactOpponentManaSelection'){
       const payload=args?.[0];
       if(!payload||!Array.isArray(args)||args.length!==1||
           !Number.isInteger(payload.revision)||payload.revision!==this.revision)
-        throw new Error('Stale blind Mana selection.');
+        throw new Error('Stale Color Mana selection.');
       const local=this.engine._viewForMaskingOnly(seat).appState;
       const pending=local?.pending,choiceMap=makeBlindChoices(local,this.revision,BLIND_SECRET,seat);
       const handles=payload.handles,need=Math.min(Number(pending?.required_count||1),choiceMap.size);
-      if(pending?.type!=='opponent_mana_selection'||pending.decision_side!=='PLAYER'||
+      if(pending?.type!=='opponent_mana_selection'||pending.decision_side!=='PLAYER'||pending.target_side!=='PLAYER'||
           !Array.isArray(handles)||need<1||need>12||handles.length!==need||
           new Set(handles).size!==need||
           handles.some(h=>typeof h!=='string'||!choiceMap.has(h)))
-        throw new Error('Invalid or expired blind Mana selection.');
+        throw new Error('Invalid or expired Color Mana selection.');
       // Only server-owned opaque handles are accepted, never a physical UID.
       // The engine validates and commits the complete selection as ONE revision.
       const indices=handles.map(h=>choiceMap.get(h));
@@ -272,7 +272,7 @@ class Season0BattleAuthority {
     if(name==='selectOpponentManaChoiceHandle'){
       const map=makeBlindChoices(this.engine._viewForMaskingOnly(seat).appState,this.revision,BLIND_SECRET,seat);
       const index=map.get(String(args?.[0]||''));
-      if(!Number.isInteger(index)||Number(args?.[1])!==this.revision)throw new Error('Stale blind Mana choice.');
+      if(!Number.isInteger(index)||Number(args?.[1])!==this.revision)throw new Error('Stale Color Mana choice.');
       return this.engine.applyIntent(seat,'selectOpponentManaChoice',[index]);
     }
     return this.engine.applyIntent(seat,name,args);

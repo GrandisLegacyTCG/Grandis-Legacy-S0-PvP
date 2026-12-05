@@ -347,7 +347,7 @@ Different clocks have different meanings. Define and test them separately:
 |---|---|---|---|
 | Own revealed Hand identities | As rules permit | Hidden unless made public by rule | Only permitted public information |
 | Hidden Main Deck identity/order | Hidden unless rule reveals | Hidden | Hidden |
-| Blind opponent Mana Shards | Safe choices/opaque handles as permitted, **not** true hidden identity | Viewer-safe only | Hidden |
+| Own Color Mana selection | Own Color faces and revision-bound opaque handles; no opponent choice identity | Viewer-safe only | Hidden |
 | Pending choice legal details | Decision owner sees authorized options | Only public pending type/progress | Public status only |
 | Public Card Played, committed Search/Return | Revealed exactly when rule permits | Same public committed event | Same public committed event |
 | Private Draw / private inspection | Only entitled seat | Hidden | Hidden |
@@ -373,7 +373,7 @@ Different clocks have different meanings. Define and test them separately:
 | NET-03 | Coin/opening stages | First-player selection, both acknowledgements, delayed/missing presentation ACK, correct opening privacy. |
 | NET-04 | Basic actions and turn progression | Both seats play/pay/advance turns; no duplicate action or stuck phase. |
 | NET-05 | Response PASS/Defense/Reaction/Counter | Both seats, initiator/defender roles swapped, nested Response, no invisible/unusable PASS. |
-| NET-06 | Direct Mana Burn/Steal | Select physical face-down choices, confirm, ACK, true Mana change and next legal action for each seat. |
+| NET-06 | Direct Mana Burn/Steal | Return Regular Mana first. If a Color choice is required, only the losing seat may select its own face-up Color Mana using revision-bound handles. Validate ACK, Mana Debt, requested Steal gain, and next legal action for both seats. |
 | NET-07 | Attack-follow-up Mana Burn/Steal | Same as above **after Attack/Response**, no invalid terminal-continuation rejection. |
 | NET-08 | Exact Mana payment | Multiple identical/value-different Shards, color matching, response payment and return order. |
 | NET-09 | Hidden Search/Discard/Return | Masked client drafts safely; server validates real deck/Hand, no false rejection or leak. |
@@ -420,7 +420,7 @@ For each accepted/rejected action, structured server logs should expose only non
 
 `roomId, matchEpoch, seat, activeSocketGeneration, actionId, expectedRevision, appliedRevision, pendingType, pendingIdHash, outcomeKind, executionMs, queueMs, wsBufferedBytes, correlationId`.
 
-Never log raw seat tokens, unmasked Hands/decks, blind Mana UIDs, full uploaded deck data or canonical state. Maintain counters for rejected stale action, duplicate replay, timeouts, reconnects, unresolved pending age, slow clients, image fallback and memory high-water mark. Inspect trends during soak tests; no telemetry may itself cause a hidden-information leak.
+Never log raw seat tokens, unmasked Hands/decks, private Mana UIDs, full uploaded deck data or canonical state. Maintain counters for rejected stale action, duplicate replay, timeouts, reconnects, unresolved pending age, slow clients, image fallback and memory high-water mark. Inspect trends during soak tests; no telemetry may itself cause a hidden-information leak.
 
 ---
 

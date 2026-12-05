@@ -1,6 +1,6 @@
 {
-  "name": "grandis-legacy-pvp-s0-rc44",
-  "version": "1.0.0-rc44-candidate.1",
+  "name": "grandis-legacy-pvp-s0-rc46",
+  "version": "1.0.0-rc46-candidate.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -24,7 +24,7 @@
   "engines": {
     "node": ">=18"
   },
-  "description": "Grandis Legacy Season 0 RC44 server-authoritative PvP, R4.0, Rulebook v3.6.",
+  "description": "Grandis Legacy Season 0 RC46 server-authoritative PvP, R4.0, Rulebook v3.7.",
   "dependencies": {
     "ws": "8.21.0"
   }

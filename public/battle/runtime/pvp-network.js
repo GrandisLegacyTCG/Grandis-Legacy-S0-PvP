@@ -172,14 +172,14 @@ function updateLocalBlindManaDraft(args){
   const visible=bridge.getSnapshot?.()?.appState?.pending;
   if(canonical?.type!=='opponent_mana_selection'||canonical.decision_side!=='PLAYER'||
       visible?.type!=='opponent_mana_selection'||visible.decision_side!=='PLAYER')
-    return {ok:false,error:'Opponent Mana choice is no longer available.'};
+    return {ok:false,error:'Color Mana choice is no longer available.'};
   const idx=Number(args?.[0]);
   if(!Number.isInteger(idx)||idx<0||idx>=canonical.candidates?.length||
-      !canonical.candidates[idx]?.choice_handle)return {ok:false,error:'Invalid blind Shard choice.'};
+      !canonical.candidates[idx]?.choice_handle)return {ok:false,error:'Invalid Color Mana choice.'};
   // The engine's toggle only edits selected_indices. It never resolves or
   // examines a physical Shard, which remains exclusively on the server.
   const result=bridge.applyServerIntent('selectOpponentManaChoice',[idx]);
-  if(!result?.ok)return {ok:false,error:String(result?.error||'Blind Shard selection failed.')};
+  if(!result?.ok)return {ok:false,error:String(result?.error||'Color Mana selection failed.')};
   // RC5 parity: the server-owned Shards and battlefield stay mounted.
   window.GL_GAME_UI?.renderBlindManaDraft?.();
   return {ok:true,local:true};
@@ -190,14 +190,14 @@ function toAtomicBlindManaChoice(name,args){
   const visible=bridge.getSnapshot?.()?.appState?.pending;
   if(canonical?.type!=='opponent_mana_selection'||canonical.decision_side!=='PLAYER'||
       visible?.type!=='opponent_mana_selection'||visible.decision_side!=='PLAYER')
-    return {error:'Opponent Mana choice is no longer available.'};
+    return {error:'Color Mana choice is no longer available.'};
   const selected=(visible.selected_indices||[]).map(Number);
   const need=Math.min(Number(canonical.required_count||1),(canonical.candidates||[]).length);
   if(!Number.isInteger(need)||need<1||selected.length!==need||new Set(selected).size!==need)
-    return {error:'Choose exactly '+need+' face-down Mana Shard(s).'};
+    return {error:'Choose exactly '+need+' Color Mana Shard(s).'};
   const handles=selected.map(i=>canonical.candidates?.[i]?.choice_handle);
   if(handles.some(x=>typeof x!=='string'||!/^[a-f0-9]{32}$/.test(x)))
-    return {error:'Blind Mana selection expired. Please choose again.'};
+    return {error:'Color Mana selection expired. Please choose again.'};
   return {name:'commitExactOpponentManaSelection',args:[{revision:state.revision,handles}]};
 }
 // Every Main Deck search is resolved by the SERVER against the real physical deck.
@@ -404,7 +404,7 @@ function dispatch(name,args=[]){
    else if(!responseOwner&&s?.turn!=='PLAYER')return {ok:false,error:'Opponent turn.'};
  }
  if(name==='selectOpponentManaChoice'){
-   const c=s?.pending?.candidates?.[Number(args?.[0])];if(!c?.choice_handle)return {ok:false,error:'Blind Mana choice unavailable.'};
+   const c=s?.pending?.candidates?.[Number(args?.[0])];if(!c?.choice_handle)return {ok:false,error:'Color Mana choice unavailable.'};
    name='selectOpponentManaChoiceHandle';args=[c.choice_handle,state.revision];
  }
  const id=state.clientId+'.s0.'+ACTION_NONCE+'.'+(++state.seq);

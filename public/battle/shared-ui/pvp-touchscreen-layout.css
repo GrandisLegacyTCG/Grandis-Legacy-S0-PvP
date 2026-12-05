@@ -386,3 +386,9 @@ html[data-gl-platform] .battlefield .zone:is([data-zone-type="Main Deck"],[data-
 html[data-gl-platform="mobile"] .battlefield .zone:is([data-zone-type="Main Deck"],[data-zone-type="Legacy Deck"],[data-zone-type="Shard Deck"])>.count{font-size:calc(15 * var(--gl-field-unit))!important;height:calc(20 * var(--gl-field-unit))!important;line-height:calc(20 * var(--gl-field-unit))!important;}
 html[data-gl-platform] .battlefield .zone[data-zone-type="Shard Deck"]>.gl-regen-counter{min-width:calc(26 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;font-size:calc(13 * var(--gl-field-unit))!important;}
 
+
+/* RC46: three-token rail and Draw-phase Mana Debt; preserve field sizing. */
+html[data-ui-scale] .battlefield .racial-row{--gl-rc46-token-fit:min(var(--gl-token-size),calc((var(--gl-deck-zone-w) - 10 * var(--gl-field-unit)) / 3));}
+html[data-ui-scale] .battlefield .racial-row .racial-token{width:var(--gl-rc46-token-fit)!important;height:var(--gl-rc46-token-fit)!important;flex:0 0 var(--gl-rc46-token-fit)!important;box-sizing:border-box;}
+.zone[data-zone-type="Shard Deck"] > .gl-mana-debt{position:absolute;z-index:36;bottom:calc(4 * var(--gl-field-unit));left:calc(4 * var(--gl-field-unit));padding:calc(2 * var(--gl-field-unit)) calc(4 * var(--gl-field-unit));border:1px solid #e0a96a;border-radius:3px;background:#291b19;color:#ffcf92;font-size:calc(11 * var(--gl-field-unit));font-weight:800;line-height:1.1;pointer-events:none;}
+.zone[data-zone-side="AI"][data-zone-type="Shard Deck"] > .gl-mana-debt{bottom:auto;left:auto;top:calc(4 * var(--gl-field-unit));right:calc(4 * var(--gl-field-unit));}

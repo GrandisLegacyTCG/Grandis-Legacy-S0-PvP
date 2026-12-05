@@ -10,8 +10,8 @@ export function isCompletedOpponentManaContinuation({pending, before, after, err
       !pending.continuation?.action || !before || !after ||
       before.pending?.type !== 'opponent_mana_selection' || after.pending != null) return false;
   const side = pending.target_side;
-  if (side !== 'PLAYER' && side !== 'AI') return false;
-  const poolKey = side === 'AI' ? 'aiManaPoolCards' : 'playerManaPoolCards';
+  if (side !== 'PLAYER') return false;
+  const poolKey = 'playerManaPoolCards';
   const source = before[poolKey], destination = after[poolKey];
   if (!Array.isArray(source) || !Array.isArray(destination)) return false;
   const count = Math.min(Number(pending.required_count || 1), pending.candidates?.length || 0);
@@ -32,7 +32,7 @@ export function isCompletedOpponentManaContinuation({pending, before, after, err
       new Set(previousUids).size !== previousUids.length ||
       new Set(nextUids).size !== nextUids.length ||
       previousUids.length - nextUids.length !== count) return false;
-  // Prove that EXACTLY the chosen physical Shards left the opponent's pool.
+  // Prove that EXACTLY the chosen physical Shards left the losing seat's own pool.
   if (!chosen.every(uid => previousUids.includes(uid) && !nextUids.includes(uid))) return false;
   if (!nextUids.every(uid => previousUids.includes(uid) && !chosen.includes(uid))) return false;
   return true;

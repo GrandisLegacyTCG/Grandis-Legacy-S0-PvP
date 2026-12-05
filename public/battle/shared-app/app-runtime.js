@@ -2025,7 +2025,7 @@ function presentPvpManaLossNotice(event){
   const ownAbility=event?.source_side==='PLAYER'&&event?.loss_kind==='ABILITY_SPEND';
   if(window.GL_APP_MODE!=='PVP'||event?.type!=='MANA_LOSS_COMMITTED'||
       event.side!=='PLAYER'||(!ownAbility&&event.source_side!=='AI')||
-      Number(event.removed_count||0)<=0)return;
+      (Number(event.removed_count||0)<=0&&!Number(event.mana_debt_added||0)))return;
   const name=event.effect_card_id?cv(event.effect_card_id)?.name||event.effect_name:event.effect_name;
   const effect=String(name||'Mana Burn').trim();
   const count=Math.max(0,Math.min(12,Number(event.removed_count)||0));
@@ -2041,7 +2041,7 @@ function presentPvpManaLossNotice(event){
   const sourceActions=st()?.pvpActionEventsBySide?.AI||[];
   const source=event.effect_action_id?sourceActions.find(x=>x.id===event.effect_action_id):null;
   const gain=source?.mana_result?.mode==='STEAL'?Math.max(0,Math.trunc(Number(source.mana_result.gained_count)||0)):0;
-  const detail='Removed '+label+'.'+(gain>0?' Gained '+gain+' Mana Shard'+(gain===1?'':'s')+'.':'');
+  const detail=(count?'Removed '+label+'.':'')+(event.mana_debt_added?' Mana Debt +'+Number(event.mana_debt_added)+'.':'')+(gain>0?' Gained '+gain+' Mana Shard'+(gain===1?'':'s')+'.':'');
   queuePresentationNotice('mana','Opponent used '+effect+'.',detail,pvpNoticeMs(2000));
 }
 function presentPvpManaLossAfterReveal(event){
@@ -2904,7 +2904,7 @@ function renderPool(host,countEl,pool,side){
     (plan?.plan?.selected_shard_uids||p.selected_shard_uids||[]).forEach(uid=>selected.add(String(uid)));
     (pool||[]).forEach(sh=>selectable.add(String(sh.uid)));
   }
-  const blindOpponent=p?.type==='opponent_mana_selection'&&pendingOwner(p)==='PLAYER'&&side===p.target_side;
+  const blindOpponent=false; // RC46 selection is face-up in the center; keep both pools public.
   const blindInCenter=blindOpponent&&centerChoiceModeFor(s)==='opponent-shard';
   const blindSelected=new Set((blindOpponent?p.selected_indices||[]:[]).map(Number));
   host.classList.toggle('gl-blind-shard-layout',!!blindOpponent&&!blindInCenter);
@@ -3432,8 +3432,8 @@ function renderCenterChoiceStage(s){
     const target=p.target_side||'AI',pool=target==='PLAYER'?(s.playerManaPoolCards||[]):s.aiManaPoolCards||[],selectedIdx=new Set((p.selected_indices||[]).map(Number)),required=Math.min(Number(p.required_count||1),(p.candidates||[]).length);
     identity='opp-shard|'+target+'|'+(p.candidates||[]).map(x=>x.uid).join('|')+'|'+required;
     sig=identity+'|'+[...selectedIdx].join(',');
-    titleText='CHOOSE OPPONENT SHARD';helperText='Choose from the face-down Shards.';statusText=selectedIdx.size+' / '+required+' SELECTED';
-    cards=(p.candidates||[]).map((c,i)=>{const sh=pool.find(x=>String(x.uid)===String(c.uid));const key=String(c.uid||i);if(selectedIdx.has(i))selectedKeys.add(key);return{key,uid:key,idx:i,front:shardArt(sh),back:'/pvp/assets/ui/back-shard.webp',faceUp:false,selected:selectedIdx.has(i),clickable:true,label:'Face-down opponent Shard'}});
+    titleText='DISCARD COLOR MANA';helperText='Choose your Color Mana to return to your Mana Deck.';statusText=selectedIdx.size+' / '+required+' SELECTED';
+    cards=(p.candidates||[]).map((c,i)=>{const sh=pool.find(x=>String(x.uid)===String(c.uid))||c;const key=String(c.uid||i);if(selectedIdx.has(i))selectedKeys.add(key);return{key,uid:key,idx:i,front:shardArt(sh),back:'/pvp/assets/ui/back-shard.webp',faceUp:true,selected:selectedIdx.has(i),clickable:true,label:String(sh.class_name||'Color')+' Mana Shard'}});
     selectedTarget=centerChoiceDestinationForZone(target,'Shard Deck');otherTarget=centerChoiceDestinationForZone(target,'Shard Pool');
   }else if(mode==='opponent-hand'){
     const target=p.opponent_side||'AI',sel=p.selected_index!=null&&Number.isInteger(Number(p.selected_index))&&Number(p.selected_index)>=0?Number(p.selected_index):null,revealed=!!p.reveal_cards;
@@ -3664,9 +3664,9 @@ function renderCenterChoiceStage(s){
       const result=intent('commitOpponentManaSelection',[]);
       if(!result?.ok)return;
       centerChoiceBusy=true;centerChoiceStage.classList.add('is-busy');
-      // Never reveal a blind Shard before the server confirms its identity.
-      // Clone-only flight stays face-down; the canonical pool updates on ACK.
-      playPvpBlindManaFlight(keys,selectedTarget);
+      // The losing seat already sees its own Color faces. The clone-only
+      // flight is presentation; the canonical pool updates only on ACK.
+      playPvpManaVisualFlight(keys,selectedTarget);
     });
   }else if(mode==='opponent-hand'){
     cardsHost.querySelectorAll('.gl-center-choice-card').forEach(c=>c.onclick=()=>{if(!centerChoiceBusy)intent('selectOpponentHandChoice',[Number(c.dataset.choiceIndex)])});
@@ -3929,7 +3929,7 @@ function renderHero(side,lane,h,s){
   }:null;
   hc.ondblclick=e=>{e.preventDefault();e.stopPropagation();clearTimeout(hc._glSingleClickTimer);hc._glSingleClickTimer=null;openCardReview(id)};
   img.draggable=false;
-  const delayExhaust=heroCombatHeld(side,lane,s),exhaustedVisual=!!(h?.exhausted&&!delayExhaust);
+  const delayExhaust=false,exhaustedVisual=!!h?.exhausted;
   pack.classList.toggle('is-exhausted',exhaustedVisual);
   pack.classList.toggle('is-ready',!exhaustedVisual);
   renderExpStack(pack,h,exhaustedVisual);
@@ -5335,21 +5335,20 @@ function renderAllowedModal(s){
   }
 }
 function autoSpecialChoices(s){
-  // v6.89 center-choice UX keeps even a single opponent Shard visible as an explicit
-  // blind choice so the player sees the card move, reveal after confirm, and destination.
+  // RC46 mandatory Color decisions are created only by the authority when a choice is meaningful.
 }
 function renderRacialTokens(s){const set=(sel,n)=>{
   const row=document.querySelector(sel);if(!row)return;
-  const count=Math.max(0,Math.min(2,Number(n)||0));
-  if(row.dataset.glTokens===String(count)&&row.children.length===2)return;
+  const count=Math.max(0,Math.min(3,Number(n)||0));
+  if(row.dataset.glTokens===String(count)&&row.children.length===3)return;
   row.dataset.glTokens=String(count);
-  for(let i=0;i<2;i++){
+  for(let i=0;i<3;i++){
     let im=row.children[i];if(!im){im=document.createElement('img');im.className='racial-token';row.appendChild(im)}
     const src=i<count?'/assets/ui/Racial-Token-Head.webp':'/assets/ui/Racial-Token-Tail.webp';
     if(im.getAttribute('src')!==src)im.src=src;
   }
 };set('.player-right-rail .racial-row',Number(s.racial||0));set('.opponent-left-rail .racial-row',Number(s.aiRacial||0))}
-function renderRegenCounter(side,value){
+function renderRegenCounter(side,value,debt){
   const zone=zoneEl(side,'Shard Deck');if(!zone)return;
   let badge=zone.querySelector(':scope > .gl-regen-counter');
   if(!badge){badge=document.createElement('span');badge.className='gl-regen-counter';zone.appendChild(badge)}
@@ -5360,6 +5359,8 @@ function renderRegenCounter(side,value){
   const v=Number(value),n=Number.isFinite(v)?Math.max(1,Math.min(6,Math.trunc(v))):1;
   amount.textContent='+'+n;
   badge.title='Mana Regen +'+n;badge.setAttribute('aria-label','Mana Regen +'+n);
+  let debtBadge=zone.querySelector(':scope > .gl-mana-debt');
+  if(Number(debt)>0){if(!debtBadge){debtBadge=document.createElement('span');debtBadge.className='gl-mana-debt';zone.appendChild(debtBadge)}debtBadge.textContent='D '+Number(debt);debtBadge.title='Mana Debt '+Number(debt);debtBadge.setAttribute('aria-label','Mana Debt '+Number(debt));}else debtBadge?.remove();
 }
 function renderRails(s){
   configureStaticZones();
@@ -5375,7 +5376,7 @@ function renderRails(s){
   const setTop=(selector,arr,back,{emptyBlank=false}={})=>{const zone=document.querySelector(selector),im=zone?.querySelector('img.zoneCard, img');if(!im)return;const id=arr?.[arr.length-1];if(!id&&emptyBlank){im.removeAttribute('src');im.style.visibility='hidden';zone?.classList.add('gl-empty-discard');return}im.style.visibility='';zone?.classList.remove('gl-empty-discard');im.src=id?art(id):back;};
   setTop('.player-right-rail .zone:nth-child(1)',s.playerDiscard,'/pvp/assets/ui/back-main.webp',{emptyBlank:true});
   setTop('.opponent-left-rail .zone:nth-child(3)',s.aiDiscard,'/pvp/assets/ui/back-main.webp',{emptyBlank:true});
-  renderRegenCounter('PLAYER',s.manaRegen);renderRegenCounter('AI',s.aiManaRegen);renderRacialTokens(s);
+  renderRegenCounter('PLAYER',s.manaRegen,s.manaDebt);renderRegenCounter('AI',s.aiManaRegen,s.aiManaDebt);renderRacialTokens(s);
 }
 function repairBlockingStateIfNeeded(s){
   const p=s?.pending,rw=s?.responseWindow;

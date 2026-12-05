@@ -58,7 +58,8 @@
      if(r.side==='PLAYER'&&p.type==='tribute_target'&&(p.legal_targets||[]).includes(r.lane))
        window.GL_GAME_UI?.chooseDropTributeHero?.(p,r.side,r.lane);
    }else if((p.type==='source_selection'&&r.side==='PLAYER'&&(p.legal_sources||[]).includes(r.lane))||
-            (p.type==='target_selection'&&p.target_side===r.side&&(p.legal_targets||[]).includes(r.lane)))
+            (p.type==='target_selection'&&p.target_side===r.side&&(p.legal_targets||[]).includes(r.lane))||
+            (p.type==='warp_scroll_selection'&&p.card_id==='S0-ITM-019'&&r.side==='PLAYER'&&p.target_side===r.side&&!(p.selected_target_lanes||[]).length&&(p.legal_targets||[]).includes(r.lane)))
      window.GL_GAME_UI?.intent?.('chooseHeroFromBoard',[r.side,r.lane]);
    // Other choices stay open for the normal manual UI. No forced cancel or retry.
  });

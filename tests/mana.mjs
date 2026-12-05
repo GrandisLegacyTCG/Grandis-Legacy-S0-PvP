@@ -26,17 +26,20 @@ for (const actorSeat of [1,2]) {
     const side=actorSeat===1?'PLAYER':'AI',other=side==='PLAYER'?'AI':'PLAYER';
     const targetPoolKey=other==='PLAYER'?'playerManaPoolCards':'aiManaPoolCards';
     const ownPoolKey=side==='PLAYER'?'playerManaPoolCards':'aiManaPoolCards';
+    s[targetPoolKey]=['Mage','Warrior','Cleric'].map((class_name,i)=>({uid:'rc46-test-'+other+'-'+i,kind:'CLASS',class_name,owner_side:other}));
     const originalPool=s[targetPoolKey].map(x=>x.uid), ownCount=s[ownPoolKey].length;
     assert(originalPool.length>=2,'Starting pool requires two Shards');
     s.turn=side;s.phase='Battle';s.gameOver=false;s.responseWindow=null;
-    s.pending={type:'opponent_mana_selection',side,decision_side:side,target_side:other,
-      mode,reason:'Attack Mana '+mode,required_count:2,
+    s.pending={type:'opponent_mana_selection',side,decision_side:other,target_side:other,
+      mode,reason:'Attack Mana '+mode,required_count:2,requested_count:2,
       candidates:s[targetPoolKey].map(x=>({uid:x.uid})),selected_indices:[],
       continuation:{action:{card_id:'S0-ARC-001',source_side:side,source_lane:'CENTER',target_side:other,target_lane:'CENTER'},
         post:{},result:{mana_interactions:[],connected:true,damage:20},options:{}}};
     authority.injectTestFixture(original);
     const rev=authority.revision;
-    const result=authority.applyIntent(actorSeat,'commitExactOpponentManaSelectionIndices',[[0,1]]);
+    assert.throws(()=>authority.applyIntent(actorSeat,'commitExactOpponentManaSelectionIndices',[[0,1]]));
+    assert.equal(authority.revision,rev);
+    const result=authority.applyIntent(3-actorSeat,'commitExactOpponentManaSelectionIndices',[[0,1]]);
     assert.equal(result.ok,true,`Action should COMMIT (not reject) after Attack; seat ${actorSeat}`);
     assert.equal(authority.revision,rev+1);
     const after=authority._canonicalForServerOnly().appState;
@@ -45,7 +48,7 @@ for (const actorSeat of [1,2]) {
     assert(!after[targetPoolKey].some(c=>originalPool.slice(0,2).includes(c.uid)),'Selected physical Shards removed');
     if(mode==='REMOVE_AND_GAIN_OWN')assert.equal(after[ownPoolKey].length,ownCount+2,'Mana steal adds own Shards');
     else assert.equal(after[ownPoolKey].length,ownCount,'Mana burn does not gain own Shards');
-    assert.throws(()=>authority.applyIntent(actorSeat,'commitExactOpponentManaSelectionIndices',[[0,1]]),
+    assert.throws(()=>authority.applyIntent(3-actorSeat,'commitExactOpponentManaSelectionIndices',[[0,1]]),
       /decision|turn|selection|pending/i,'Replay of concluded decision must reject');
     console.log(`PASS Attack continuation: ${mode} seat ${actorSeat}, revision ${rev} -> ${authority.revision}`);
   }
@@ -53,18 +56,18 @@ for (const actorSeat of [1,2]) {
 // This discriminator is intentionally strict. An illegal action or a return false
 // without the expected state change MUST NOT be turned into a success.
 const message='Runtime action was not legal or no pending choice accepted: commitOpponentManaSelection';
-const p={type:'opponent_mana_selection',decision_side:'PLAYER',target_side:'AI',required_count:1,
+const p={type:'opponent_mana_selection',decision_side:'PLAYER',target_side:'PLAYER',required_count:1,
   candidates:[{uid:'shard-1'},{uid:'shard-2'}],selected_indices:[0],continuation:{action:{card_id:'S0-ARC-001'}}};
-const before={pending:p,aiManaPoolCards:[{uid:'shard-1'},{uid:'shard-2'}]};
-const successful={pending:null,aiManaPoolCards:[{uid:'shard-2'}]};
+const before={pending:p,playerManaPoolCards:[{uid:'shard-1'},{uid:'shard-2'}]};
+const successful={pending:null,playerManaPoolCards:[{uid:'shard-2'}]};
 assert.equal(isCompletedOpponentManaContinuation({pending:p,before,after:successful,error:message}),true);
 for (const fail of [
   {pending:p,before,after:before,error:message},
-  {pending:p,before,after:{pending:null,aiManaPoolCards:[{uid:'shard-1'}]},error:message},
+  {pending:p,before,after:{pending:null,playerManaPoolCards:[{uid:'shard-1'}]},error:message},
   {pending:{...p,continuation:null},before,after:successful,error:message},
   {pending:p,before,after:successful,error:'A different action failed.'},
   {pending:{...p,selected_indices:[]},before,after:successful,error:message},
-  {pending:p,before,after:{pending:p,aiManaPoolCards:[{uid:'shard-2'}]},error:message},
+  {pending:p,before,after:{pending:p,playerManaPoolCards:[{uid:'shard-2'}]},error:message},
 ]) assert.equal(isCompletedOpponentManaContinuation(fail),false,'Invalid or incomplete effect must not be accepted');
 console.log('PASS continuation classification rejects partial/invalid effects');
 
@@ -91,7 +94,7 @@ const {viewerSafeBoard,assertViewerSafeBoard}=await import('../server/viewer-saf
 for(const actorSeat of [1,2]){
  const a=new Authority(root);a.start({player1DeckKey:startingKeys[1],player2DeckKey:startingKeys[2]});a.completeOpening(actorSeat,'HEADS');
  const raw=a._canonicalForServerOnly(),s=raw.appState,side=actorSeat===1?'PLAYER':'AI',prefix=actorSeat===1?'player':'ai',opp=actorSeat===1?2:1;
- s.turn=side;s.phase='Battle';s.round=4;s.pending=null;s.responseWindow=null;s.gameOver=false;s.tributeUsedThisReform=false;
+ s.turn=side;s.phase='Battle';s.round=4;s.pending=null;s.responseWindow=null;s.gameOver=false;s.tributeCountThisReform=0;
  Object.assign(s[prefix+'Heroes'].LEFT,{card_id:'S0-WAR-H001',hp:100,maxHp:100,exhausted:false,statuses:[],exp_total:0,exp_cards:[],attachments:[null,null]});
  s[prefix+'Hand']=['S0-WAR-001'];s[prefix+'ManaPoolCards']=Array.from({length:12},(_,i)=>({uid:'drop-'+actorSeat+'-'+i,kind:'GENERIC',class_name:'',owner_side:side}));s[actorSeat===1?'mana':'aiMana']=12;
  a.injectTestFixture(raw);
@@ -103,7 +106,7 @@ for(const actorSeat of [1,2]){
  assert.equal(a.revision,rev+1);assert.equal(v.pending.type,'source_selection');assert.ok(v.pending.legal_sources.includes('LEFT'));assert.deepEqual(v.pvpLocalHandDropTargets,[]);
  a.applyIntent(actorSeat,'chooseHeroFromBoard',['PLAYER','LEFT']);v=view(actorSeat);assert.equal(v.pending.type,'target_selection');assert.ok(v.pending.legal_targets.length>0);
  a.applyIntent(actorSeat,'cancelPendingAction',[]);assert.equal(view(actorSeat).pending,null);assert.equal(view(actorSeat).playerHand[0],'S0-WAR-001');
- const ref=a._canonicalForServerOnly();ref.appState.phase='Reform';ref.appState.tributeUsedThisReform=false;a.injectTestFixture(ref);v=view(actorSeat);
+ const ref=a._canonicalForServerOnly();ref.appState.phase='Reform';ref.appState.tributeCountThisReform=0;a.injectTestFixture(ref);v=view(actorSeat);
  assert(v.pvpLocalHandDropTargets.some(x=>x.hand_index===0&&x.card_id==='S0-WAR-001'&&x.side==='PLAYER'&&x.lane==='LEFT'&&x.tribute));
  a.applyIntent(actorSeat,'beginTributeFromHand',[0]);v=view(actorSeat);assert.equal(v.pending.type,'tribute_target');assert.equal(v.playerHeroes.LEFT.exp_total,0);
  a.applyIntent(actorSeat,'cancelPendingAction',[]);v=view(actorSeat);assert.equal(v.pending,null);assert.equal(v.playerHand[0],'S0-WAR-001');assert.equal(v.playerHeroes.LEFT.exp_total,0);

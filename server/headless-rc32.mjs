@@ -212,8 +212,8 @@ export function applyOptimizedPvpIntent({bridge, readPending, name, args}) {
   };
   if (name === 'commitExactOpponentManaSelectionIndices') {
     const p=readPending(),indices=args?.[0];
-    if (!p||p.type!=='opponent_mana_selection'||p.decision_side!=='PLAYER')
-      throw new Error('Blind Mana selection is not the current decision.');
+    if (!p||p.type!=='opponent_mana_selection'||p.decision_side!=='PLAYER'||p.target_side!=='PLAYER')
+      throw new Error('Color Mana selection is not the current decision.');
     const need=Math.min(Number(p.required_count||1),(p.candidates||[]).length);
     if (!Array.isArray(indices)||indices.length!==need||need<1||need>12||
         indices.some(i=>!Number.isInteger(i)||i<0||i>=p.candidates.length)||
