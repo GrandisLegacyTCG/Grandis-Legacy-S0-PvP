@@ -392,3 +392,50 @@ html[data-ui-scale] .battlefield .racial-row{--gl-rc46-token-fit:min(var(--gl-to
 html[data-ui-scale] .battlefield .racial-row .racial-token{width:var(--gl-rc46-token-fit)!important;height:var(--gl-rc46-token-fit)!important;flex:0 0 var(--gl-rc46-token-fit)!important;box-sizing:border-box;}
 .zone[data-zone-type="Shard Deck"] > .gl-mana-debt{position:absolute;z-index:36;bottom:calc(4 * var(--gl-field-unit));left:calc(4 * var(--gl-field-unit));padding:calc(2 * var(--gl-field-unit)) calc(4 * var(--gl-field-unit));border:1px solid #e0a96a;border-radius:3px;background:#291b19;color:#ffcf92;font-size:calc(11 * var(--gl-field-unit));font-weight:800;line-height:1.1;pointer-events:none;}
 .zone[data-zone-side="AI"][data-zone-type="Shard Deck"] > .gl-mana-debt{bottom:auto;left:auto;top:calc(4 * var(--gl-field-unit));right:calc(4 * var(--gl-field-unit));}
+
+/* Desktop adaptive confirmation and result sizing: desktop-only adaptive popup targets. These overlays are outside the scaled battlefield. */
+html[data-gl-platform="desktop"]{--gl-popup-desktop-scale:clamp(.70,var(--ui-scale,1),1.5);}
+html[data-gl-platform="desktop"] .gl-result-card{
+  --gl-result-unit:calc(13.9393939px * var(--gl-popup-desktop-scale));
+  width:min(calc(680px * var(--gl-popup-desktop-scale)),92%)!important;
+  max-width:92%!important;
+}
+html:root[data-gl-platform="desktop"] .gl-result-card>header h2{font-size:calc(23px * var(--gl-popup-desktop-scale))!important;}
+html[data-gl-platform="desktop"] :is(.gl-phone-ability-overlay,.gl-stoneblood-panel){
+  --gl-phone-ability-copy:calc(18.1px * var(--gl-popup-desktop-scale));
+  --gl-phone-ability-title:calc(30.4px * var(--gl-popup-desktop-scale));
+  --gl-phone-ability-button-h:calc(39.40625px * var(--gl-popup-desktop-scale));
+}
+html[data-gl-platform="desktop"] :is(.gl-phone-ability-overlay .gl-phone-ability-panel,.gl-stoneblood-panel){width:min(calc(920px * var(--gl-popup-desktop-scale)),90%);gap:calc(14px * var(--gl-popup-desktop-scale));padding:calc(12px * var(--gl-popup-desktop-scale)) calc(18px * var(--gl-popup-desktop-scale));}
+html[data-gl-platform="desktop"] :is(.gl-phone-ability-overlay,.gl-stoneblood-panel) .gl-phone-ability-body{gap:calc(20px * var(--gl-popup-desktop-scale));}
+html[data-gl-platform="desktop"] :is(.gl-phone-ability-overlay,.gl-stoneblood-panel) .gl-phone-ability-body img{width:min(calc(139.789px * var(--gl-popup-desktop-scale)),20%);aspect-ratio:5/7;}
+html[data-gl-platform="desktop"] :is(.gl-phone-ability-overlay,.gl-stoneblood-panel) .gl-phone-ability-copy p{margin-bottom:calc(8px * var(--gl-popup-desktop-scale));}
+html[data-gl-platform="desktop"] :is(.gl-phone-ability-overlay,.gl-stoneblood-panel) .gl-phone-ability-actions{gap:calc(16px * var(--gl-popup-desktop-scale));}
+html[data-gl-platform="desktop"] :is(.gl-phone-ability-overlay,.gl-stoneblood-panel) .gl-phone-ability-actions button{width:min(calc(234.8125px * var(--gl-popup-desktop-scale)),42%);font-size:calc(17.1px * var(--gl-popup-desktop-scale));}
+
+/* Horizontal action groups. The separate touch Hand CHOOSE ACTION popup is
+   deliberately excluded: PLAY/TRIBUTE on row one, CANCEL on row two. */
+body.gl-center-choice-active .gl-center-choice-stage.open{grid-template-columns:minmax(0,1fr);}
+html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions,
+html:root body.gl-center-choice-active .gl-center-choice-stage.open[data-gl-action-popup="1"] .gl-center-choice-actions,
+html:root.gl-adaptive-stage.gl-pvp-mobile-gameplay body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions{
+  box-sizing:border-box;flex-direction:row!important;flex-wrap:nowrap!important;
+  width:max-content;max-width:100%!important;min-width:0;align-items:center;
+}
+html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions>button,
+html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions>.gl-center-surge-wrap{
+  flex:0 1 auto;min-width:0;max-width:100%;
+}
+html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-surge-wrap>button{min-width:0;}
+.gl-vsai-choice-overlay :is(.choice-foot,.choice-footer-buttons),
+.gl-result-buttons,.gl-phone-ability-actions{flex-direction:row;flex-wrap:nowrap!important;min-width:0;}
+.gl-vsai-choice-overlay :is(.choice-foot,.choice-footer-buttons)>button,
+.gl-result-buttons>button,.gl-phone-ability-actions>button{min-width:0;flex-shrink:1;}
+.gl-result-buttons{max-width:100%;}
+/* Coin, order and Swap already use dedicated single-row grids. Keep their
+   existing layouts and constrain tracks so narrow viewports do not overflow. */
+.gl-coin-actions,.gl-coin-turn-actions{grid-template-columns:repeat(2,minmax(0,1fr));}
+/* The compact desktop collection tiles may be narrower than 70px. Keep
+   the Crystal Ball reorder controls legible without changing card size. */
+html[data-gl-platform="desktop"] .reorder-choice-grid .choice-footer-buttons{gap:3px;}
+html[data-gl-platform="desktop"] .reorder-choice-grid .choice-footer-buttons>button{flex:1 1 auto;padding-inline:2px;white-space:nowrap;}

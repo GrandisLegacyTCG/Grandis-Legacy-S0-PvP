@@ -405,6 +405,37 @@ function currentPublicAttackContext(st){
   if(a.kind==='incoming_attack'&&!publicCardId(a.card_id))return null;
   return {kind:a.kind,...(a.kind==='incoming_attack'?{card_id:a.card_id}:{}),source_side:a.source_side,source_lane:a.source_lane,target_side:a.target_side,target_lane:a.target_lane};
 }
+// Public artwork-only hold for a defeated source of an unfinished multi-target Attack.
+// Compute from the full viewer-oriented state before masking. No action, cost,
+// identity token, candidates, or continuation data crosses the wire.
+function deferredLegacyArtwork(st){
+  if(!st || st.gameOver)return null;
+  function source(action){
+    const side=publicSide(action?.source_side),lane=publicLane(action?.source_lane);
+    if(!side||!lane)return null;
+    const h=st[side==='PLAYER'?'playerHeroes':'aiHeroes']?.[lane];
+    const id=h?.defeated_hero_snapshot?.card_id;
+    if(!h?.legacy_mode||!publicCardId(id)||(action.source_card_id&&action.source_card_id!==id))return null;
+    return {side,lane,hero_card_id:id};
+  }
+  function liveSequence(seq,index){
+    const lanes=seq?.affected_lanes;
+    return Array.isArray(lanes)&&new Set(lanes.filter(publicLane)).size>1&&
+      Number.isInteger(index)&&index>=0&&index<lanes.length;
+  }
+  function inWindow(r,depth=0){
+    if(!r||depth>6)return null;
+    if(r.kind==='incoming_attack'&&liveSequence(r.multi_sequence,Number(r.multi_sequence?.index))) {
+      const hold=source(r.action||r);if(hold)return hold;
+    }
+    return inWindow(r.original_attack_context,depth+1)||inWindow(r.response_continuation,depth+1);
+  }
+  function inContinuation(c){return liveSequence(c,Number(c?.next_index))?source(c.action):null;}
+  const p=st.pending;
+  return inWindow(st.responseWindow)||inWindow(p?.incoming_response_window)||
+    inWindow(p?.after_stoneblood_response)||inWindow(p?.after_legacy_stoneblood_response)||
+    inContinuation(p?.after_legacy_multi_sequence)||inContinuation(p?.after_stoneblood_multi_sequence);
+}
 /** Revision-bound handles for the losing seat's own Color Mana. Physical UID and deck order never escape. */
 export function makeBlindChoices(st, revision, secret, seat) {
   const p = st?.pending;
@@ -486,6 +517,7 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   if(!Number.isFinite(st.pvpRc44IncomingDamage))delete st.pvpRc44IncomingDamage;
   st.log = [];
   st.pvpPublicAttackContext=currentPublicAttackContext(st);
+  st.pvpDeferredLegacyArtwork=deferredLegacyArtwork(st);
   const rawPending = st.pending;
   st.pending = guardedPending(rawPending);
   if (st.pending?.type === 'opponent_hand_choice' && st.pending.reveal_cards !== true && st.pending.cards_revealed !== true && Array.isArray(st.pending.candidates)) {
@@ -525,6 +557,14 @@ export function assertViewerSafeBoard(view) {
   const st = view?.appState;
   if (!st || !view.pvpPrivateStateMasked) throw new Error('Unmasked board.');
   if ((st.aiHand||[]).some(id=>id!==HIDDEN)) throw new Error('Opponent hand leaked.');
+  const hold=st.pvpDeferredLegacyArtwork;
+  if(hold){
+    const h=st[hold.side==='PLAYER'?'playerHeroes':'aiHeroes']?.[hold.lane];
+    if(st.gameOver||Object.keys(hold).sort().join(',')!=='hero_card_id,lane,side'||
+       !publicSide(hold.side)||!publicLane(hold.lane)||!publicCardId(hold.hero_card_id)||
+       !h?.legacy_mode||h.defeated_hero_snapshot?.card_id!==hold.hero_card_id)
+      throw new Error('Unsafe deferred Legacy artwork.');
+  }
   const attack=st.pvpPublicAttackContext;
   if(attack){
     const isAttack=attack.kind==='incoming_attack',isAbility=attack.kind==='incoming_ability_damage';
