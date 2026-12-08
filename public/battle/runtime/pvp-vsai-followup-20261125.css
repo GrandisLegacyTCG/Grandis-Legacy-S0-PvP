@@ -179,3 +179,6 @@ html:root .gl-vsai-choice-overlay.gl-choice-swap .gl-swap-choice-frame{
   width:var(--gl-action-card-w,110px)!important;max-width:100%!important;
   height:auto!important;aspect-ratio:5/7!important;flex-shrink:0!important;
 }
+
+/* RC47 center action rows; CHOOSE ACTION is intentionally excluded. */
+html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions{justify-self:center;margin-inline:auto;}

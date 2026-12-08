@@ -365,7 +365,6 @@ const RUNTIME_SOURCES = Object.freeze([
   'engine/js/static-data.js',
   'engine/js/runtime-authority.js',
   'engine/shared-app/active-starters.js',
-  'runtime/season0-generated/rc44-main-deck-r40-active.js',
   'engine/shared-app/app.bundle.js'
 ]);
 
@@ -499,8 +498,7 @@ export class Season0HeadlessAuthority {
         !meta.ids.every(id => STARTERS.has(id))) {
       throw new Error('Season 0 starter authority mismatch.');
     }
-    // Pinned raw foundation integrity check; live printed effects are resolved
-    // by the required RC44 R4.0 snapshot in initCards.
+    // Current active registry integrity check; no historical overlay is loaded.
     const finale = ctx.GL_CARD_DEFINITIONS?.cards?.find(c => c.card_id === 'S0-CLE-031');
     if (!finale || Number(finale.attack?.damage_by_class?.Bard) !== 60 ||
                    Number(finale.attack?.damage_by_class?.Maestro) !== 90) {

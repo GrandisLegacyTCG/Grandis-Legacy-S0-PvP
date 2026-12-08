@@ -33,20 +33,23 @@ console.log('PASS required root + battlefield scripts/styles ('+count+') and S0 
 // Current release cannot start with a missing or superseded card data layer.
 const {default:vm}=await import('node:vm');
 const {createHash}=await import('node:crypto');
-const gen='battle/runtime/season0-generated/';
 const ctx={window:{}};
-for(const f of ['rc44-main-deck-r40-active.js','rc44-card-review-current.js'])vm.runInNewContext(readFileSync(join(root,gen,f),'utf8'),ctx);
-const live=ctx.window;
-for(const [key,n] of Object.entries({GL_RC44_APPROVED_PRINT_BASELINE:38,GL_RC44_MAINDECK_OVERLAY:49,GL_RC44_NEW_MAIN_CARDS:2,GL_RC44_MAIN_CARD_ASSETS:244,GL_DB166_REVIEW_CARDS:244}))assert.equal(Object.keys(live[key]).length,n,key);
-assert.deepEqual(Object.keys(live.GL_DB166_REVIEW_CARDS).sort(),Object.keys(live.GL_RC44_MAIN_CARD_ASSETS).sort());
-for(const [id,hash] of Object.entries(live.GL_RC44_MAIN_CARD_ASSETS))assert.equal(createHash('sha256').update(readFileSync(join(root,'battle/card-art',id+'.webp'))).digest('hex'),hash,id);
+vm.runInNewContext(readFileSync(join(root,'battle/engine/js/static-data.js'),'utf8'),ctx);
+const live=ctx.window,defs=live.GL_CARD_DEFINITIONS,manifest=live.GL_ASSET_MANIFEST.cards,review=live.GL_DB166_REVIEW_CARDS;
+assert.equal(live.GL_SOURCE_STACK.source_authority_stack_bundle,'RC46-CURRENT');
+assert.equal(defs.cards.length,244);assert.equal(new Set(defs.cards.map(c=>c.card_id)).size,244);
+assert.equal(Object.keys(review).length,244);assert.equal(Object.keys(manifest).length,250);
+for(const c of defs.cards){assert.ok(review[c.card_id],c.card_id);assert.equal(c.asset.sha256,manifest[c.card_id].sha256);}
+for(const [id,m] of Object.entries(manifest))assert.equal(createHash('sha256').update(readFileSync(join(root,'battle/card-art',id+'.webp'))).digest('hex'),m.sha256,id);
+const tc={window:{}};vm.runInNewContext(readFileSync(join(root,'battle/runtime/pvp-card-thumbnails.js'),'utf8'),tc);
+assert.equal(Object.keys(tc.window.GL_PVP_CARD_THUMBNAILS).length,250);
+for(const [id,src] of Object.entries(tc.window.GL_PVP_CARD_THUMBNAILS))assert.deepEqual(Buffer.from(src.split(',')[1],'base64'),readFileSync(join(root,'battle/assets/thumbnails',id+'.webp')),id);
 assert.equal(live.GL_DB166_REVIEW_CARDS['S0-MAG-028'].name,'Intimidate');
 assert.match(live.GL_DB166_REVIEW_CARDS['S0-MAG-026'].text,/MANA BURN 2/);
 assert.equal(live.GL_DB166_REVIEW_CARDS['S0-THF-026'].cost,'4 Mana');
 assert.match(live.GL_DB166_REVIEW_CARDS['S0-WAR-026'].text,/60 PIERCING/);
 assert.doesNotMatch(live.GL_DB166_REVIEW_CARDS['S0-ARC-024'].rows[0].text,/RANGE/);
 const loaders=docPaths.map(doc=>readFileSync(join(root,doc),'utf8')).concat(readFileSync(join(root,'../server/headless-rc32.mjs'),'utf8')).join('\n');
-assert.doesNotMatch(loaders,/rc41-approved-print-overrides\.js|rc42-main-deck-r398-overlay\.js|rc44-main-deck-r40-overlay\.js|grand-finale-designer-nerf\.js|db166-view-model\.js|s0-lobby-card-definitions\.js|s0-lobby-review-catalog\.js/);
-assert.match(loaders,/rc44-main-deck-r40-active\.js/);
-assert.match(readFileSync(join(root,'battle/engine/shared-app/app.bundle.js'),'utf8'),/refusing old-effect fallback/);
-console.log('PASS RC44 active card snapshot, current Review registry, artwork hashes and retired-loader guard');
+assert.doesNotMatch(loaders,/rc44-main-deck-r40-active\.js|rc44-card-review-current\.js|rc41-approved-print-overrides\.js|rc42-main-deck-r398-overlay\.js/);
+assert.match(loaders,/engine\/js\/static-data\.js/);
+console.log('PASS consolidated RC47 registry, all 250 full-art hashes and exact embedded thumbnail files');

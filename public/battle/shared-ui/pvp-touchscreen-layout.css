@@ -439,3 +439,6 @@ html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-s
    the Crystal Ball reorder controls legible without changing card size. */
 html[data-gl-platform="desktop"] .reorder-choice-grid .choice-footer-buttons{gap:3px;}
 html[data-gl-platform="desktop"] .reorder-choice-grid .choice-footer-buttons>button{flex:1 1 auto;padding-inline:2px;white-space:nowrap;}
+
+/* RC47 stable review gesture; no change to drag touch-action on own Hand. */
+.hero-card[data-gl-review-id],.attachment-card[data-gl-card-id]{touch-action:manipulation;}

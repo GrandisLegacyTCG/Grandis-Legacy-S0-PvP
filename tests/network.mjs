@@ -23,14 +23,14 @@ async function connect(id,role='player',seatToken=''){
 }
 try{
  await wait(()=>logs.includes('Listening'),25000);
- // RC46 changes Mana loss ownership: reject older client builds before seat allocation.
- const oldBuild=new WebSocket('ws://127.0.0.1:'+port+'/ws?client=qa-old-build&role=player&buildId=gl-s0-pvp-rc45-obsolete');
+ // RC47 registry/artwork identity: reject older client builds before seat allocation.
+ const oldBuild=new WebSocket('ws://127.0.0.1:'+port+'/ws?client=qa-old-build&role=player&buildId=gl-s0-pvp-rc46-r40-r40-20261206-p68');
  const oldMessages=[];let oldClose=null;
  oldBuild.addEventListener('message',e=>{try{oldMessages.push(JSON.parse(String(e.data)))}catch{}});
  oldBuild.addEventListener('close',e=>{oldClose=e.code;});
  await wait(()=>oldMessages.some(m=>m.type==='error'&&m.code==='CLIENT_BUILD_MISMATCH'));
  await wait(()=>oldClose===4003);assert(!oldMessages.some(m=>m.type==='snapshot'));
- console.log('PASS incompatible RC45 client rejected before seat allocation');
+ console.log('PASS incompatible RC46 client rejected before seat allocation');
 
  const a=await connect('qa-seat-1'),b=await connect('qa-seat-2'),spec=await connect('qa-spectator','spectator');
  try {
