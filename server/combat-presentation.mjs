@@ -64,6 +64,19 @@ export class PvpCombatPresentationLedger {
   /** Called after a successful authoritative intent (never on a rejected intent). */
   capture(before,after) {
     if (!before || !after) return;
+    const cycle=after.pvpCompletedAttackCycle;
+    if (after.pvpAttackCycle || before.pvpAttackCycle || (cycle && cycle.id!==before.pvpCompletedAttackCycle?.id)) {
+      // RC48 human multi-target: do not infer damage from final lane positions.
+      this.#active=null;
+      if(cycle && !after.pvpAttackCycle && !this.#events.some(e=>e.attack_cycle_id===cycle.id)) {
+        const {id,negated,...facts}=cycle;
+        if(!negated || facts.targets.some(t=>t.damage>0||t.statuses.length)) {
+          this.#events.push({...structuredClone(facts),id:'PVP-COMBAT-'+(++this.#serial),type:'PVP_COMBAT_RESOLVED',attack_cycle_id:id});
+          if(this.#events.length>36)this.#events.shift();
+        }
+      }
+      return;
+    }
     const context=publicAttackState(after)||publicAttackState(before);
     if (!this.#active && !context) {
       // An unrespondable or immediately resolved Attack can be fully committed

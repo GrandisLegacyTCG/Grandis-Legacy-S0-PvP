@@ -2524,3 +2524,12 @@ html[data-gl-platform] .attachment-card.left > .attachment-turn{
 /* Card Played ownership follows the authoritative recipient view. */
 .gl-played-detail-body .gl-related-owner{display:block;padding:3px 1px;color:#e5edf4;font:800 8px/1.2 Noto,Arial,sans-serif;text-align:center;overflow-wrap:anywhere;}
 .gl-played-detail-body .played-result-hero-head span{text-align:right;overflow-wrap:anywhere;}
+
+/* P86: explicit human Casting release control. */
+.hero-lane>.gl-runeforged-actions{position:absolute;transform:translate(-50%,-100%);bottom:auto;display:flex;opacity:1;pointer-events:auto;z-index:301;white-space:nowrap}
+.hero-lane>.gl-runeforged-actions>button{height:auto;min-height:16px;padding:3px 6px;font-size:clamp(7px,calc(.72 * var(--gl-layout-vw,1vw)),12px);pointer-events:auto}
+
+/* P88: flight copies never contribute to Center Choice scroll geometry. */
+.gl-center-flight-layer{position:fixed;inset:0;z-index:24501;overflow:hidden;contain:strict;pointer-events:none!important;}
+.gl-center-flight-motion{position:absolute;transform-origin:center center;pointer-events:none!important;}
+.gl-center-flight-layer *{pointer-events:none!important;}

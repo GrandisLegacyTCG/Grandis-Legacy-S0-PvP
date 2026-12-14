@@ -442,3 +442,10 @@ html[data-gl-platform="desktop"] .reorder-choice-grid .choice-footer-buttons>but
 
 /* RC47 stable review gesture; no change to drag touch-action on own Hand. */
 .hero-card[data-gl-review-id],.attachment-card[data-gl-card-id]{touch-action:manipulation;}
+
+/* P90: the copy remains centered; art occupies one of two equal columns. */
+html[data-gl-platform="mobile"] .gl-touch-response-content:has(>img:not([hidden])){
+  display:grid;grid-template-columns:var(--gl-notice-art-w) minmax(0,auto) var(--gl-notice-art-w);
+  gap:var(--gl-notice-gap);max-width:100%;
+}
+html[data-gl-platform="mobile"] .gl-touch-response-content:has(>img:not([hidden]))::after{content:"";width:var(--gl-notice-art-w);height:1px;}

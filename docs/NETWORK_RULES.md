@@ -429,3 +429,5 @@ Never log raw seat tokens, unmasked Hands/decks, private Mana UIDs, full uploade
 ## Completion requirement
 
 A passing unit test is not proof of a production WebSocket match. A release may be called **Stable** only when native WSS, two independent live browser clients, reconnect, both-seat decisions and privacy have been verified. All untested items must be identified as NOT TESTED.
+
+**RC48 continuation:** A committed multi-target Attack owns one authoritative resolution cycle across per-target Responses. Eligible secondary effects and mandatory choices resolve before Defeat and match result. Explicit optional Runeforged Burst RELEASE at Casting Time 1–3 is validated by the server; forced release follows its separate printed timing. No UI playback controls a server transaction. Post-match cleanup is server-owned (default 180 seconds). RC47 clients are incompatible with the RC48 build.

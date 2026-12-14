@@ -19,11 +19,7 @@ function reviewManaValue(card){
   const simple=cost.match(/^(\d+)\s*Mana$/i);
   return simple?simple[1]:cost;
 }
-function compactManaCost(card){
-  const matches=String(card?.cost||'').match(/(\d+)\s*Mana/gi)||[];
-  const values=matches.map(value=>Number(value.match(/\d+/)?.[0])).filter(Number.isFinite);
-  return values.length?`${Math.min(...values)} Mana Cost`:'';
-}
+
 function labeledRowName(label='',prefix=''){
   const clean=String(label).replace(new RegExp(`^${prefix}\\s*[—-]?\\s*`,'i'),'').trim();
   return clean||prefix;
@@ -40,18 +36,7 @@ function rowClassRank(label=''){
   const match=String(label).match(/^(.+?)\s*\((Rank\s+[IVX]+)\)\s*$/i);
   return match?{className:match[1].trim(),rank:match[2].replace(/^rank/i,'Rank')}:{className:String(label).replace(/\s*[—-].*$/,'').trim(),rank:'-'};
 }
-function metricDamageType(card,row={},label=''){
-  if(!['DAMAGE','BLOCK'].includes(label))return '';
-  const primary=label==='DAMAGE'
-    ? String(row.damage_text||row.text||card.classification||'')
-    : String(row.effect_text||row.text||row.damage_text||'');
-  const hasPhysical=/\bPhysical\b/i.test(primary);
-  const hasMagical=/\bMagical\b/i.test(primary);
-  if(hasPhysical&&hasMagical)return 'Physical / Magical';
-  if(hasPhysical)return 'Physical';
-  if(hasMagical)return 'Magical';
-  return '';
-}
+
 function effectMetric(card,row={}){
   // The R3.4 artwork's right-hand numeric field is represented by damage_text.
   // A bare numeric field is NOT interchangeable with numbers embedded inside effect prose.
@@ -204,7 +189,7 @@ window.GL_S0_REVIEW_RENDER=function(card){
  document.getElementById('cardReviewDialog').dataset.reviewKind=card.family==='Hero'?'hero':card.family==='Skill'?'skill':card.family==='Item'?'item':card.family==='Event'?'event':card.family==='LegacyModeDefinition'?'legacy':'standard';
  $('reviewTitle').textContent=card.name;
  $('reviewEyebrow').textContent=reviewEyebrow(card);
- $('reviewArt').src=card.image;$('reviewArt').alt=card.name;
+ if(window.parent.GL_CARD_ART)window.parent.GL_CARD_ART.set($('reviewArt'),card.image);else $('reviewArt').src=card.image;$('reviewArt').alt=card.name;
  if(card.family==='Hero'){heroReviewHtml(card);window.GL_S0_REVIEW_CLARITY?.enhanceHero(card,$('reviewRows'))}
  else {standardReviewHtml(card);window.GL_S0_REVIEW_CLARITY?.enhance(card,$('reviewRows'))}
 };

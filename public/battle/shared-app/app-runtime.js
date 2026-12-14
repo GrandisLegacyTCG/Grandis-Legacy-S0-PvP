@@ -478,9 +478,27 @@ function openPhoneAbilityConfirmation(button,action,hero,lane){
   phoneAbilityOverlay.classList.add('open');
   phoneAbilityOverlay.querySelector('.gl-phone-ability-no').focus({preventScroll:true});
 }
+function pvpRuneforgedReleaseInfo(s,lane,slot){
+  const n=window.GL_S0_PVP_NETWORK?.state;
+  if(!n?.connected||n.role!=='player'||n.status!=='started'||n.inflight||n.revision!==n.lastImportedRevision||!s||s.gameOver||s.turn!=='PLAYER'||s.phase!=='Battle'||s.pending||s.responseWindow)return null;
+  return (s.pvpLocalRuneforgedReleaseActions||[]).find(x=>x.lane===lane&&x.slot===slot)||null;
+}
+function openPvpRuneforgedRelease(button,lane,slot){
+  const s=st(),n=window.GL_S0_PVP_NETWORK?.state,info=pvpRuneforgedReleaseInfo(s,lane,slot);
+  if(!info||phoneBlockingOverlay()||phoneSidebarOpen()||phoneAbilityConfirmation||button.disabled)return;
+  hideBattlefieldHoverPreview();hideSidebarHoverPreview();hideModalHoverPreview();closeHeroActionTip();closeMobileStatusTip();
+  phoneAbilityConfirmation={button,lane,releaseInfo:info,ws:n.ws,context:phoneAbilityContext(s,lane)};
+  phoneAbilityOverlay.querySelector('h2').textContent='RELEASE RUNEFORGED BURST?';
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-kind').textContent='Casting Time '+info.time;
+  const image=phoneAbilityOverlay.querySelector('img');setPvpNoticeArtwork(image,info.card_id);image.alt='Runeforged Burst';
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-description').textContent=info.base+' x '+info.time+(info.modifier?' '+(info.modifier>0?'+ ':'- ')+Math.abs(info.modifier):'')+' = '+info.damage+' Magical Damage (before Response).';
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-question').textContent='Release now?';
+  phoneAbilityOverlay.classList.add('open');phoneAbilityOverlay.querySelector('.gl-phone-ability-no').focus({preventScroll:true});
+}
 function confirmPhoneAbility(){
   if(!phoneAbilityStillCurrent()){closePhoneAbilityConfirmation();return;}
   const c=phoneAbilityConfirmation,s=st();
+  if(c.releaseInfo){const info=pvpRuneforgedReleaseInfo(s,c.lane,c.releaseInfo.slot);if(!info||info.token!==c.releaseInfo.token||info.time!==c.releaseInfo.time){closePhoneAbilityConfirmation();return;}closePhoneAbilityConfirmation();intent('commitRuneforgedRelease',[c.lane,info.slot,info.token,info.time]);return;}
   // Refresh the legal action list before using the original intent. A removed
   // or changed button cannot commit a stale choice or response index.
   const laneEl=uiLaneElement('PLAYER',c.lane);
@@ -1425,7 +1443,7 @@ function s0PvpCoinRelease(){coinOverlay.classList.remove('open','gl-pvp-coin-res
 window.GL_S0_RC32_PVP_COIN={showChoice:s0PvpCoinChoice,showResult:s0PvpCoinResult,release:s0PvpCoinRelease};
 const rc44SeenFeedback=new Set();
 function resetRc44FeedbackHistory(board){E()?.resetBattleFeedback?.();rc44SeenFeedback.clear();for(const e of board?.pvpRc44FeedbackEvents||[])if(e?.id&&!e.await_cleanse)rc44SeenFeedback.add(e.id);}
-function resetPresentationState(){setPhoneSidebar(false);resetRc44FeedbackHistory(null);glPresentationEpoch++;for(const batch of [...glTrialReturnBatches])batch.cancel();glTrialHandFlightKeys.clear();if(expInspectorOverlay.classList.contains('open'))closeExpInspector();document.querySelectorAll('.gl-mana-loss-notice').forEach(el=>el.remove());pvpDeferredRankTransitions.length=0;pvpDeferredExpReturns.length=0;pvpPresentedExpReturnIds.clear();pvpPendingAttackVisual=null;pvpSeenCombatCommitIds.clear();seenCounterMessages.clear();shownCompletedCounterChains.clear();clearTimeout(counterChainHoldTimer);counterChainBanner.replaceChildren();counterChainBanner.classList.remove('show');seenRacialMessages.clear();seenPlayedActionEvents.clear();seenDiscardNotifications.clear();pvpSeenHealingResultKeys.clear();presentationNoticeQueue.length=0;presentationNoticeActive=false;currentPresentationNotice=null;clearTimeout(counterBannerTimer);counterBanner.classList.remove('show','is-racial','is-mana');counterBanner.style.removeProperty('--gl-notice-duration');presentationPrimed=false;previousVisualState=null;seenPresentationEvents.clear();resolvedHistory=[];historyKnown.clear();activeCardHold=null;glPendingDrawReservations.PLAYER.length=0;glPendingDrawReservations.AI.length=0;glHiddenCommittedDrawSlots.PLAYER.clear();glHiddenCommittedDrawSlots.AI.clear();glOpeningHiddenShardUids.clear();glExternalDrawSequence=Promise.resolve();glExternalManaDrawSequence=Promise.resolve();glExternallyPresentedShardUids.clear();resultShown=false;resultOverlay.classList.remove('open');syncMatchActionButton(null);closeLobbyProgression();resetMatchTimer()}
+function resetPresentationState(){clearCenterChoiceFlights();document.querySelectorAll('.gl-pvp-transient-choice-flight').forEach(e=>e.remove());setPhoneSidebar(false);resetRc44FeedbackHistory(null);glPresentationEpoch++;for(const batch of [...glTrialReturnBatches])batch.cancel();glTrialHandFlightKeys.clear();if(expInspectorOverlay.classList.contains('open'))closeExpInspector();document.querySelectorAll('.gl-mana-loss-notice').forEach(el=>el.remove());pvpDeferredRankTransitions.length=0;pvpDeferredExpReturns.length=0;pvpPresentedExpReturnIds.clear();pvpPendingAttackVisual=null;pvpSeenCombatCommitIds.clear();seenCounterMessages.clear();shownCompletedCounterChains.clear();clearTimeout(counterChainHoldTimer);counterChainBanner.replaceChildren();counterChainBanner.classList.remove('show');seenRacialMessages.clear();seenPlayedActionEvents.clear();seenDiscardNotifications.clear();pvpSeenHealingResultKeys.clear();presentationNoticeQueue.length=0;presentationNoticeActive=false;currentPresentationNotice=null;clearTimeout(counterBannerTimer);counterBanner.classList.remove('show','is-racial','is-mana');counterBanner.style.removeProperty('--gl-notice-duration');presentationPrimed=false;previousVisualState=null;seenPresentationEvents.clear();resolvedHistory=[];historyKnown.clear();activeCardHold=null;glPendingDrawReservations.PLAYER.length=0;glPendingDrawReservations.AI.length=0;glHiddenCommittedDrawSlots.PLAYER.clear();glHiddenCommittedDrawSlots.AI.clear();glOpeningHiddenShardUids.clear();glExternalDrawSequence=Promise.resolve();glExternalManaDrawSequence=Promise.resolve();glExternallyPresentedShardUids.clear();resultShown=false;resultOverlay.classList.remove('open');syncMatchActionButton(null);closeLobbyProgression();resetMatchTimer()}
 function startMatchFromLobby(){
   lobbyErrorText='';const r=E().prepareLocalMatch?.();if(!r?.ok){lobbyErrorText=r?.error||'Could not start match.';renderLobby();return}
   resetPresentationState();lobbyIsOpen=false;lobbyOverlay.classList.remove('open');appRoot?.classList.add('gl-lobby-hidden');renderCoinChoice();
@@ -1486,7 +1504,7 @@ function runOpeningShardGroups(events,serial=null){
   const next=()=>{if(!valid())return;if(gi>=groups.length){glOpeningHiddenShardUids.clear();manaRenderKey='';renderMana();requestAnimationFrame(()=>setTimeout(()=>{if(!valid())return;if(serial!==null)finishPvPOpeningPresentation(serial);else{previousVisualState=visualStateOf(st());presentationPrimed=true;openingPresentationActive=false;E().beginFirstTurn?.(openingFirstSide);setTimeout(renderNow,0)}},180));return}const group=groups[gi++],parts=[];group.forEach(e=>{const side=e.side==='AI'?'AI':'PLAYER',host=side==='PLAYER'?playerManaHost:aiManaHost,to=host?.querySelector('.mana-card[data-uid="'+CSS.escape(String(e.uid))+'"]'),from=zoneEl(side,'Shard Deck');parts.push({src:'/pvp/assets/ui/back-shard.webp',from:from?.querySelector('.zoneCard')||from,to});});runPairMotions(parts,220,()=>{if(!valid())return;group.forEach(e=>glOpeningHiddenShardUids.delete((e.side==='AI'?'AI':'PLAYER')+'|'+String(e.uid)));manaRenderKey='';renderMana();requestAnimationFrame(()=>setTimeout(next,20))})};next();
 }
 function visualStateOf(s){
-  const hero={};for(const side of ['PLAYER','AI']){hero[side]={};for(const lane of laneOrder){const h=sideHeroes(s,side)?.[lane],held=deferredLegacyArtId(s,side,lane,h);hero[side][lane]={card_id:h?.card_id||'',image_id:held||heroImageId(h)||'',legacy:!!h?.legacy_mode,artwork_legacy:!!h?.legacy_mode&&!held,hp:Number(h?.hp||0),exp_cards:Array.isArray(h?.exp_cards)?h.exp_cards.slice():[],statuses:(h?.statuses||[]).map(x=>({name:String(getStatusName(x)||''),duration:Number(x?.duration??1)})).filter(x=>x.name)}}}
+  const hero={};for(const side of ['PLAYER','AI']){hero[side]={};for(const lane of laneOrder){const canonical=sideHeroes(s,side)?.[lane],h=E()?.getBattleLayoutHero?.(side,lane,canonical)||canonical,held=h===canonical?deferredLegacyArtId(s,side,lane,h):null;hero[side][lane]={card_id:h?.card_id||'',image_id:held||heroImageId(h)||'',legacy:!!h?.legacy_mode,artwork_legacy:!!h?.legacy_mode&&!held,hp:Number(h?.hp||0),exp_cards:Array.isArray(h?.exp_cards)?h.exp_cards.slice():[],statuses:(h?.statuses||[]).map(x=>({name:String(getStatusName(x)||''),duration:Number(x?.duration??1)})).filter(x=>x.name)}}}
   return{turn:s.turn,round:Number(s.round||1),phase:s.phase,hero,discard:{PLAYER:(s.playerDiscard||[]).slice(),AI:(s.aiDiscard||[]).slice()},playerMana:(s.playerManaPoolCards||[]).map(x=>String(x.uid)),aiMana:(s.aiManaPoolCards||[]).map(x=>String(x.uid)),presentation:(s.presentationEvents||[]).map(x=>cloneLite(x)).filter(Boolean)};
 }
 function multisetAdded(before,after){const counts=new Map();(before||[]).forEach(id=>counts.set(String(id),(counts.get(String(id))||0)+1));const out=[];(after||[]).forEach(id=>{const k=String(id),n=counts.get(k)||0;if(n>0)counts.set(k,n-1);else out.push(id)});return out;}
@@ -2195,7 +2213,7 @@ function presentPvpOpponentDiscard(evt){
 }
 function buildPresentationPlan(s){
   showNewCounterEvents(s);
-  const cur=visualStateOf(s),prev=previousVisualState;
+  const prev=previousVisualState;
   const plan={draws:[],publicPicks:[],returns:[],expReturns:[],shards:[],heroTransitions:[],moved:[],combatBatches:[],healTargets:[],manaLossNotices:[],playedActions:[],discardNotices:[]};
   for(const evt of pvpProjectedPlayedEvents(s)){
     if(seenPlayedActionEvents.has(evt.id))continue;
@@ -2213,6 +2231,8 @@ function buildPresentationPlan(s){
     if(presentationPrimed&&!openingPresentationActive)plan.rc44Feedback.push(event);
   }
   while(rc44SeenFeedback.size>256)rc44SeenFeedback.delete(rc44SeenFeedback.values().next().value);
+  for(const event of plan.rc44Feedback){if(event.feedback?.kind==='attachment_discard')queueBattlefieldAttachmentDiscard(event.feedback);else E()?.enqueuePvpCommittedFeedback?.(event);}
+  const cur=visualStateOf(s);
   if(openingPresentationActive){
     (cur.presentation||[]).forEach(e=>{if(e?.id&&e.reason==='OPENING_HAND')seenPresentationEvents.add(e.id)});
     previousVisualState=cur;return plan;
@@ -2532,7 +2552,7 @@ function renderTouchResponse(s){
   // A missing presentation row must never remove the only legal PASS control.
   const view=s.pvpResponsePresentation;
   const info=view&&view.card_id===rw.card_id?view:{card_id:rw.card_id,name:rw.ability_name||cv(rw.card_id)?.name||'Incoming action',effect:'Review the incoming card.',damage:Number.isFinite(s.pvpRc44IncomingDamage)&&['incoming_attack','incoming_ability_damage'].includes(rw.kind)?s.pvpRc44IncomingDamage:null,damage_type:rw.damage_type||''};
-  const sig=JSON.stringify(info);
+  const sig=JSON.stringify(info)+'|'+phonePrototype();
   if(key!==touchResponseKey||sig!==touchResponseSignature){
     touchResponseKey=key;touchResponseSignature=sig;
     const img=touchResponseOverlay.querySelector('img');img.alt=info.name||'Incoming card';img.hidden=!phonePrototype()||!info.card_id;if(!img.hidden)setPvpNoticeArtwork(img,info.card_id);
@@ -3090,6 +3110,45 @@ function centerChoiceDestinationForZone(side,type){
 function centerChoiceCardHtml({key,front,back,faceUp=false,selected=false,clickable=false,label='',idx=-1,uid=''}) {
   return '<button type="button" class="gl-center-choice-card'+(faceUp?' is-face-up':'')+(selected?' is-selected':'')+(clickable?' is-clickable':'')+'" data-choice-key="'+esc(key)+'" data-choice-index="'+idx+'" data-choice-uid="'+esc(uid)+'" '+(clickable?'':'tabindex="-1"')+' aria-label="'+esc(label||'Card')+'"><span class="gl-center-choice-flip"><span class="gl-center-choice-face gl-center-choice-back"><img src="'+esc(back||'/pvp/assets/ui/back-main.webp')+'" alt=""></span><span class="gl-center-choice-face gl-center-choice-front"><img src="'+esc(front||back||'/pvp/assets/ui/back-main.webp')+'" alt="'+esc(label||'Card')+'"></span></span></button>';
 }
+// P88: independent flight plane in the existing logical viewport coordinates.
+// No network commit, ACK, card custody or legality depends on its lifetime.
+const centerChoiceFlights=new Map();
+let centerChoiceFlightLayer=null;
+function releaseCenterChoiceFlight(card,record=centerChoiceFlights.get(card)){
+  if(!record||centerChoiceFlights.get(card)!==record)return;
+  centerChoiceFlights.delete(card);clearTimeout(record.timer);record.animation?.cancel();record.motion.remove();
+  if(record.opacity)card.style.setProperty('opacity',record.opacity,record.priority);else card.style.removeProperty('opacity');
+  if(!centerChoiceFlights.size){centerChoiceFlightLayer?.remove();centerChoiceFlightLayer=null;}
+}
+function clearCenterChoiceFlights(){for(const [card,record] of centerChoiceFlights)releaseCenterChoiceFlight(card,record);}
+function animateCenterChoiceFlight(card,frames,options,{hold=false}={}){
+  releaseCenterChoiceFlight(card);
+  if(!card?.isConnected||!card.animate)return Promise.resolve();
+  let record=null;
+  try{
+    const css=getComputedStyle(card),rect=uiRect(card),w=card.offsetWidth,h=card.offsetHeight;
+    if(!rect?.width||!rect.height||!w||!h)return Promise.resolve();
+    const tr=css.transform==='none'?new DOMMatrixReadOnly():new DOMMatrixReadOnly(css.transform);
+    const motion=document.createElement('div'),copy=card.cloneNode(true);
+    motion.className='gl-center-flight-motion';
+    Object.assign(motion.style,{left:(rect.left+rect.width/2-tr.e-w/2)+'px',top:(rect.top+rect.height/2-tr.f-h/2)+'px',width:w+'px',height:h+'px'});
+    for(const a of ['id','data-choice-key','data-choice-index','data-choice-uid'])copy.removeAttribute(a);
+    copy.tabIndex=-1;copy.inert=true;copy.setAttribute('aria-hidden','true');
+    for(const prop of ['filter','border-radius','background','border','padding','box-sizing','box-shadow'])copy.style.setProperty(prop,css.getPropertyValue(prop),'important');
+    for(const [prop,value] of Object.entries({position:'absolute',inset:'0',margin:'0',width:w+'px',height:h+'px','min-width':'0','max-width':'none','min-height':'0','max-height':'none',transform:'none',transition:'none',opacity:'1','pointer-events':'none'}))copy.style.setProperty(prop,value,'important');
+    const flip=card.querySelector('.gl-center-choice-flip'),copyFlip=copy.querySelector('.gl-center-choice-flip');
+    if(flip&&copyFlip){copyFlip.style.transition='none';copyFlip.style.transform=getComputedStyle(flip).transform;}
+    motion.appendChild(copy);
+    if(!centerChoiceFlightLayer){centerChoiceFlightLayer=document.createElement('div');centerChoiceFlightLayer.className='gl-center-flight-layer';centerChoiceFlightLayer.setAttribute('aria-hidden','true');centerChoiceFlightLayer.inert=true;document.body.appendChild(centerChoiceFlightLayer);}
+    centerChoiceFlightLayer.appendChild(motion);
+    record={motion,animation:null,timer:null,opacity:card.style.getPropertyValue('opacity'),priority:card.style.getPropertyPriority('opacity')};
+    centerChoiceFlights.set(card,record);card.style.setProperty('opacity','0','important');
+    record.animation=motion.animate(frames,options);
+    // A lost visual callback cannot retain an invisible original or stale face.
+    record.timer=setTimeout(()=>releaseCenterChoiceFlight(card,record),Math.max(1000,Number(options.duration||0)+500));
+    return record.animation.finished.then(()=>{if(!hold)releaseCenterChoiceFlight(card,record);},()=>releaseCenterChoiceFlight(card,record));
+  }catch(_){if(record)releaseCenterChoiceFlight(card,record);return Promise.resolve();}
+}
 function animateCenterChoiceEntrance(origin,mode='',p=null){
   if(!origin)return;
   // Mana center modes are clone-only. Each center clone starts from the real card's
@@ -3107,7 +3166,7 @@ function animateCenterChoiceEntrance(origin,mode='',p=null){
     const angle=(sr?.angle||0)-(cr?.angle||0);
     // Selected cards retain their existing CSS raised position throughout.
     const base=getComputedStyle(card).transform,rest=base==='none'?'translate(0,0)':base;
-    try{card.animate([{transform:`translate(${sx-cx}px,${sy-cy}px) rotate(${angle}deg) scale(${scale}) ${rest}`,opacity:.2},{transform:rest,opacity:1}],{duration:360+i*18,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}).finished.catch(()=>{});}catch{}
+    animateCenterChoiceFlight(card,[{transform:`translate(${sx-cx}px,${sy-cy}px) rotate(${angle}deg) scale(${scale}) ${rest}`,opacity:.2},{transform:rest,opacity:1}],{duration:360+i*18,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
   });
 }
 function animateCenterChoiceFlip(cards,faceUp=true){
@@ -3121,7 +3180,7 @@ function animateCenterChoiceTo(card,target,duration=430){
   if(!r||!tr)return Promise.resolve();
   const base=getComputedStyle(card).transform,rest=base==='none'?'translate(0,0)':base;
   const dx=tr.x-r.x,dy=tr.y-r.y,scale=tr.width/Math.max(1,r.width),angle=tr.angle-r.angle;
-  try{return card.animate([{transform:rest,opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${scale}) ${rest}`,opacity:.12}],{duration,easing:'cubic-bezier(.25,.7,.2,1)',fill:'forwards'}).finished.catch(()=>{})}catch{return Promise.resolve()}
+  return animateCenterChoiceFlight(card,[{transform:rest,opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${scale}) ${rest}`,opacity:.12}],{duration,easing:'cubic-bezier(.25,.7,.2,1)',fill:'both'},{hold:true});
 }
 function animateCenterChoiceIntoDeck(card,target,duration=340){
   if(!card||!target)return Promise.resolve();
@@ -3132,7 +3191,7 @@ function animateCenterChoiceIntoDeck(card,target,duration=340){
   const at=(t,scale)=>`translate(${dx*t}px,${dy*t}px) rotate(${angle*t}deg) scale(${scale}) ${rest}`;
   // Keep the Mana artwork visible until it actually reaches its deck card.
   const frames=[{offset:0,transform:rest,opacity:1},{offset:.78,transform:at(.82,1+(endScale-1)*.82),opacity:1},{offset:.94,transform:at(1,endScale),opacity:1},{offset:1,transform:at(1,endScale*.96),opacity:0}];
-  try{return card.animate(frames,{duration,easing:'cubic-bezier(.2,.72,.18,1)',fill:'forwards'}).finished.catch(()=>{})}catch{return Promise.resolve()}
+  return animateCenterChoiceFlight(card,frames,{duration,easing:'cubic-bezier(.2,.72,.18,1)',fill:'both'},{hold:true});
 }
 function centerPoolCardTarget(side,uid){
   const host=side==='PLAYER'?playerManaHost:aiManaHost;
@@ -3141,12 +3200,12 @@ function centerPoolCardTarget(side,uid){
 function animateCenterChoiceShuffle(cards){
   const list=[...cards];if(list.length<2)return Promise.resolve();
   const mid=(list.length-1)/2;
-  try{return Promise.all(list.map((c,i)=>c.animate([
+  return Promise.all(list.map((c,i)=>animateCenterChoiceFlight(c,[
     {transform:'translateX(0) rotate(0deg)'},
     {transform:`translateX(${Math.round((mid-i)*18)}px) rotate(${i%2?3:-3}deg)`},
     {transform:`translateX(${Math.round((i-mid)*10)}px) rotate(${i%2?-2:2}deg)`},
     {transform:'translateX(0) rotate(0deg)'}
-  ],{duration:360,easing:'ease-in-out'}).finished.catch(()=>{}))).then(()=>{})}catch{return Promise.resolve()}
+  ],{duration:360,easing:'ease-in-out',fill:'both'}))).then(()=>{});
 }
 async function animateCenterChoiceExit(selectedKeys,selectedTarget,otherTarget,{revealSelected=false,returnSide=''}={}){
   if(centerChoiceBusy)return false;centerChoiceBusy=true;centerChoiceStage.classList.add('is-busy');
@@ -3164,7 +3223,7 @@ async function animateCenterChoiceExit(selectedKeys,selectedTarget,otherTarget,{
 // Nonblocking, clone-only motion. No changes to payment or blind selection.
 function pvpTransientChoiceFlight(src,fromEl,targetEl){
   const from=pvpMeasuredPose(fromEl),to=pvpMeasuredPose(targetEl);if(!src||!from||!to)return;
-  const visual=document.createElement('img');visual.src=src;visual.alt='';visual.setAttribute('aria-hidden','true');
+  const visual=document.createElement('img');visual.className='gl-pvp-transient-choice-flight';visual.src=src;visual.alt='';visual.setAttribute('aria-hidden','true');
   visual.style.cssText='position:fixed;z-index:2147483500;pointer-events:none;object-fit:contain;will-change:left,top,width,height,transform,opacity;';
   writePvpFlightPose(visual,from);document.body.appendChild(visual);
   const frame=(p,opacity)=>({left:p.left+'px',top:p.top+'px',width:p.width+'px',height:p.height+'px',transform:'rotate('+p.angle+'deg)',opacity});
@@ -3252,6 +3311,7 @@ if(typeof ResizeObserver!=='undefined'){
 }
 if(document.fonts?.ready)document.fonts.ready.then(fitOpenDirectActionCards);
 function resetCenterChoiceVisualState(){
+  clearCenterChoiceFlights();
   centerChoiceBusy=false;centerChoiceStage.classList.remove('is-busy');
   const copy=centerChoiceStage.querySelector('.gl-center-choice-copy'),actions=centerChoiceStage.querySelector('.gl-center-choice-actions');
   copy?.classList.remove('is-fading');actions?.classList.remove('is-fading');
@@ -3359,11 +3419,11 @@ function renderCenterChoiceStage(s){
     otherTarget=heroCardEl(p.target_side||'PLAYER',p.target_lane);
   }else if(mode==='bard'){
     const ids=s.playerHand||[],chosen=new Set((p.selected_indices||[]).map(Number));
-    const max=Number(p.max_count||1),rank=max>1?'MAESTRO':'BARD';
+    const max=Number(p.max_count||1),draw=Number(p.draw_count||1),rank=draw>1?'MAESTRO':'BARD';
     identity='bard|'+p.source_lane+'|'+rank+'|'+ids.join('|');
     sig=identity+'|'+[...chosen].sort().join(',');
-    titleText=String(p.ability_name|| (max>1?'ORCHESTRAL CRESCENDO':'PROLONGED SYMPHONY')).toUpperCase();
-    helperText=max>1?'Discard up to 2 cards, then draw the same number.':'Discard up to 1 card, then draw 1 card.';
+    titleText=String(p.ability_name|| (draw>1?'ORCHESTRAL CRESCENDO':'PROLONGED SYMPHONY')).toUpperCase();
+    helperText='Discard 1 card, then draw '+draw+' card'+(draw===1?'':'s')+'. Or SKIP.';
     statusText=chosen.size+' / '+max+' SELECTED';
     cards=ids.map((id,i)=>({key:String(i),idx:i,front:art(id),back:'/pvp/assets/ui/back-main.webp',faceUp:true,selected:chosen.has(i),clickable:true,label:cv(id)?.name||id}));
     selectedTarget=centerChoiceDestinationForZone('PLAYER','Discard Pile');otherTarget=centerChoiceDestinationForZone('PLAYER','Hand');
@@ -3407,7 +3467,7 @@ function renderCenterChoiceStage(s){
     identity='draw-replacement|'+String(p.source_lane||'')+'|'+String(p.abilityId||'')+'|'+id+'|'+String(p.hand_index);
     sig=identity;
     titleText=String(p.abilityName||'DRAW REVIEW').toUpperCase();
-    helperText='Review the card you just drew. Choose to keep it or shuffle it back and redraw.';
+    helperText='Review the card you just drew. Choose to keep it or put it at the bottom of the Main Deck and redraw.';
     statusText='1 CARD DRAWN';
     cards=id?[{key:id,front:art(id),back:'/pvp/assets/ui/back-main.webp',faceUp:true,selected:false,clickable:false,label:cv(id)?.name||id}]:[];
     selectedTarget=centerChoiceDestinationForZone('PLAYER','Main Deck');
@@ -3468,7 +3528,7 @@ function renderCenterChoiceStage(s){
   // The PAY MANA buttons are rebuilt when a Surge toggle/payment changes.
   // Do not leave a tooltip anchored to a now-detached button/wrapper.
   if(heroActionTipOwner&&actions.contains(heroActionTipOwner))closeHeroActionTip();
-  cardsHost.innerHTML='';actions.innerHTML='';
+  clearCenterChoiceFlights();cardsHost.innerHTML='';actions.innerHTML='';
   cardsHost.style.setProperty('--gl-choice-count',String(Math.max(1,cards.length)));
   cardsHost.innerHTML=cards.map(centerChoiceCardHtml).join('');
   // Payment and blind Shard choices never open artwork previews. Other face-up
@@ -3597,7 +3657,7 @@ function renderCenterChoiceStage(s){
   }else if(mode==='draw-replacement'){
     // The displayed card is not a choice target. Only the two decision buttons are interactive.
     makeBtn('KEEP CARD','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('commitDrawReplacementChoice',[false])});
-    makeBtn('SHUFFLE & REDRAW','gl-center-choice-primary',false,async()=>{
+    makeBtn('RETURN & REDRAW','gl-center-choice-primary',false,async()=>{
       if(centerChoiceBusy)return;
       const current=cardsHost.querySelector('.gl-center-choice-card');
       centerChoiceBusy=true;centerChoiceStage.classList.add('is-busy');
@@ -3856,8 +3916,14 @@ function renderHero(side,lane,h,s){
      !pack.querySelector(':scope > .gl-rank-old-hero') &&
      !hc.classList.contains('gl-presentation-hidden'))
     laneEl.classList.remove('gl-rank-transitioning');
+  const layoutHero=E()?.getBattleLayoutHero?.(side,lane,h)||h;
   const visualHero=E()?.getBattlePresentationHero?.(side,lane,h)||h;
-  const heldArtworkId=deferredLegacyArtId(s,side,lane,h),holdArtwork=!!heldArtworkId;
+  const layoutHeld=layoutHero!==h;
+  // A lane displaying a previously committed physical Hero must not send a
+  // click for a different canonical Hero. This is a bounded local visual hold,
+  // never a gameplay/Response/ACK gate; server state continues independently.
+  laneEl.inert=layoutHeld;laneEl.classList.toggle('gl-layout-feedback-held',layoutHeld);
+  const heldArtworkId=layoutHeld?null:deferredLegacyArtId(s,side,lane,h),holdArtwork=!!heldArtworkId;
   const id=heldArtworkId||heroImageId(visualHero),v=cv(id);let img=hc.querySelector(':scope > img');if(!img){img=document.createElement('img');hc.prepend(img)}
   if(id)glPvpStableHeroArtwork(img,art(id),visualHero?.legacy_mode&&!holdArtwork?'/pvp/assets/ui/back-legacy.webp':'/pvp/assets/ui/back-main.webp');img.alt=v?.name||'Hero';img.classList.add('heroImg');bindBattlefieldPreview(img,'hero',hc);
   // HP/state UI belongs to the lane overlay and never rotates with the physical Hero package.
@@ -3935,11 +4001,11 @@ function renderHero(side,lane,h,s){
   }:null;
   if(id)hc.dataset.glReviewId=id;else delete hc.dataset.glReviewId;hc.ondblclick=e=>{e.preventDefault();e.stopPropagation();clearTimeout(hc._glSingleClickTimer);hc._glSingleClickTimer=null;openCardReview(id)};
   img.draggable=false;
-  const delayExhaust=false,exhaustedVisual=!!h?.exhausted;
+  const delayExhaust=false,exhaustedVisual=!!visualHero?.exhausted;
   pack.classList.toggle('is-exhausted',exhaustedVisual);
   pack.classList.toggle('is-ready',!exhaustedVisual);
-  renderExpStack(pack,h,exhaustedVisual);
-  renderAttachments(laneEl,h,side,lane,s);renderStatuses(laneEl,h,s,side,lane,delayExhaust);renderHeroActions(laneEl,side,lane,s);
+  renderExpStack(pack,visualHero,exhaustedVisual);
+  renderAttachments(laneEl,visualHero,side,lane,s);renderStatuses(laneEl,['status_removal_choice','saint_purify_choice'].includes(s?.pending?.type)?sideHeroes(s,side)?.[lane]:visualHero,s,side,lane,delayExhaust);renderHeroActions(laneEl,side,lane,s);
 }
 function targetSelectionLanes(p){
   // Runtime is the sole authority for Area of Attack / Range / special targeting.
@@ -3980,6 +4046,7 @@ function renderAttachments(laneEl,h,side,lane,s){
   const at=(h?.attachments||[]).slice(0,2);
   const needed=new Map();
   at.forEach((entry,slot)=>{const id=typeof entry==='string'?entry:entry?.card_id;if(id)needed.set(String(slot),String(id))});
+  laneEl.querySelectorAll(':scope > .gl-runeforged-actions').forEach(node=>{if(needed.get(node.dataset.slot)!=='S0-MAG-027')node.remove()});
   // Keep unchanged elements connected: no image decode/flicker or lost hover.
   laneEl.querySelectorAll(':scope > .attachment-card').forEach(node=>{
     if(needed.get(node.dataset.glAttachmentSlot)!==node.dataset.glCardId)node.remove();
@@ -4010,6 +4077,13 @@ function renderAttachments(laneEl,h,side,lane,s){
       if(badge.textContent!==String(counter))badge.textContent=String(counter);
       if(badge.getAttribute('aria-label')!==label)badge.setAttribute('aria-label',label);
     }else badge?.remove();
+    const release=side==='PLAYER'&&id==='S0-MAG-027'&&pvpRuneforgedReleaseInfo(s,lane,slot);
+    // Keep the attachment under the physical Hero as before. Its button is
+    // a sibling in the lane's control layer, so exhausted Hero rotation cannot hide it.
+    let actions=laneEl.querySelector(':scope > .gl-runeforged-actions[data-slot="'+slot+'"]');
+    if(release&&!actions){actions=document.createElement('div');actions.className='card-actions gl-runeforged-actions';actions.dataset.slot=String(slot);const button=document.createElement('button');button.type='button';button.className='play';button.textContent='RELEASE';button.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openPvpRuneforgedRelease(button,lane,slot);});actions.appendChild(button);laneEl.appendChild(actions);}
+    if(release&&actions){actions.style.left=(d.offsetLeft+d.offsetWidth/2)+'px';actions.style.top=(d.offsetTop-4)+'px';}
+    else actions?.remove();
   });
 }
 // Mobile status info is a read-only tap portal, independent of the lane's
@@ -4950,7 +5024,7 @@ function isReturnToHandSearch(p){
   if(!p||p.type!=='card_search_choice'||pendingOwner(p)!=='PLAYER')return false;
   const zone=candidateSourceZone(p);
   return (zone==='deck'||zone==='discard')&&
-    !['replenish_to_deck','s0_condition_precommit','s0_response_condition_precommit'].includes(String(p.resolve_to||''));
+    !['replenish_to_deck','restock_to_deck','s0_condition_precommit','s0_response_condition_precommit'].includes(String(p.resolve_to||''));
 }
 let glHandSearchSessionKey='';
 // Track a stable mobile popup session so selection updates never reset scrolling.
@@ -5428,10 +5502,12 @@ function openGameResult(){
   const s=st();
   if(!s?.gameOver||lobbyIsOpen)return;
   showGameResult(s);
-  resultOverlay.classList.add('open');
+  if(resultShown)resultOverlay.classList.add('open');
 }
 function showGameResult(s){
   if(!s?.gameOver||resultShown)return;
+  // Local playback only: the server has already committed the result.
+  if(window.GL_APP_MODE==='PVP'&&E()?.isBattleFeedbackBusy?.())return;
   resultShown=true;stopMatchTimer();
   const spectator=window.GL_APP_MODE==='PVP'&&window.GL_PVP_LOCAL_ROLE==='spectator';
   const ownership=spectator?pvpPlayedPerspective():null;
@@ -5497,10 +5573,6 @@ function renderNow(){
   // Only normalize objectively inconsistent Response state. Mandatory gameplay choices are never force-cleared.
   if(repairBlockingStateIfNeeded(s)){setTimeout(renderNow,0);return;}
   const presentationPlan=buildPresentationPlan(s);
-  for(const event of presentationPlan.rc44Feedback||[]){
-    if(event.feedback?.kind==='attachment_discard')queueBattlefieldAttachmentDiscard(event.feedback);
-    else E()?.enqueuePvpCommittedFeedback?.(event);
-  }
   if(uiResponseSourceChoice&&s.responseWindow?.response_owner!=='PLAYER')uiResponseSourceChoice=null;
   if(responseRollbackSnapshot&&s.pending?.type!=='response_payment_choice'&&!uiResponseSourceChoice&&s.responseWindow?.response_owner!=='PLAYER')responseRollbackSnapshot=null;
   autoSpecialChoices(s);glPvpWarmVisibleArtwork(s);const chain=renderCombatStacks(s);
@@ -5611,6 +5683,7 @@ function initStableBattlefieldReviewGestures(){
   // Count stable delegated pointer-downs while Hero/combat cards keep their normal dblclick handler.
   BF.addEventListener('pointerdown',e=>{
     if(e.pointerType==='touch'||e.pointerType==='pen'||(e.button!=null&&e.button!==0))return;
+    if(e.target?.closest?.('button,a,[role=button],.card-actions')){glAttachmentLastPress={key:'',at:0};return;}
     const card=e.target?.closest?.('.attachment-card[data-gl-card-id]');
     if(!card||!BF.contains(card)){glAttachmentLastPress={key:'',at:0};return}
     const id=card.dataset.glCardId;if(!id)return;

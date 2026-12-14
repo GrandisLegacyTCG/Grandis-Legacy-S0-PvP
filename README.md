@@ -1,7 +1,7 @@
 # Grandis Legacy — Season 0 PvP Standalone
 
-**Status:** RC47 P73–P80 — Local QA Candidate. Production stability requires deployment acceptance.  
-**Standalone UI donor reference:** **VS AI RC47 Standalone** (gameplay and presentation reference; PvP network authority retained). Card data targets Main Deck R4.0 / Legacy R4.1 / Mana R3 and Rulebook v3.7.  
+**Status:** RC48 P81–P96 — Local QA Candidate. Paired repository packages passed the recorded local regression and packaging checks. Native production WSS, real two-browser multiplayer and physical-device acceptance remain required before promotion to Stable.  
+**Standalone UI donor reference:** **VS AI RC48 Standalone (v2)** (gameplay and presentation reference; PvP network authority retained). Card data targets Main / Legacy / Mana v2.0, Deck Builder v1.73 and Rulebook v3.8.  
 **Network ownership:** Independent PvP server-authoritative multiplayer. It must not be overwritten by VS AI integration.
 
 ## What this repository contains
@@ -12,7 +12,7 @@
 
 Private development notes, donor change histories, internal handoffs, QA screenshots/logs and internal release incident reports are intentionally **not included**. Network behavior and mandatory engineering rules remain public in [`docs/NETWORK_RULES.md`](docs/NETWORK_RULES.md).
 
-Current gameplay and Card Review use the consolidated active RC47 registry (244 non-Mana definitions and 6 Mana cards); startup rejects an incomplete registry. The pinned DEV45 foundation is required for engine integrity, not a live historical fallback. The two historical RC44 overlay scripts are retired.
+Current gameplay and Card Review use the consolidated active RC48 registry (245 non-Mana definitions and 6 Mana cards); startup rejects an incomplete registry. The pinned DEV45 foundation is required for engine integrity, not a live historical fallback. The two historical RC44 overlay scripts are retired.
 
 ## Install and run
 
@@ -41,3 +41,5 @@ The server serves the Lobby at `/`, Battlefield at `/battle/`, WebSocket at `/ws
 The separate Website package contains only a `pvp/` subtree. It uses root-owned Website artwork/assets where appropriate, while **this standalone package is self-contained**. Website and Standalone clients must use the same compatible build and protocol; the Website uses the approved remote `wss://` endpoint, whereas Standalone uses same-origin `/ws`.
 
 **Do not import AI autoplay, local gameplay authority or a donor network implementation into PvP.** Do not auto-upload or deploy on behalf of the owner.
+
+RC48 uses an incompatible build identity; replace the paired client/backend together. The Website requires the RC48 v2 shared root. Post-match cleanup defaults to 180 seconds after the authoritative finish timestamp; `POST_MATCH_CLEANUP_MS` can override it.

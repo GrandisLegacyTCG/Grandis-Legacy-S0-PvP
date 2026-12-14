@@ -16,7 +16,7 @@ for(const doc of docPaths){
 }
 assert.deepEqual(missing,[],'A production script or stylesheet is missing');
 const artwork=readdirSync(join(root,'battle/card-art')).filter(x=>/^S0-.*\.webp$/.test(x));
-assert.equal(artwork.length,250,'Season 0 original artwork count');
+assert.equal(artwork.length,251,'Season 0 original artwork count');
 const thumbs=readdirSync(join(root,'battle/assets/thumbnails')).filter(x=>/^S0-.*\.webp$/.test(x));
 assert.deepEqual(thumbs.sort(),artwork.sort(),'Exact-card thumbnail coverage');
 for(const effect of ['Cleanse','Invincible','Negate','Reflect','Revive'])assert.ok(existsSync(join(root,'engine/assets/battle',effect+'.png')),'Missing VFX '+effect);
@@ -36,13 +36,13 @@ const {createHash}=await import('node:crypto');
 const ctx={window:{}};
 vm.runInNewContext(readFileSync(join(root,'battle/engine/js/static-data.js'),'utf8'),ctx);
 const live=ctx.window,defs=live.GL_CARD_DEFINITIONS,manifest=live.GL_ASSET_MANIFEST.cards,review=live.GL_DB166_REVIEW_CARDS;
-assert.equal(live.GL_SOURCE_STACK.source_authority_stack_bundle,'RC46-CURRENT');
-assert.equal(defs.cards.length,244);assert.equal(new Set(defs.cards.map(c=>c.card_id)).size,244);
-assert.equal(Object.keys(review).length,244);assert.equal(Object.keys(manifest).length,250);
+assert.equal(live.GL_SOURCE_STACK.source_authority_stack_bundle,'RC48-CURRENT');
+assert.equal(defs.cards.length,245);assert.equal(new Set(defs.cards.map(c=>c.card_id)).size,245);
+assert.equal(Object.keys(review).length,245);assert.equal(Object.keys(manifest).length,251);
 for(const c of defs.cards){assert.ok(review[c.card_id],c.card_id);assert.equal(c.asset.sha256,manifest[c.card_id].sha256);}
 for(const [id,m] of Object.entries(manifest))assert.equal(createHash('sha256').update(readFileSync(join(root,'battle/card-art',id+'.webp'))).digest('hex'),m.sha256,id);
 const tc={window:{}};vm.runInNewContext(readFileSync(join(root,'battle/runtime/pvp-card-thumbnails.js'),'utf8'),tc);
-assert.equal(Object.keys(tc.window.GL_PVP_CARD_THUMBNAILS).length,250);
+assert.equal(Object.keys(tc.window.GL_PVP_CARD_THUMBNAILS).length,251);
 for(const [id,src] of Object.entries(tc.window.GL_PVP_CARD_THUMBNAILS))assert.deepEqual(Buffer.from(src.split(',')[1],'base64'),readFileSync(join(root,'battle/assets/thumbnails',id+'.webp')),id);
 assert.equal(live.GL_DB166_REVIEW_CARDS['S0-MAG-028'].name,'Intimidate');
 assert.match(live.GL_DB166_REVIEW_CARDS['S0-MAG-026'].text,/MANA BURN 2/);
@@ -52,4 +52,4 @@ assert.doesNotMatch(live.GL_DB166_REVIEW_CARDS['S0-ARC-024'].rows[0].text,/RANGE
 const loaders=docPaths.map(doc=>readFileSync(join(root,doc),'utf8')).concat(readFileSync(join(root,'../server/headless-rc32.mjs'),'utf8')).join('\n');
 assert.doesNotMatch(loaders,/rc44-main-deck-r40-active\.js|rc44-card-review-current\.js|rc41-approved-print-overrides\.js|rc42-main-deck-r398-overlay\.js/);
 assert.match(loaders,/engine\/js\/static-data\.js/);
-console.log('PASS consolidated RC47 registry, all 250 full-art hashes and exact embedded thumbnail files');
+console.log('PASS consolidated RC48 registry, all 251 full-art hashes and exact embedded thumbnail files');

@@ -25,9 +25,9 @@ const BASE=path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC=path.join(BASE,'public');
 const PORT=Number(process.env.PORT||3000);
 const HOST=String(process.env.HOST||'0.0.0.0').trim()||'0.0.0.0';
-const VERSION='S0-RC47-PVP-P73-P80';
-const BUILD_ID='gl-s0-pvp-rc47-r40-r41-mr3-20261209-p80';
-const BUILD_LABEL=`Grandis Legacy PvP · Season 0 RC47 · Main R4.0 / Legacy R4.1 / Mana R3 · Rulebook v3.7 · Network RC6 Stage 2 · Local QA Candidate`;
+const VERSION='S0-RC48-PVP-P81-P96';
+const BUILD_ID='gl-s0-pvp-rc48-v20-db173-rb38-20261214-p96';
+const BUILD_LABEL=`Grandis Legacy PvP · Season 0 RC48 · Main/Legacy/Mana v2.0 · DB v1.73 · Rulebook v3.8 · Network RC6`;
 const AUTHORITY_BUNDLE_SHA256=createHash('sha256').update(readFileSync(path.join(PUBLIC,'battle/engine/shared-app/app.bundle.js'))).digest('hex');
 // Parse the approved Season 0 RC42 engine BEFORE the server accepts players. This
 // removes script reads + JS compilation from the synchronous START MATCH path.
@@ -47,7 +47,7 @@ const COIN_RESULT_TIMEOUT_MS=Math.max(1000,Number(process.env.COIN_RESULT_TIMEOU
 const COIN_ACK_GRACE_MS=Math.max(500,Number(process.env.COIN_ACK_GRACE_MS)||12*1000);
 const COIN_DISCONNECT_GRACE_MS=Math.max(1000,Number(process.env.COIN_DISCONNECT_GRACE_MS)||45*1000);
 const IDLE_SWEEP_MS=Math.max(200,Number(process.env.IDLE_SWEEP_MS)||5000);
-const POST_MATCH_CLEANUP_MS=Math.max(1000,Number(process.env.POST_MATCH_CLEANUP_MS)||60000);
+const POST_MATCH_CLEANUP_MS=Math.max(1000,Number(process.env.POST_MATCH_CLEANUP_MS)||180000);
 
 const mime={
   '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8',
@@ -230,6 +230,7 @@ class Season0BattleAuthority {
     delete st.cardSwapNotices;
     delete st.pvpLocalLegalLegacyAbilities;
     delete st.pvpLocalHandDropTargets;
+    delete st.pvpLocalRuneforgedReleaseActions;
     delete st.pvpResponsePresentation;
     // A spectator must not see EITHER player's unpublished hand or Mana.
     st.playerHand=Array.from({length:st.playerHandCount||st.playerHand?.length||0},()=> '__HIDDEN_CARD_BACK__');

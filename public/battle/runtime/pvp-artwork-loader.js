@@ -79,13 +79,19 @@ function load(src,options={}){
   jobs.set(src,job);retryOnOnline.delete(src);queue.push(job);run();
   return job.promise;
 }
+function invalidate(img){
+  img._glPvpArtworkGeneration=(img._glPvpArtworkGeneration||0)+1;
+  img._glPvpArtworkRequested=null;
+  delete img.dataset.glPvpArtId;delete img.dataset.glPvpArtFull;delete img.dataset.glPvpArtStage;
+  docObservers.get(img.ownerDocument||document)?.unobserve(img);
+}
 function bind(img,{cardId,src,priority='hand',canRevealFace=true,deferOriginal=false}={}){
   if(!img)return false;
   cardId=String(cardId||'');
   if(!canRevealFace){
     // This API deliberately does not choose a hidden-card visual or attempt a
     // network request. The existing Draw/Privacy renderer owns that state.
-    return false;
+    invalidate(img);return false;
   }
   const original=resolveUrl(src),thumbnail=THUMBS[cardId];
   if(!original||!cardId)return false;
@@ -111,8 +117,9 @@ function bind(img,{cardId,src,priority='hand',canRevealFace=true,deferOriginal=f
   if(img._glPvpArtworkRequested===generation)return !!thumbnail;
   img._glPvpArtworkRequested=generation;
   load(original,{priority}).then(ok=>{
-    img._glPvpArtworkRequested=null;
-    if(!ok || img._glPvpArtworkGeneration!==generation ||
+    if(img._glPvpArtworkRequested===generation)img._glPvpArtworkRequested=null;
+    const current=img.getAttribute?.('src')||'';
+    if(!ok || !img.isConnected || (current!==thumbnail&&resolveUrl(current)!==original) || img._glPvpArtworkGeneration!==generation ||
        img.dataset.glPvpArtId!==cardId || img.dataset.glPvpArtFull!==original)return;
     // The full original is loaded and decoded *before* assigning its src.
     // Browsers reuse the resource cache. The thumbnail remains on failure.
@@ -130,7 +137,7 @@ function inspect(img){
   if(!img||img.tagName!=='IMG'||!img.getAttribute)return;
   const raw=img.getAttribute('src')||'';
   const id=idFromVisibleSrc(raw);
-  if(!id)return;
+  if(!id){if(img.dataset.glPvpArtId&&raw!==THUMBS[img.dataset.glPvpArtId])invalidate(img);return;}
   const canonical=resolveUrl(raw);
   if(img.dataset.glPvpArtId===id && img.dataset.glPvpArtFull===canonical &&
      img.dataset.glPvpArtStage==='full')return;
@@ -165,7 +172,7 @@ function attach(doc){
         if(!entry.isIntersecting)continue;
         io.unobserve(entry.target);
         const img=entry.target,id=img.dataset.glPvpArtId,original=img.dataset.glPvpArtFull;
-        if(id&&original&&img.dataset.glPvpArtStage==='thumb')
+        if(id&&original&&img.isConnected&&img.getAttribute('src')===THUMBS[id]&&img.dataset.glPvpArtStage==='thumb')
           bind(img,{cardId:id,src:original,priority:'public'});
       }
     },{rootMargin:'120px'});

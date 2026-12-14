@@ -436,6 +436,9 @@ function update(snap,{force=false,receivedAt=null,skipFeedbackHistory=false}={})
  if(force){state.lastImportedRevision=null;try{window.dispatchEvent(new CustomEvent('gl-pvp-local-choice-reset',{detail:null}))}catch{}}
  const m=snap?.match||{},me=snap?.local||{};
  state.status=m.status||'setup';state.role=me.role||'spectator';state.seat=me.seat||null;
+ const deadline=Date.parse(m.postMatchCleanupAt||''),serverClock=Date.parse(snap.serverTime||'');
+ // Keep the countdown anchored to the authoritative server deadline, even if the device clock differs.
+ window.GL_PVP_POSTMATCH_EXPIRES_AT=m.status==='finished'&&Number.isFinite(deadline)?(Number.isFinite(serverClock)?Date.now()+Math.max(0,deadline-serverClock):deadline):0;
  const active=['coin-flip','coin-result','started','finished'].includes(state.status);
  document.title=(active?(state.role==='spectator'?'PvP Spectator':'PvP Match'):'PvP Lobby')+' · Grandis Legacy';
  const spectator=state.role==='spectator',rows=snap.players||[];
@@ -536,7 +539,7 @@ function update(snap,{force=false,receivedAt=null,skipFeedbackHistory=false}={})
  if(state.role==='spectator'){
    showError('Spectator mode — both players’ private cards are hidden; actions are disabled.');
  }
- if(m.status==='finished')window.GL_PVP_POSTMATCH_EXPIRES_AT=Date.parse(m.postMatchCleanupAt||'')||0;
+
 }
 function onServerMessage(ev){
 const receivedAt=clock();let msg;try{msg=JSON.parse(ev.data)}catch{return}

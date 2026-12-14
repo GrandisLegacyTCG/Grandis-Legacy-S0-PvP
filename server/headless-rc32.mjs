@@ -668,6 +668,10 @@ export class Season0HeadlessAuthority {
       try { this.#restore(seat);const view=this.#bridge.getPvpResponsePresentation?.();if(view)st.pvpResponsePresentation=clone(view); }
       catch { /* Presentation must never prevent a legal ACK or state snapshot. */ }
     }
+    st.pvpLocalRuneforgedReleaseActions = [];
+    if(st.turn==='PLAYER'&&st.phase==='Battle'&&!st.pending&&!st.responseWindow&&!st.gameOver){
+      this.#restore(seat);st.pvpLocalRuneforgedReleaseActions=clone(this.#bridge.getPvpRuneforgedReleaseActions?.()||[]);
+    }
     st.pvpLocalHandDropTargets = [];
     if (this.#revision>=2 && st.turn==='PLAYER' && !st.pending && !st.responseWindow && !st.gameOver) {
       this.#restore(seat);

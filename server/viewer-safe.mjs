@@ -7,10 +7,11 @@ const HIDDEN = '__HIDDEN_CARD_BACK__';
 const clone = (v) => structuredClone(v);
 const hidden = (n) => Array.from({length: Math.max(0, Math.min(1000, Number(n) || 0))}, () => HIDDEN);
 function safeFeedback(src,depth){
-  if(!src||depth>4||!['attack','heal','cleanse','invincible','negate','reflect','revive','hp','status','group','attachment_discard','defense'].includes(src.kind))return null;
+  if(!src||depth>4||!['attack','heal','cleanse','invincible','negate','reflect','revive','hp','status','group','attachment_discard','defense','swap','legacy'].includes(src.kind))return null;
   const out={kind:src.kind};
   if(['PLAYER','AI'].includes(src.side))out.side=src.side;
   if(['LEFT','CENTER','RIGHT'].includes(src.lane))out.lane=src.lane;
+  if(src.kind==='swap'){if(!['LEFT','CENTER','RIGHT'].includes(src.to_lane)||!out.lane||src.to_lane===out.lane||!out.side)return null;out.to_lane=src.to_lane;}
   for(const k of ['hero_id','card_id','legacy_card_id'])if(/^S0-[A-Z0-9]+-[A-Z0-9]+$/.test(String(src[k]||'')))out[k]=src[k];
   if(typeof src.hero_instance==='string'&&/^[A-Za-z0-9:_-]{1,100}$/.test(src.hero_instance))out.hero_instance=src.hero_instance;
   for(const k of ['hp_before','hp_after'])if(Number.isFinite(src[k]))out[k]=Math.max(0,Math.min(10000,src[k]));
@@ -18,7 +19,8 @@ function safeFeedback(src,depth){
   if(['heal','damage'].includes(src.hp_change))out.hp_change=src.hp_change;
   for(const k of ['attack_kind','defense_kind'])if(['P','M'].includes(src[k]))out[k]=src[k];
   if(['hit','block','dodge','negate','invincible'].includes(src.outcome))out.outcome=src.outcome;
-  if(src.reason==='stoneblood')out.reason=src.reason;
+  if(['stoneblood','attack_secondary'].includes(src.reason))out.reason=src.reason;
+  for(const k of ['status_before','status_after'])if(Number.isInteger(src[k])&&src[k]>=0&&src[k]<=6)out[k]=src[k];
   if(['Poison','Burn','Freeze','Sleep','Stun','Bleed'].includes(src.status))out.status=src.status;
   if(src.slot===0||src.slot===1)out.slot=src.slot;
   for(const k of ['parallel','after'])if(Array.isArray(src[k]))out[k]=src[k].slice(0,12).map(x=>safeFeedback(x,depth+1)).filter(Boolean);
@@ -450,6 +452,7 @@ export function makeBlindChoices(st, revision, secret, seat) {
 }
 // Initialized by Node's built-in crypto; avoids letting a browser supply a mapping.
 import {createHmac} from 'node:crypto';
+function publicAttachmentCardId(x){return typeof x==='string'?x:x?.card_id;}
 export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   if (!raw?.appState) throw new Error('No canonical board.');
   if (![1,2].includes(seat)) throw new Error('Invalid projection seat.');
@@ -467,6 +470,7 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
       targets.set(key,{hand_index:row.hand_index,card_id:row.card_id,side:row.side,lane:row.lane,play:play||!!prev?.play,tribute:tribute||!!prev?.tribute});
     }
   st.pvpLocalHandDropTargets=[...targets.values()];
+  st.pvpLocalRuneforgedReleaseActions=(st.turn==='PLAYER'&&st.phase==='Battle'&&!st.gameOver&&!st.pending&&!st.responseWindow&&Array.isArray(st.pvpLocalRuneforgedReleaseActions)?st.pvpLocalRuneforgedReleaseActions:[]).filter(x=>x?.card_id==='S0-MAG-027'&&publicAttachmentCardId(st.playerHeroes?.[x.lane]?.attachments?.[x.slot])===x.card_id&&['LEFT','CENTER','RIGHT'].includes(x.lane)&&[0,1].includes(x.slot)&&[1,2,3].includes(x.time)&&typeof x.token==='string'&&x.token.length<=160&&[x.base,x.modifier,x.damage].every(Number.isFinite)&&['LEFT','CENTER','RIGHT'].includes(x.target)).slice(0,6).map(x=>({card_id:x.card_id,lane:x.lane,slot:x.slot,token:x.token,time:x.time,base:x.base,modifier:x.modifier,damage:x.damage,target:x.target}));
   for (const [prefix, hideHand] of [['player',false],['ai',true]]) {
     const kHand = `${prefix}Hand`,kDeck = `${prefix}Deck`,kLegacy = `${prefix}Legacy`;
     st[`${prefix}HandCount`] = Array.isArray(st[kHand]) ? st[kHand].length : Number(st[`${prefix}HandCount`]||0);
@@ -515,6 +519,7 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   st.pvpRc44FeedbackEvents=(st.pvpRc44FeedbackEvents||[]).map(safeEvent).filter(Boolean).slice(-64);
   delete st.pvpRc44FeedbackSeq;delete st.s0_intimidate_direct_attacks;
   if(!Number.isFinite(st.pvpRc44IncomingDamage))delete st.pvpRc44IncomingDamage;
+  delete st.pvpAttackCycle;delete st.pvpAttackCycleSequence;delete st.pvpCompletedAttackCycle;delete st.pendingSaintPurifyQueue;
   st.log = [];
   st.pvpPublicAttackContext=currentPublicAttackContext(st);
   st.pvpDeferredLegacyArtwork=deferredLegacyArtwork(st);
@@ -573,6 +578,10 @@ export function assertViewerSafeBoard(view) {
   }
   if(st.pvpResponsePresentation){const p=st.pvpResponsePresentation;
     if(st.responseWindow?.response_owner!=='PLAYER'||p.card_id!==st.responseWindow.card_id||!publicCardId(p.card_id)||Object.keys(p).sort().join(',')!=='card_id,damage,damage_summary,damage_type,effect,kind,modifier,name'||(p.damage!==null&&!Number.isFinite(p.damage)))throw new Error('Unsafe Response presentation.');
+  }
+  for(const row of st.pvpLocalRuneforgedReleaseActions||[]){
+    if(st.turn!=='PLAYER'||st.phase!=='Battle'||st.pending||st.responseWindow||st.gameOver||!row||
+      Object.keys(row).sort().join(',')!=='base,card_id,damage,lane,modifier,slot,target,time,token'||row.card_id!=='S0-MAG-027'||!publicLane(row.lane)||![0,1].includes(row.slot)||![1,2,3].includes(row.time)||!publicLane(row.target)||typeof row.token!=='string'||!row.token||row.token.length>160||![row.base,row.modifier,row.damage].every(Number.isFinite)||publicAttachmentCardId(st.playerHeroes?.[row.lane]?.attachments?.[row.slot])!==row.card_id)throw new Error('Unsafe Casting release action.');
   }
   for(const row of st.pvpLocalHandDropTargets||[]){
     if(!row||Object.keys(row).sort().join(',')!=='card_id,hand_index,lane,play,side,tribute'||
