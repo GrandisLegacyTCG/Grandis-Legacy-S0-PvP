@@ -210,6 +210,15 @@ export function applyOptimizedPvpIntent({bridge, readPending, name, args}) {
     if (!result?.ok) throw new Error(String(result?.error || `Runtime rejected ${intent}.`).slice(0,220));
     return result;
   };
+  // Dual Arrow's board target selection opens the same pre-commit Mana
+  // window as other paid Skills. A generic target CONFIRM must not cross
+  // that boundary and silently spend the recommended selection. The regular
+  // PAY control sends commitExactManaPaymentChoice with physical shard UIDs.
+  if (name === 'handleChoiceConfirm' || name === 'commitManaShardPaymentChoice') {
+    const p=readPending();
+    if(p?.type==='mana_shard_payment_choice' && p.card_id==='S0-ARC-017')
+      throw new Error('Confirm Dual Arrow using the exact Mana Payment selection.');
+  }
   if (name === 'commitExactOpponentManaSelectionIndices') {
     const p=readPending(),indices=args?.[0];
     if (!p||p.type!=='opponent_mana_selection'||p.decision_side!=='PLAYER'||p.target_side!=='PLAYER')

@@ -1830,6 +1830,9 @@
   function cardAssetEntry(cardId){ var c=CARD_BY_ID && CARD_BY_ID[cardId]; return c && c.asset ? c.asset : null; }
   function withAssetRevision(path){
     path=String(path||'');
+    // PvP collection tiles use the same canonical root art as the battlefield.
+    // A registry-relative face must not resolve below /pvp/battle/ on Website.
+    if(IS_PVP_APP){var face=/^(?:\.\/|\/)?card-art\/(S0-[A-Z0-9-]+)\.webp(?:[?#].*)?$/.exec(path);if(face)return '/card-art/'+encodeURIComponent(face[1])+'.webp?v='+encodeURIComponent(GL_ASSET_REV);}
     if(path.indexOf(GL_REMOTE_CARD_BASE)===0) path=GL_SHARED_CARD_BASE+path.slice(GL_REMOTE_CARD_BASE.length);
     if(!path || /^(?:data:|blob:)/i.test(path) || path.indexOf(GL_SHARED_CARD_BASE)===0 || /[?&]v=gl-pvp-/i.test(path)) return path;
     return path+(path.indexOf('?')===-1?'?':'&')+'v='+encodeURIComponent(GL_ASSET_REV);

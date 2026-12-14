@@ -4840,7 +4840,7 @@ function renderPhase(s){
     else if(mode==='cancel'){intent('cancelPendingAction',[])}
     else if(mode==='reposition')intent('openManualRepositionChoice',[]);
   };
-  const mandatory=(s.pvpLocalRuneforgedReleaseActions||[]).filter(x=>x.mandatory===true),names=mandatory.map(x=>(cv(x.card_id)?.name||x.card_id)+' ('+x.time+' '+x.unit+(x.time===1?'':'s')+')'),hint=names.length?'You must release '+(names.length===1?names[0]:names.slice(0,-1).join(', ')+' and '+names.at(-1))+' first.':'';
+  const mandatory=(s.pvpLocalRuneforgedReleaseActions||[]).filter(x=>x.mandatory===true),names=mandatory.map(x=>(cv(x.card_id)?.name||x.card_id)+' ('+x.time+' '+(x.card_id==='S0-ARC-021'?'draw':x.unit)+(x.time===1?'':'s')+')'),hint=names.length?'You must release '+(names.length===1?names[0]:names.slice(0,-1).join(', ')+' and '+names.at(-1))+' first.':'';
   if(hint){nextBtn.dataset.releaseRequired=hint;nextBtn.title=hint;nextBtn.setAttribute('aria-label','NEXT PHASE. '+hint);}else{delete nextBtn.dataset.releaseRequired;nextBtn.removeAttribute('title');nextBtn.removeAttribute('aria-label');}
   const blocked=!!hint||s.turn!=='PLAYER'||!!s.pending||!!s.responseWindow||!!uiResponseSourceChoice||s.gameOver||s.phase==='Draw';nextBtn.disabled=blocked;nextBtn.textContent=s.phase==='End'?'END TURN':'NEXT PHASE';nextBtn.onclick=()=>intent('advancePhase',[]);renderSwap(s);
 }
@@ -5080,6 +5080,25 @@ function resetReturnToHandSearchDisplay(){
 function handSearchArtwork(){
   return [...playerHandTrack.querySelectorAll(':scope > .hand-card:not(.gl-presentation-hidden):not(.gl-draw-reservation-slot) > .hand-art')].filter(im=>im.offsetWidth>0&&im.offsetHeight>0);
 }
+function collectionRestingHandTop(sceneH){
+  const mobile=pvpLandscapeStage(),scale=mobile?1:currentUiScale();
+  const track=uiRect(playerHandTrack);
+  if(!track)return sceneH;
+  let artTop=sceneH;
+  for(const im of handSearchArtwork()){
+    const card=im.parentElement,style=getComputedStyle(card);
+    const w=card.offsetWidth,h=card.offsetHeight;
+    const angle=(parseFloat(style.getPropertyValue('--fan-rot'))||0)*Math.PI/180;
+    const lift=(parseFloat(style.getPropertyValue('--fan-lift'))||0)+h*.15;
+    const sin=Math.sin(angle),cos=Math.cos(angle);
+    // Resting transform: translateY(15% + fan lift), then rotate about
+    // the bottom-center of the Hand slot. Image and slot are 5:7 faces.
+    const x=im.offsetLeft,y=im.offsetTop,iw=im.offsetWidth,ih=im.offsetHeight;
+    const ys=[x,x+iw].flatMap(px=>[y,y+ih].map(py=>h+lift+(px-w/2)*sin+(py-h)*cos));
+    artTop=Math.min(artTop,track.top+(card.offsetTop+Math.min(...ys))*scale);
+  }
+  return Math.max(0,Math.min(sceneH,Math.floor(artTop-(artTop<sceneH?10:0))));
+}
 function positionReturnToHandSearch(){
   if(!choiceOverlay.classList.contains('gl-choice-to-hand'))return;
   const mobile=pvpLandscapeStage(),style=getComputedStyle(document.documentElement);
@@ -5093,7 +5112,7 @@ function positionReturnToHandSearch(){
   const put=(key,value)=>{const v=Math.round(value)+'px';if(choiceOverlay.style.getPropertyValue(key)!==v)choiceOverlay.style.setProperty(key,v)};
   put('--gl-choice-hand-x',left);put('--gl-choice-hand-y',top);
   put('--gl-choice-hand-w',Math.max(0,right-left));put('--gl-choice-hand-right',right);
-  put('--gl-choice-panel-cap',Math.max(1,top-14));
+  put('--gl-choice-panel-cap',Math.max(1,collectionRestingHandTop(sceneH)-14));
   const group=choiceHandWindow.querySelector('.gl-hand-mask-cards');
   // Recover the card's affine transform in overlay coordinates. Overlapping
   // black shapes form a union in the luminance mask, including fan rotation.
@@ -5119,11 +5138,8 @@ function watchHandSpotlight(){
     handSpotlightFrame=0;
     if(!choiceOverlay.classList.contains('open')||!choiceOverlay.classList.contains('gl-choice-to-hand'))return;
     positionReturnToHandSearch();
-    const panel=choiceOverlay.querySelector('.choice-panel'),edge=parseFloat(choiceOverlay.style.getPropertyValue('--gl-choice-hand-y'));
-    // Hand cards can shift without a viewport resize. Re-center the popup
-    // within the new upper band, not only after a collision with the Hand.
-    if(panel.offsetTop+panel.offsetHeight>edge-2||
-       (Number.isFinite(edge)&&Math.abs(edge-lastCollectionHandTop)>2))fitCollectionPopup();
+    // The mask follows the live Hand; geometry uses its resting edge. The
+    // dedicated return-to-Hand layout does not need a collection refit here.
     handSpotlightFrame=requestAnimationFrame(tick);
   };
   handSpotlightFrame=requestAnimationFrame(tick);
@@ -5139,17 +5155,24 @@ function fitCollectionPopup(){
   const W=mobile?parseFloat(style.getPropertyValue('--gl-stage-logical-w')):window.innerWidth;
   const H=mobile?parseFloat(style.getPropertyValue('--gl-stage-logical-h')):window.innerHeight;
   if(!(W>0&&H>0))return;
+  const scrollBefore=grid.scrollTop;
   const px=v=>parseFloat(v)||0;
   const set=(el,k,v)=>el.style.setProperty(k,v,'important');
   const top=Math.min(14,Math.max(6,Math.round(H*.02)));
-  const handTop=choiceOverlay.classList.contains('gl-choice-to-hand')?px(choiceOverlay.style.getPropertyValue('--gl-choice-hand-y')):H;
+  const handTop=choiceOverlay.classList.contains('gl-choice-to-hand')?collectionRestingHandTop(H):H;
   const bottom=Math.min(H-top,handTop-8);
   const maxH=Math.max(1,bottom-top);
   const bs=getComputedStyle(body), intro=body.querySelector('.choice-instruction');
-  const shell=panel.querySelector('.choice-head').offsetHeight+panel.querySelector('.choice-foot').offsetHeight+px(bs.paddingTop)+px(bs.paddingBottom)+2;
-  const introH=intro?intro.offsetHeight+px(getComputedStyle(intro).marginTop)+px(getComputedStyle(intro).marginBottom):0;
-  const maxGridH=Math.max(1,maxH-shell-introH);
   const pad=px(bs.paddingLeft)+px(bs.paddingRight)+4, gap=8;
+  // F86: measure each fit from a known layout, not from the last fitted
+  // width, scroll cap or centered offset. In particular, a selection rebuild
+  // and a viewport resize must not feed a previous fit back into measurement.
+  const measureBudget=()=>{
+    const shell=panel.querySelector('.choice-head').offsetHeight+panel.querySelector('.choice-foot').offsetHeight+px(bs.paddingTop)+px(bs.paddingBottom)+2;
+    const introH=intro?intro.offsetHeight+px(getComputedStyle(intro).marginTop)+px(getComputedStyle(intro).marginBottom):0;
+    set(body,'max-height',Math.max(1,maxH-shell+px(bs.paddingTop)+px(bs.paddingBottom))+'px');
+    return Math.max(1,maxH-shell-introH);
+  };
   // Reserve a side preview gutter on wide screens. On narrow screens the
   // preview may be smaller, but never make the grid artificially wide.
   const gutter=Math.min(mobile?180:245,Math.floor(W*.17));
@@ -5167,7 +5190,14 @@ function fitCollectionPopup(){
   // measuring the visible rows so even 8 columns fit on compact Desktops.
   const widthCap=Math.floor((maxGridW-(baseCols-1)*gap-10)/baseCols);
   // Measure actual tile chrome; a name and Select button are part of a row.
-  set(grid,'grid-template-columns',`repeat(1,${normal}px)`);
+  set(panel,'min-width','0');set(panel,'max-width',Math.max(1,W-2*top)+'px');
+  set(panel,'max-height',maxH+'px');set(panel,'height','auto');set(panel,'transform','none');
+  set(choiceOverlay,'align-items','flex-start');set(choiceOverlay,'padding-top',top+'px');set(choiceOverlay,'padding-bottom','0px');
+  const measureW=baseCols*Math.max(18,Math.min(normal,widthCap))+(baseCols-1)*gap+10;
+  set(panel,'width',Math.min(W-2*top,measureW+pad)+'px');
+  set(body,'max-height','none');set(grid,'max-height','none');set(grid,'width',measureW+'px');set(grid,'max-width','100%');
+  set(grid,'grid-template-columns',`repeat(1,${normal}px)`);set(grid,'grid-auto-columns',normal+'px');
+  let maxGridH=measureBudget();
   set(first,'width',normal+'px');set(first,'min-width','0');set(first,'max-width','none');
   const im=first.querySelector('img');
   const chrome=Math.max(12,first.offsetHeight-(im?.offsetHeight||0));
@@ -5177,10 +5207,6 @@ function fitCollectionPopup(){
   let cols=mobile?Math.max(1,Math.min(baseCols,Math.floor((maxGridW+gap)/(tile+gap)))):8;
   if(grid.children.length<=cols){tile=Math.max(18,Math.min(normal,widthCap,Math.floor((maxGridH-chrome)/1.4+artInset)));}
   set(first,'width','100%');
-  set(panel,'min-width','0');set(panel,'max-width',Math.max(1,W-2*top)+'px');
-  set(panel,'max-height',maxH+'px');set(panel,'height','auto');set(panel,'transform','none');
-  set(choiceOverlay,'align-items','flex-start');set(choiceOverlay,'padding-top',top+'px');set(choiceOverlay,'padding-bottom','0px');
-  set(body,'max-height',Math.max(1,maxH-shell+px(bs.paddingTop)+px(bs.paddingBottom))+'px');
   let rows=[],realGridBudget=0;
   // Wrapped headings/instructions and fractional layout may change after the
   // real panel width is applied. Re-measure the second row and reduce the
@@ -5195,12 +5221,14 @@ function fitCollectionPopup(){
     [...grid.children].forEach(el=>{for(const prop of ['grid-column-start','left','position'])el.style.removeProperty(prop)});
     set(panel,'width',Math.min(W-2*top,gridW+pad)+'px');
     set(grid,'grid-template-columns',`repeat(${cols},${tile}px)`);set(grid,'grid-auto-columns',tile+'px');
-    set(grid,'width',gridW+'px');set(grid,'max-width','100%');set(grid,'max-height',maxGridH+'px');
+    set(grid,'width',gridW+'px');set(grid,'max-width','100%');
+    maxGridH=measureBudget();set(grid,'max-height',maxGridH+'px');
     realGridBudget=Math.max(1,Math.min(maxGridH,grid.clientHeight));rows=[];
     const children=[...grid.children];
     for(let i=0;i<children.length;i+=cols){const row=children.slice(i,i+cols);rows.push(Math.max(...row.map(el=>el.offsetTop+el.offsetHeight))-first.offsetTop);}
-    if(rows.length<2||rows[1]<=realGridBudget+1||tile<=24||attempt===7)break;
-    tile=Math.max(24,tile-Math.max(1,Math.ceil((rows[1]-realGridBudget+3)/2.8)));
+    const checkedRow=mobile?Math.min(2,rows.length)-1:1;
+    if(checkedRow<0||(!mobile&&rows.length<2)||rows[checkedRow]<=realGridBudget+1||tile<=24||attempt===7)break;
+    tile=Math.max(24,tile-Math.max(1,Math.ceil((rows[checkedRow]-realGridBudget+3)/(1.4*(checkedRow+1)))));
   }
   // UI28 RC44 v4: a collection never expands to a third VISIBLE row.
   // 1..columns => one row, columns+1..N => two rows; all later cards scroll
@@ -5218,6 +5246,7 @@ function fitCollectionPopup(){
   // capped two-row internal scroll rather than translating the panel.
   const centeredTop=Math.max(top,Math.floor((top+bottom-panelH)/2));
   set(choiceOverlay,'padding-top',centeredTop+'px');
+  grid.scrollTop=scrollBefore;
   lastCollectionHandTop=handTop;
   choiceOverlay.dataset.collectionColumns=String(cols);
 }
@@ -5252,8 +5281,9 @@ let optionalSwapModalSocket=null;
 function renderAllowedModal(s){
   const p=s.pending,allowed=['card_search_choice','legacy_card_choice','crystal_ball_reorder','optional_swap','optional_target_swap'];
   if(!p||!allowed.includes(p.type)||pendingOwner(p)!=='PLAYER'||isDirectHandCardSearch(p)||isHandDiscardPending(p)){
-    resetReturnToHandSearchDisplay();resetCollectionPopup();
+    resetReturnToHandSearchDisplay();
     if(!p&&inspectState){renderInspectModal();return}
+    resetCollectionPopup();
     // The generic modal is polled every 120 ms but DOES NOT own the preview
     // for any active center-choice card (including End Phase Hand Limit).
     // Closing the center choice, a pointerleave or a genuine session change
@@ -5292,7 +5322,7 @@ function renderAllowedModal(s){
   // Multi-card choices re-render after selection; preserve the scroll position
   // of the same pending decision across authoritative WebSocket snapshots.
   // PvP snapshots are fresh objects, so object identity cannot identify a session.
-  const mobileListSession=document.documentElement.classList.contains('gl-pvp-mobile-gameplay')
+  const mobileListSession=(collection||document.documentElement.classList.contains('gl-pvp-mobile-gameplay'))
     &&!handSearch&&!swapChoice
     ?JSON.stringify([glPresentationEpoch,s?.round||0,s?.turn||'',s?.phase||'',p.type,
       p.choice_id||'',p.source_card_id||'',p.commit_token||'',p.title||'',candidateZone,

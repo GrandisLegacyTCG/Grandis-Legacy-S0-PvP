@@ -25,9 +25,9 @@ const BASE=path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC=path.join(BASE,'public');
 const PORT=Number(process.env.PORT||3000);
 const HOST=String(process.env.HOST||'0.0.0.0').trim()||'0.0.0.0';
-const VERSION='S0-RC48-PVP-P98-P102';
-const BUILD_ID='gl-s0-pvp-rc48-v20-db173-rb38-20261215-p102';
-const BUILD_LABEL=`Grandis Legacy PvP · Season 0 RC48 P98-P102 · Main/Legacy/Mana v2.0 · DB v1.73 · Rulebook v3.8 · Network RC6`;
+const VERSION='S0-RC48-PVP-P97_P103-P104';
+const BUILD_ID='gl-s0-pvp-rc48-v20-db173-rb38-20261215-p104';
+const BUILD_LABEL=`Grandis Legacy PvP · Season 0 RC48 P97, P103-P104 · Main/Legacy/Mana v2.0 · DB v1.73 · Rulebook v3.8 · Network RC6`;
 const AUTHORITY_BUNDLE_SHA256=createHash('sha256').update(readFileSync(path.join(PUBLIC,'battle/engine/shared-app/app.bundle.js'))).digest('hex');
 // Parse the approved Season 0 RC42 engine BEFORE the server accepts players. This
 // removes script reads + JS compilation from the synchronous START MATCH path.

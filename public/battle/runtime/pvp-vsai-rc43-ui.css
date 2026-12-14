@@ -50,7 +50,7 @@ html[data-gl-platform] .gl-vsai-choice-overlay.gl-collection-popup:not(.gl-choic
 html[data-gl-platform] .gl-vsai-choice-overlay.gl-collection-popup:not(.gl-choice-to-hand) :is(.card-search-choice,.discard-choice,.gl-inspect-card){box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:none!important;padding:5px!important;}
 html[data-gl-platform] .gl-vsai-choice-overlay.gl-collection-popup:not(.gl-choice-to-hand) .choice-grid img{display:block!important;width:100%!important;height:auto!important;aspect-ratio:5/7!important;object-fit:contain!important;}
 html[data-gl-platform] .gl-vsai-choice-overlay.gl-collection-popup:not(.gl-choice-to-hand) :is(.discard-preview span,.gl-inspect-card span){font-size:11px!important;line-height:1.25!important;}
-html[data-gl-platform] .gl-vsai-choice-overlay.gl-collection-popup:not(.gl-choice-to-hand) .discard-select{font-size:10px!important;min-height:0!important;height:auto!important;padding:4px!important;}
+html[data-gl-platform] .gl-vsai-choice-overlay.gl-collection-popup:not(.gl-choice-to-hand) .discard-select{font-size:10px!important;min-height:0!important;height:auto!important;padding:4px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
 html[data-gl-platform="mobile"].gl-stage-portrait .gl-vsai-choice-overlay.gl-collection-popup:not(.gl-choice-to-hand) .choice-grid{touch-action:none!important;}
 /* Release UI: restore correct Game Result action button geometry on all profiles;
    previous generic mobile popup font rules must not leak into these buttons. */

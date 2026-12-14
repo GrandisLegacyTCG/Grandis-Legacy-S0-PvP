@@ -1,1 +1,1 @@
-window.GL_PVP_BUILD_META=Object.freeze({"version":"S0-RC48-PVP-P98-P102","versionLabel":"Grandis Legacy PvP | Season 0 | RC48 P98-P102 | Main/Legacy/Mana v2.0 | DB v1.73 | Rulebook v3.8","buildId":"gl-s0-pvp-rc48-v20-db173-rb38-20261215-p102"});
+window.GL_PVP_BUILD_META=Object.freeze({"version":"S0-RC48-PVP-P97_P103-P104","versionLabel":"Grandis Legacy PvP | Season 0 | RC48 P97, P103-P104 | Main/Legacy/Mana v2.0 | DB v1.73 | Rulebook v3.8","buildId":"gl-s0-pvp-rc48-v20-db173-rb38-20261215-p104"});
