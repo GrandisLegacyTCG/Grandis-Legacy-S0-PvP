@@ -31,6 +31,13 @@ try{
  await wait(()=>oldMessages.some(m=>m.type==='error'&&m.code==='CLIENT_BUILD_MISMATCH'));
  await wait(()=>oldClose===4003);assert(!oldMessages.some(m=>m.type==='snapshot'));
  console.log('PASS incompatible RC47 client rejected before seat allocation');
+ const priorBuild=new WebSocket('ws://127.0.0.1:'+port+'/ws?client=qa-prior-build&role=player&buildId=gl-s0-pvp-rc48-v20-db173-rb38-20261214-p96');
+ const priorMessages=[];let priorClose=null;
+ priorBuild.addEventListener('message',e=>{try{priorMessages.push(JSON.parse(String(e.data)))}catch{}});
+ priorBuild.addEventListener('close',e=>{priorClose=e.code;});
+ await wait(()=>priorMessages.some(m=>m.type==='error'&&m.code==='CLIENT_BUILD_MISMATCH'));
+ await wait(()=>priorClose===4003);assert(!priorMessages.some(m=>m.type==='snapshot'));
+ console.log('PASS incompatible RC48 P81-P96 client rejected before seat allocation');
 
  const a=await connect('qa-seat-1'),b=await connect('qa-seat-2'),spec=await connect('qa-spectator','spectator');
  try {

@@ -586,25 +586,12 @@ export class Season0HeadlessAuthority {
       const drawReady = s.phase === 'Draw' &&
         s.drawPhaseResolvedFor === s.turn && !s.drawPresentationPending && !s.pvpTurnReady;
       const endReady = s.phase === 'End' && !!s.autoEndTurnPending;
-      const battleReady = s.phase === 'Battle' && (s.pendingCastings||[]).some(pc=>pc?.side===s.turn);
-      if (!drawReady && !endReady && !battleReady) return;
+      if (!drawReady && !endReady) return;
       const seat = s.turn === 'PLAYER' ? 1 : s.turn === 'AI' ? 2 : null;
       if (!seat) throw new Error('Automatic continuation has no active seat.');
       this.#restore(seat);
       this.#bridge.beginPvpFeedbackTransaction?.();
       const before = JSON.stringify(this.#bridge.getCanonicalSnapshot(seat).appState);
-      if (battleReady) {
-        // Reuse the donor engine's release/cancel/eligibility logic, after all
-        // choices from the previous Attack have finished. No automatic PASS.
-        if (!this.#bridge.settlePvpBattleCastings()) return;
-        // Retain the settled previous action as a presentation boundary. A
-        // later Casting can open its Response in the same committed revision.
-        castingBoundaries.push({snapshot:clone(this.#canonical),actorSeat:seat});
-        this.#canonical = clone(this.#bridge.getCanonicalSnapshot(seat));
-        this.#bridgeSeat = seat;
-        this.#bridgeRevision = this.#revision;
-        continue;
-      }
       const result = this.#bridge.applyServerIntent('advancePhase', []);
       if (!result?.ok) throw new Error('Automatic phase continuation failed: ' + String(result?.error || 'rejected'));
       const next = clone(this.#bridge.getCanonicalSnapshot(seat));

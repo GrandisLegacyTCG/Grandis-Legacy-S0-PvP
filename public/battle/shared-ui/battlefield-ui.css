@@ -2527,9 +2527,22 @@ html[data-gl-platform] .attachment-card.left > .attachment-turn{
 
 /* P86: explicit human Casting release control. */
 .hero-lane>.gl-runeforged-actions{position:absolute;transform:translate(-50%,-100%);bottom:auto;display:flex;opacity:1;pointer-events:auto;z-index:301;white-space:nowrap}
-.hero-lane>.gl-runeforged-actions>button{height:auto;min-height:16px;padding:3px 6px;font-size:clamp(7px,calc(.72 * var(--gl-layout-vw,1vw)),12px);pointer-events:auto}
+.hero-lane>.gl-runeforged-actions>button{height:auto;min-height:14px;min-width:39px;padding:2px 4px;font-size:clamp(6px,calc(.61 * var(--gl-layout-vw,1vw)),10px);pointer-events:auto}
 
 /* P88: flight copies never contribute to Center Choice scroll geometry. */
 .gl-center-flight-layer{position:fixed;inset:0;z-index:24501;overflow:hidden;contain:strict;pointer-events:none!important;}
 .gl-center-flight-motion{position:absolute;transform-origin:center center;pointer-events:none!important;}
 .gl-center-flight-layer *{pointer-events:none!important;}
+
+/* P99-P101: mandatory casting action and full-viewport notices. */
+body>.gl-feedback{position:fixed;}
+body>.gl-response-route-guide{z-index:11851;box-sizing:border-box;}
+.phase-action.next[data-release-required]{position:relative;pointer-events:auto;cursor:not-allowed;}
+.phase-action.next[data-release-required]:hover{opacity:1;filter:none;background:#5f5631;border-color:#76683c;color:#b0a78a;}
+.phase-action.next[data-release-required]::after{content:attr(data-release-required);position:absolute;right:0;bottom:calc(100% + 7px);z-index:12000;width:max-content;max-width:290px;padding:7px 10px;border:1px solid #9b8030;border-radius:6px;background:#0b1824;color:#ffe47a;font-size:11px;font-weight:700;line-height:1.35;white-space:normal;text-align:center;box-shadow:0 4px 12px #0008;pointer-events:none;visibility:hidden;opacity:0;}
+.phase-action.next[data-release-required]:hover::after{visibility:visible;opacity:1;}
+
+
+body>#glRc36ConditionalAttack{position:fixed;top:11%;left:50%;}
+html.gl-pvp-mobile-gameplay body>#glRc36ConditionalAttack{left:calc(var(--gl-stage-logical-w,1600px)*.5);top:calc(var(--gl-stage-logical-h,747px)*.11);}
+html.gl-pvp-mobile-gameplay body>.gl-feedback{left:calc(var(--gl-stage-logical-w,1600px)*.5);}

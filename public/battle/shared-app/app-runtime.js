@@ -52,7 +52,7 @@ const sfxSwitch=document.getElementById('glSfxSwitch');
 const matchActionBtn=document.getElementById('matchActionButton');
 const payBtn=document.createElement('button');payBtn.className='gl-pay-button';payBtn.type='button';payBtn.textContent='PAY';BF.appendChild(payBtn);
 const focusDimmer=document.createElement('div');focusDimmer.className='gl-focus-dimmer';focusDimmer.setAttribute('aria-hidden','true');appRoot.appendChild(focusDimmer);
-const responseRouteGuide=document.createElement('div');responseRouteGuide.className='gl-response-route-guide';responseRouteGuide.setAttribute('aria-live','polite');responseRouteGuide.setAttribute('aria-hidden','true');BF.appendChild(responseRouteGuide);
+const responseRouteGuide=document.createElement('div');responseRouteGuide.className='gl-response-route-guide';responseRouteGuide.setAttribute('aria-live','polite');responseRouteGuide.setAttribute('aria-hidden','true');document.body.appendChild(responseRouteGuide);
 const centerFocusBackdrop=document.createElement('div');centerFocusBackdrop.className='gl-center-focus-backdrop';centerFocusBackdrop.setAttribute('aria-hidden','true');document.body.appendChild(centerFocusBackdrop);
 const centerChoiceStage=document.createElement('div');centerChoiceStage.className='gl-center-choice-stage';centerChoiceStage.setAttribute('aria-hidden','true');centerChoiceStage.innerHTML='<div class="gl-center-choice-copy"><section class="gl-outgoing-notice" hidden><h2></h2><p class="gl-outgoing-damage"></p><p class="gl-outgoing-modifier"></p><p class="gl-outgoing-effect"></p></section><h2 class="gl-center-choice-title"></h2><p class="gl-center-choice-helper"></p><strong class="gl-center-choice-status"></strong></div><div class="gl-center-choice-cards"></div><div class="gl-center-choice-actions"></div>';document.body.appendChild(centerChoiceStage);centerChoiceStage.insertAdjacentHTML('beforeend',abilityConfirmationMarkup('glStonebloodAbilityTitle','gl-stoneblood-panel'));
 const battlefieldHoverPreview=document.createElement('div');battlefieldHoverPreview.className='gl-battlefield-hover-preview';battlefieldHoverPreview.setAttribute('aria-hidden','true');const battlefieldHoverImg=document.createElement('img');battlefieldHoverPreview.appendChild(battlefieldHoverImg);document.body.appendChild(battlefieldHoverPreview);
@@ -66,7 +66,7 @@ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='g
   marker.appendChild(arrow);defs.appendChild(marker);svg.appendChild(defs);
 }
 document.body.appendChild(svg);
-const feedback=document.createElement('div');feedback.className='gl-feedback';BF.appendChild(feedback);
+const feedback=document.createElement('div');feedback.className='gl-feedback';document.body.appendChild(feedback);
 const choiceOverlay=document.createElement('div');choiceOverlay.className='overlay choice-overlay gl-vsai-choice-overlay';choiceOverlay.innerHTML='<section class="choice-panel"><header class="choice-head"><h2 class="gl-choice-title">Choice</h2></header><div class="choice-body gl-choice-body"></div><footer class="choice-foot"><button type="button" class="gl-choice-cancel" hidden>CANCEL</button><button type="button" class="gl-choice-confirm">CONFIRM</button></footer></section>';document.body.appendChild(choiceOverlay);
 // F15 popup: keep the actual Hand visible during a search that adds cards to
 // Hand, but prevent unrelated gameplay buttons from receiving its taps.
@@ -236,7 +236,7 @@ function intent(name,args=[]){
   if(window.GL_APP_MODE!=='PVP'&&!window.GL_PVP_SHARED_BOARD_ACTIVE)setTimeout(renderNow,0);
   return r;
 }
-function flash(msg){feedback.textContent=msg;feedback.classList.add('show');clearTimeout(flash.t);flash.t=setTimeout(()=>feedback.classList.remove('show'),700);}
+function flash(msg){const vp=uiViewportSize();feedback.style.left=vp.width/2+'px';feedback.style.top=vp.height*.44+'px';feedback.textContent=msg;feedback.classList.add('show');clearTimeout(flash.t);flash.t=setTimeout(()=>feedback.classList.remove('show'),700);}
 function sideHeroes(s,side){return side==='AI'?s.aiHeroes:s.playerHeroes;}
 function sideHand(s,side){return side==='AI'?s.aiHand:s.playerHand;}
 function sideDiscard(s,side){return side==='AI'?s.aiDiscard:s.playerDiscard;}
@@ -487,6 +487,7 @@ function openPvpRuneforgedRelease(button,lane,slot){
   const s=st(),n=window.GL_S0_PVP_NETWORK?.state,info=pvpRuneforgedReleaseInfo(s,lane,slot);
   if(!info||phoneBlockingOverlay()||phoneSidebarOpen()||phoneAbilityConfirmation||button.disabled)return;
   hideBattlefieldHoverPreview();hideSidebarHoverPreview();hideModalHoverPreview();closeHeroActionTip();closeMobileStatusTip();
+  if(info.mandatory){intent('commitRuneforgedRelease',[lane,slot,info.token,info.time]);return;}
   phoneAbilityConfirmation={button,lane,releaseInfo:info,ws:n.ws,context:phoneAbilityContext(s,lane)};
   phoneAbilityOverlay.querySelector('h2').textContent='RELEASE RUNEFORGED BURST?';
   phoneAbilityOverlay.querySelector('.gl-phone-ability-kind').textContent='Casting Time '+info.time;
@@ -498,7 +499,7 @@ function openPvpRuneforgedRelease(button,lane,slot){
 function confirmPhoneAbility(){
   if(!phoneAbilityStillCurrent()){closePhoneAbilityConfirmation();return;}
   const c=phoneAbilityConfirmation,s=st();
-  if(c.releaseInfo){const info=pvpRuneforgedReleaseInfo(s,c.lane,c.releaseInfo.slot);if(!info||info.token!==c.releaseInfo.token||info.time!==c.releaseInfo.time){closePhoneAbilityConfirmation();return;}closePhoneAbilityConfirmation();intent('commitRuneforgedRelease',[c.lane,info.slot,info.token,info.time]);return;}
+  if(c.releaseInfo){const info=pvpRuneforgedReleaseInfo(s,c.lane,c.releaseInfo.slot);if(!info||info.mandatory||info.token!==c.releaseInfo.token||info.time!==c.releaseInfo.time){closePhoneAbilityConfirmation();return;}closePhoneAbilityConfirmation();intent('commitRuneforgedRelease',[c.lane,info.slot,info.token,info.time]);return;}
   // Refresh the legal action list before using the original intent. A removed
   // or changed button cannot commit a stale choice or response index.
   const laneEl=uiLaneElement('PLAYER',c.lane);
@@ -2622,6 +2623,10 @@ function renderResponseRouteGuide(s){
     caption=(cv(heroImageId(hero))?.name||'Selected Hero')+' → SELECT ATTACKED HERO TO PROTECT';
   }else if(!RESPONSE_SINGLE_PROTECTED_CARDS.has(id))caption+=' — PROTECTS ALL ALLIES';
   responseRouteGuide.textContent=caption;
+  const vp=uiViewportSize();responseRouteGuide.style.left=vp.width/2+'px';responseRouteGuide.style.maxWidth=Math.min(vp.width*.78,810)+'px';
+  const fallback=document.getElementById('glRc36ConditionalAttack');
+  const disclosure=touchResponseOverlay.classList.contains('open')?uiRect(touchResponseOverlay.querySelector('.gl-touch-response-copy')):fallback?.classList.contains('show')?uiRect(fallback):null;
+  responseRouteGuide.style.top=Math.max(56,Math.min(115,vp.height*.11),disclosure?disclosure.bottom+8:0)+'px';
   responseRouteGuide.classList.add('open');responseRouteGuide.setAttribute('aria-hidden','false');
 }
 function beginResponseFromHand(handIndex,optionIndices){
@@ -4042,11 +4047,31 @@ function attachmentCounterValue(h,id,side,lane,slot,s){
   const status=(h?.statuses||[]).find(x=>x&&(x.card_id===id||x.source_card_id===id||x.source===id||(Array.isArray(x.sources)&&x.sources.includes(id))));
   v=first(status,['counters','remaining_count','remaining_turns','turns_remaining','duration','remaining'],false);return v==null?0:Math.min(6,v);
 }
+function fitRuneforgedReleaseButton(actions,laneEl,slot){
+  if(!actions)return;
+  const button=actions.firstElementChild,hero=laneEl.querySelector('.hero-card');
+  if(!button||!hero)return;
+  actions.style.left=actions.dataset.baseLeft+'px';actions.style.top=actions.dataset.baseTop+'px';
+  const b=uiLayoutRect(button),h=uiLayoutRect(hero),l=uiLayoutRect(laneEl),scale=currentUiScale();
+  if(!b?.width||!h?.width||!l?.width)return;
+  const gap=3*scale;
+  const overlap=(r,q)=>r.left<q.right&&r.right>q.left&&r.top<q.bottom&&r.bottom>q.top;
+  if(!overlap(b,h))return;
+  const sideX=slot===0?h.left-b.right-gap:h.right-b.left+gap;
+  const candidates=[{x:sideX,y:0},{x:0,y:h.top-b.bottom-gap},{x:0,y:h.bottom-b.top+gap}];
+  function score(c){
+    const r={left:b.left+c.x,right:b.right+c.x,top:b.top+c.y,bottom:b.bottom+c.y};
+    const overflow=Math.max(0,l.left-r.left)+Math.max(0,r.right-l.right)+Math.max(0,l.top-r.top)+Math.max(0,r.bottom-l.bottom);
+    return overflow*8+Math.hypot(c.x,c.y)+(overlap(r,h)?100000:0);
+  }
+  candidates.sort((a,b)=>score(a)-score(b));
+  const c=candidates[0];actions.style.left=(Number(actions.dataset.baseLeft)+c.x/scale)+'px';actions.style.top=(Number(actions.dataset.baseTop)+c.y/scale)+'px';
+}
 function renderAttachments(laneEl,h,side,lane,s){
   const at=(h?.attachments||[]).slice(0,2);
   const needed=new Map();
   at.forEach((entry,slot)=>{const id=typeof entry==='string'?entry:entry?.card_id;if(id)needed.set(String(slot),String(id))});
-  laneEl.querySelectorAll(':scope > .gl-runeforged-actions').forEach(node=>{if(needed.get(node.dataset.slot)!=='S0-MAG-027')node.remove()});
+  laneEl.querySelectorAll(':scope > .gl-runeforged-actions').forEach(node=>{if(!needed.has(node.dataset.slot)||needed.get(node.dataset.slot)!==node.dataset.cardId)node.remove()});
   // Keep unchanged elements connected: no image decode/flicker or lost hover.
   laneEl.querySelectorAll(':scope > .attachment-card').forEach(node=>{
     if(needed.get(node.dataset.glAttachmentSlot)!==node.dataset.glCardId)node.remove();
@@ -4077,12 +4102,12 @@ function renderAttachments(laneEl,h,side,lane,s){
       if(badge.textContent!==String(counter))badge.textContent=String(counter);
       if(badge.getAttribute('aria-label')!==label)badge.setAttribute('aria-label',label);
     }else badge?.remove();
-    const release=side==='PLAYER'&&id==='S0-MAG-027'&&pvpRuneforgedReleaseInfo(s,lane,slot);
+    const release=side==='PLAYER'&&pvpRuneforgedReleaseInfo(s,lane,slot); 
     // Keep the attachment under the physical Hero as before. Its button is
     // a sibling in the lane's control layer, so exhausted Hero rotation cannot hide it.
     let actions=laneEl.querySelector(':scope > .gl-runeforged-actions[data-slot="'+slot+'"]');
-    if(release&&!actions){actions=document.createElement('div');actions.className='card-actions gl-runeforged-actions';actions.dataset.slot=String(slot);const button=document.createElement('button');button.type='button';button.className='play';button.textContent='RELEASE';button.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openPvpRuneforgedRelease(button,lane,slot);});actions.appendChild(button);laneEl.appendChild(actions);}
-    if(release&&actions){actions.style.left=(d.offsetLeft+d.offsetWidth/2)+'px';actions.style.top=(d.offsetTop-4)+'px';}
+    if(release&&!actions){actions=document.createElement('div');actions.className='card-actions gl-runeforged-actions';actions.dataset.slot=String(slot);actions.dataset.cardId=id;const button=document.createElement('button');button.type='button';button.className='play';button.textContent='RELEASE';button.setAttribute('aria-label','Release '+(v?.name||id));button.addEventListener('dblclick',e=>{e.preventDefault();e.stopPropagation()});button.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openPvpRuneforgedRelease(button,lane,slot);});actions.appendChild(button);laneEl.appendChild(actions);}
+    if(release&&actions){actions.dataset.baseLeft=String(d.offsetLeft+d.offsetWidth/2);actions.dataset.baseTop=String(d.offsetTop-4);fitRuneforgedReleaseButton(actions,laneEl,slot);}
     else actions?.remove();
   });
 }
@@ -4815,7 +4840,9 @@ function renderPhase(s){
     else if(mode==='cancel'){intent('cancelPendingAction',[])}
     else if(mode==='reposition')intent('openManualRepositionChoice',[]);
   };
-  const blocked=s.turn!=='PLAYER'||!!s.pending||!!s.responseWindow||!!uiResponseSourceChoice||s.gameOver||s.phase==='Draw';nextBtn.disabled=blocked;nextBtn.textContent=s.phase==='End'?'END TURN':'NEXT PHASE';nextBtn.onclick=()=>intent('advancePhase',[]);renderSwap(s);
+  const mandatory=(s.pvpLocalRuneforgedReleaseActions||[]).filter(x=>x.mandatory===true),names=mandatory.map(x=>(cv(x.card_id)?.name||x.card_id)+' ('+x.time+' '+x.unit+(x.time===1?'':'s')+')'),hint=names.length?'You must release '+(names.length===1?names[0]:names.slice(0,-1).join(', ')+' and '+names.at(-1))+' first.':'';
+  if(hint){nextBtn.dataset.releaseRequired=hint;nextBtn.title=hint;nextBtn.setAttribute('aria-label','NEXT PHASE. '+hint);}else{delete nextBtn.dataset.releaseRequired;nextBtn.removeAttribute('title');nextBtn.removeAttribute('aria-label');}
+  const blocked=!!hint||s.turn!=='PLAYER'||!!s.pending||!!s.responseWindow||!!uiResponseSourceChoice||s.gameOver||s.phase==='Draw';nextBtn.disabled=blocked;nextBtn.textContent=s.phase==='End'?'END TURN':'NEXT PHASE';nextBtn.onclick=()=>intent('advancePhase',[]);renderSwap(s);
 }
 function renderSwap(s){
   const p=s.pending,descriptors=[];

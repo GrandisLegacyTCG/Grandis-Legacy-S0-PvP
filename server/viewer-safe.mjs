@@ -470,7 +470,7 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
       targets.set(key,{hand_index:row.hand_index,card_id:row.card_id,side:row.side,lane:row.lane,play:play||!!prev?.play,tribute:tribute||!!prev?.tribute});
     }
   st.pvpLocalHandDropTargets=[...targets.values()];
-  st.pvpLocalRuneforgedReleaseActions=(st.turn==='PLAYER'&&st.phase==='Battle'&&!st.gameOver&&!st.pending&&!st.responseWindow&&Array.isArray(st.pvpLocalRuneforgedReleaseActions)?st.pvpLocalRuneforgedReleaseActions:[]).filter(x=>x?.card_id==='S0-MAG-027'&&publicAttachmentCardId(st.playerHeroes?.[x.lane]?.attachments?.[x.slot])===x.card_id&&['LEFT','CENTER','RIGHT'].includes(x.lane)&&[0,1].includes(x.slot)&&[1,2,3].includes(x.time)&&typeof x.token==='string'&&x.token.length<=160&&[x.base,x.modifier,x.damage].every(Number.isFinite)&&['LEFT','CENTER','RIGHT'].includes(x.target)).slice(0,6).map(x=>({card_id:x.card_id,lane:x.lane,slot:x.slot,token:x.token,time:x.time,base:x.base,modifier:x.modifier,damage:x.damage,target:x.target}));
+  st.pvpLocalRuneforgedReleaseActions=(st.turn==='PLAYER'&&st.phase==='Battle'&&!st.gameOver&&!st.pending&&!st.responseWindow&&Array.isArray(st.pvpLocalRuneforgedReleaseActions)?st.pvpLocalRuneforgedReleaseActions:[]).filter(x=>validCastingReleaseRow(st,x,false)).slice(0,6).map(x=>({card_id:x.card_id,lane:x.lane,slot:x.slot,token:x.token,time:x.time,base:x.base,modifier:x.modifier,damage:x.damage,target:x.target,mandatory:x.mandatory,unit:x.unit}));
   for (const [prefix, hideHand] of [['player',false],['ai',true]]) {
     const kHand = `${prefix}Hand`,kDeck = `${prefix}Deck`,kLegacy = `${prefix}Legacy`;
     st[`${prefix}HandCount`] = Array.isArray(st[kHand]) ? st[kHand].length : Number(st[`${prefix}HandCount`]||0);
@@ -520,7 +520,28 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   delete st.pvpRc44FeedbackSeq;delete st.s0_intimidate_direct_attacks;
   if(!Number.isFinite(st.pvpRc44IncomingDamage))delete st.pvpRc44IncomingDamage;
   delete st.pvpAttackCycle;delete st.pvpAttackCycleSequence;delete st.pvpCompletedAttackCycle;delete st.pendingSaintPurifyQueue;
-  st.log = [];
+  // Render only whitelisted numeric public facts, in the fixed seat naming.
+  // Never forward raw engine diagnostics, even to the acting recipient.
+  const playerName=side=>side==='PLAYER'?`Player ${seat===2?2:1}`:side==='AI'?`Player ${seat===2?1:2}`:null;
+  const count=(v,max=1000)=>Number.isInteger(v)&&v>=0&&v<=max?v:null;
+  const plural=(n,unit)=>`${n} ${unit}${n===1?'':'s'}`;
+  st.log=(Array.isArray(st.pvpPublicResourceJournal)?st.pvpPublicResourceJournal:[]).slice(-160).flatMap(row=>{
+    if(!row||typeof row!=='object')return [];
+    const who=playerName(row.side),n=count(row.count);if(!who||n===null)return [];
+    if(row.kind==='DRAW'||row.kind==='OPENING')return [`${who} draws ${plural(n,'card')}${row.kind==='OPENING'?' (Opening Hand)':''}.`];
+    if(row.kind==='REGEN'||row.kind==='GAIN'){
+      const shortage=count(row.shortage);if(shortage===null)return [];
+      return [`${who} draws ${plural(n,'Mana Shard')} (${row.kind==='REGEN'?'Mana Regen':'Mana Gain'}${shortage?`; ${shortage} unavailable`:''}).`];
+    }
+    if(row.kind==='DEBT_PAID'){const remaining=count(row.remaining);return remaining===null?[]:[`${who} pays ${n} Mana Debt; ${remaining} remaining.`];}
+    if(row.kind==='BURN'||row.kind==='STEAL'){
+      const target=playerName(row.target_side),gain=count(row.gain),debt=count(row.debt),shortage=count(row.shortage);
+      if(!target||target===who||gain===null||debt===null||shortage===null)return [];
+      return [`${who} uses Mana ${row.kind==='STEAL'?'Steal':'Burn'}: ${target} returns ${plural(n,'Mana Shard')}${row.kind==='STEAL'?`; ${who} gains ${plural(gain,'Mana Shard')}${shortage?` (${shortage} unavailable)`:''}`:''}${debt?`; ${target} gains ${debt} Mana Debt`:''}.`];
+    }
+    return [];
+  }).reverse();
+  delete st.pvpPublicResourceJournal;
   st.pvpPublicAttackContext=currentPublicAttackContext(st);
   st.pvpDeferredLegacyArtwork=deferredLegacyArtwork(st);
   const rawPending = st.pending;
@@ -579,10 +600,7 @@ export function assertViewerSafeBoard(view) {
   if(st.pvpResponsePresentation){const p=st.pvpResponsePresentation;
     if(st.responseWindow?.response_owner!=='PLAYER'||p.card_id!==st.responseWindow.card_id||!publicCardId(p.card_id)||Object.keys(p).sort().join(',')!=='card_id,damage,damage_summary,damage_type,effect,kind,modifier,name'||(p.damage!==null&&!Number.isFinite(p.damage)))throw new Error('Unsafe Response presentation.');
   }
-  for(const row of st.pvpLocalRuneforgedReleaseActions||[]){
-    if(st.turn!=='PLAYER'||st.phase!=='Battle'||st.pending||st.responseWindow||st.gameOver||!row||
-      Object.keys(row).sort().join(',')!=='base,card_id,damage,lane,modifier,slot,target,time,token'||row.card_id!=='S0-MAG-027'||!publicLane(row.lane)||![0,1].includes(row.slot)||![1,2,3].includes(row.time)||!publicLane(row.target)||typeof row.token!=='string'||!row.token||row.token.length>160||![row.base,row.modifier,row.damage].every(Number.isFinite)||publicAttachmentCardId(st.playerHeroes?.[row.lane]?.attachments?.[row.slot])!==row.card_id)throw new Error('Unsafe Casting release action.');
-  }
+  for(const row of st.pvpLocalRuneforgedReleaseActions||[]){if(!validCastingReleaseRow(st,row,true))throw new Error('Unsafe Casting release action.');}
   for(const row of st.pvpLocalHandDropTargets||[]){
     if(!row||Object.keys(row).sort().join(',')!=='card_id,hand_index,lane,play,side,tribute'||
        st.playerHand?.[row.hand_index]!==row.card_id||!publicCardId(row.card_id)||!publicSide(row.side)||!publicLane(row.lane)||
@@ -605,4 +623,11 @@ export function assertViewerSafeBoard(view) {
       throw new Error('Card Played journal contains private data.');
   }
   return true;
+}
+
+function validCastingReleaseRow(st,x,strict){
+  if(!x||st.turn!=='PLAYER'||st.phase!=='Battle'||st.gameOver||st.pending||st.responseWindow)return false;
+  if(strict&&Object.keys(x).sort().join(',')!=='base,card_id,damage,lane,mandatory,modifier,slot,target,time,token,unit')return false;
+  const policy={'S0-MAG-008':['turn',[1]],'S0-MAG-020':['turn',[1]],'S0-MAG-027':['turn',[0,1,2,3]],'S0-ARC-021':['counter',[5]]}[x.card_id];
+  return !!policy&&x.unit===policy[0]&&policy[1].includes(x.time)&&typeof x.mandatory==='boolean'&&((x.card_id!=='S0-MAG-027'||x.time===0||x.time===3)?x.mandatory:true)&&publicLane(x.lane)&&publicLane(x.target)&&[0,1].includes(x.slot)&&typeof x.token==='string'&&!!x.token&&x.token.length<=160&&[x.base,x.modifier,x.damage].every(Number.isFinite)&&publicAttachmentCardId(st.playerHeroes?.[x.lane]?.attachments?.[x.slot])===x.card_id;
 }

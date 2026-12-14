@@ -1,7 +1,7 @@
 # Grandis Legacy — Season 0 PvP Standalone
 
-**Status:** RC48 P81–P96 — Local QA Candidate. Paired repository packages passed the recorded local regression and packaging checks. Native production WSS, real two-browser multiplayer and physical-device acceptance remain required before promotion to Stable.  
-**Standalone UI donor reference:** **VS AI RC48 Standalone (v2)** (gameplay and presentation reference; PvP network authority retained). Card data targets Main / Legacy / Mana v2.0, Deck Builder v1.73 and Rulebook v3.8.  
+**Status:** RC48 P98–P102 — Local QA Candidate (cumulative from P81–P96). Paired repository packages passed the recorded local regression and packaging checks. Native production WSS, real two-browser multiplayer and physical-device acceptance remain required before promotion to Stable.  
+**Standalone UI donor reference:** **VS AI RC48 Standalone (v5)** (gameplay and presentation reference; PvP network authority retained). Card data targets Main / Legacy / Mana v2.0, Deck Builder v1.73 and Rulebook v3.8.  
 **Network ownership:** Independent PvP server-authoritative multiplayer. It must not be overwritten by VS AI integration.
 
 ## What this repository contains
@@ -13,6 +13,8 @@
 Private development notes, donor change histories, internal handoffs, QA screenshots/logs and internal release incident reports are intentionally **not included**. Network behavior and mandatory engineering rules remain public in [`docs/NETWORK_RULES.md`](docs/NETWORK_RULES.md).
 
 Current gameplay and Card Review use the consolidated active RC48 registry (245 non-Mana definitions and 6 Mana cards); startup rejects an incomplete registry. The pinned DEV45 foundation is required for engine integrity, not a live historical fallback. The two historical RC44 overlay scripts are retired.
+
+Current Casting: all ready Casting Attacks release by explicit player intent in Battle. Tornado and Aether Ball are mandatory at 1 turn; Runeforged Burst is optional at 1–2 turns and mandatory at 3 or its printed Hit trigger; Aura Infusion Bolt is mandatory at 5 counters. Mandatory releases require no extra payment and prevent phase advancement. Sleep suspends release; cancellation and locked target rules remain unchanged. Resource Battle Log lines contain only public committed counts, not private diagnostic text.
 
 ## Install and run
 
@@ -42,4 +44,4 @@ The separate Website package contains only a `pvp/` subtree. It uses root-owned 
 
 **Do not import AI autoplay, local gameplay authority or a donor network implementation into PvP.** Do not auto-upload or deploy on behalf of the owner.
 
-RC48 uses an incompatible build identity; replace the paired client/backend together. The Website requires the RC48 v2 shared root. Post-match cleanup defaults to 180 seconds after the authoritative finish timestamp; `POST_MATCH_CLEANUP_MS` can override it.
+This release uses an incompatible build identity (including versus RC48 P81–P96); replace the paired client/backend together. The Website requires the RC48 v5 shared root. Post-match cleanup defaults to 180 seconds after the authoritative finish timestamp; `POST_MATCH_CLEANUP_MS` can override it.
