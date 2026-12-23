@@ -10,7 +10,7 @@
  * Never publish the actual Hand, Deck, Response options or Mana identities.
  */
 const LANES = ['LEFT','CENTER','RIGHT'];
-const STATUSES = new Set(['Poison','Burn','Bleed','Freeze','Stun','Sleep']);
+const STATUSES = new Set(['Poison','Burn','Bleed','Freeze','Stun']);
 const opposite = side => side === 'PLAYER' ? 'AI' : side === 'AI' ? 'PLAYER' : side;
 const saneLane = lane => LANES.includes(lane) ? lane : null;
 const saneSide = side => side === 'AI' ? 'AI' : 'PLAYER';

@@ -1,5 +1,5 @@
 // Grandis Legacy PvP standalone asset hydration.
-// Restores byte-identical binary URL paths using local hardlinks (copy fallback).
+// Restores byte-identical static URL paths using local hardlinks (copy fallback).
 // Gameplay engine, network packets, server authority and UI URLs are unchanged.
 import { readFile, mkdir, link, copyFile, stat, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -18,7 +18,8 @@ function safePath(rel){
     throw new Error('Noncanonical asset path '+rel);
   const absolute=path.resolve(PUBLIC,rel);
   if(!absolute.startsWith(PUBLIC+path.sep))throw new Error('Asset escapes public root');
-  if(!allowedExtensions.has(path.extname(absolute).toLowerCase()))throw new Error('Non-binary alias: '+rel);
+  const staticText=/^(?:battle\/)?(?:lobby\/pvp-lobby-v3\.76\.6\.css|engine\/(?:\.nojekyll|assets\/fonts\/noto-sans\/OFL\.txt))$/.test(rel);
+  if(!staticText&&!allowedExtensions.has(path.extname(absolute).toLowerCase()))throw new Error('Unsupported alias: '+rel);
   return absolute;
 }
 async function digest(pathname){return createHash('sha256').update(await readFile(pathname)).digest('hex')}

@@ -125,29 +125,9 @@ function starterDeck(k){return starters()?.[k]?.deck||null}
 function local(){return state.snapshot?.local||null}
 function match(){return state.snapshot?.match||null}
 function opponent(){const me=local();return (state.snapshot?.players||[]).find(p=>p.seat&&Number(p.seat)!==Number(me?.seat))||null}
-function normalizeS0LobbyDeck(raw){
-  if(!raw?.deck||typeof raw.deck!=='object')return raw;
-  const src=raw.deck,packages=Array.isArray(src.legacy_packages)?src.legacy_packages:[];
-  const expanded=[];
-  packages.forEach((p,i)=>{
-    const pkg='S0-CUSTOM-'+i,name=(p.hero_rank_ids||[]).map(cardName).find(Boolean)||'Custom Hero';
-    (p.hero_rank_ids||[]).forEach(card_id=>expanded.push({card_id,card_name:cardName(card_id),card_type:'Hero',package_id:pkg,package_name:name}));
-    if(p.legacy_card_id)expanded.push({card_id:p.legacy_card_id,card_name:cardName(p.legacy_card_id),card_type:'Legacy',package_id:pkg,package_name:name});
-  });
-  return {...raw,main_deck:src.main_deck||[],mana_deck:src.shard_deck||[],legacy_deck_expanded:expanded,legacy_deck_count:expanded.length,
-    default_formation:raw.default_formation||{LEFT:packages[0]?.hero_rank_ids?.[0],CENTER:packages[1]?.hero_rank_ids?.[0],RIGHT:packages[2]?.hero_rank_ids?.[0]}};
-}
+function normalizeS0LobbyDeck(raw){return raw?.deck?window.GL_PVP_PARSE_DECK(raw):raw}
 function currentDeck(){return state.customDeck?normalizeS0LobbyDeck(state.customDeck):starterDeck(state.deckKey)||null}
-function validateImportedSeason0Deck(raw){
-  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Invalid Season 0 deck file.');
-  if(raw.season&&String(raw.season).toUpperCase()!=='S0')throw Error('Only Season 0 decks can be imported.');
-  const d=normalizeS0LobbyDeck(raw),entries=[...(d?.main_deck||[]),...(d?.legacy_deck_expanded||[])];
-  if(!entries.length||entries.some(x=>!String(x?.card_id||'').startsWith('S0-')))throw Error('Deck contains non-Season 0 cards.');
-  if((d.main_deck||[]).reduce((sum,x)=>sum+(Number(x?.quantity)||0),0)!==50)throw Error('Season 0 Main Deck must contain 50 cards.');
-  if(!formationValid(d,d.default_formation))throw Error('Season 0 deck has no valid three-Hero formation.');
-  return d;
-}
-
+function validateImportedSeason0Deck(raw){return window.GL_PVP_PARSE_DECK(raw)}
 function baseFormation(deck=currentDeck()){const f=deck?.default_formation||{};return{LEFT:String(f.LEFT||''),CENTER:String(f.CENTER||''),RIGHT:String(f.RIGHT||'')}}
 function formationValid(deck,f){const lanes=['LEFT','CENTER','RIGHT'],a=lanes.map(l=>String((deck?.default_formation||{})[l]||'')).sort(),b=lanes.map(l=>String(f?.[l]||'')).sort();return a.every(Boolean)&&b.every(Boolean)&&new Set(b).size===3&&a.join('|')===b.join('|')}
 function currentFormation(){const d=currentDeck();return state.formation&&formationValid(d,state.formation)?clone(state.formation):baseFormation(d)}
@@ -191,43 +171,8 @@ function deckAssetUrls(deck){const ids=new Set();(deck?.legacy_deck_expanded||[]
 function visibleBoardAssetUrls(snap){const s=snap?.match?.board?.appState||snap?.appState||null;if(!s)return[];const ids=new Set(),walk=v=>{if(typeof v==='string'){if(/^S0-[A-Z0-9-]+$/i.test(v)&&v!=='__GL_HIDDEN_CARD__')ids.add(v);return}if(Array.isArray(v)){v.forEach(walk);return}if(v&&typeof v==='object')Object.values(v).forEach(walk)};for(const k of ['playerHand','playerDiscard','aiDiscard','playerHeroes','aiHeroes','activeAttachments','presentationEvents'])walk(s[k]);return [...ids].map(localCardArt)}
 function preloadDeckAssets(deck){return preloadImages([...deckAssetUrls(deck),'assets/ui/back-main.webp','assets/ui/back-legacy.webp','assets/ui/back-shard.webp'])}
 const BATTLE_VFX_ASSETS=['/engine/assets/battle/P.Attack.png','/engine/assets/battle/M.Attack.png','/engine/assets/battle/P.Defense.png','/engine/assets/battle/M.Defense.png','/engine/assets/battle/Heal.png','/engine/assets/battle/Blade.png'];
-const BATTLE_AUDIO_ASSETS=['/pvp/engine/assets/audio/battle/P.Atk.mp3','/engine/assets/audio/battle/M.Atk.mp3','/pvp/engine/assets/audio/battle/P.Def.mp3','/engine/assets/audio/battle/M.Def.mp3','/engine/assets/audio/battle/Dodge.mp3','/engine/assets/audio/battle/Heal.mp3'];
-const battleAudioPrime=new Map();
-const earlyBattleEventIds=new Set();
-window.GL_PVP_EARLY_BATTLE_EVENT_IDS=earlyBattleEventIds;
-function primeBattleAssets(){
-  preloadImages(BATTLE_VFX_ASSETS);
-  // The browser fetches audio only upon the first authorized feedback event.
-  // Keeping six decoded Audio buffers alive in READY is unnecessary.
-}
-function battleAudioSpec(evt){
-  if(!evt||evt.play_sound===false)return null;
-  if(evt.kind==='heal')return['/engine/assets/audio/battle/Heal.mp3',.52];
-  if(evt.outcome==='dodge')return['/engine/assets/audio/battle/Dodge.mp3',.62];
-  if(evt.outcome==='block')return[(evt.defense_kind||'P')==='M'?'/engine/assets/audio/battle/M.Def.mp3':'/pvp/engine/assets/audio/battle/P.Def.mp3',.60];
-  return[(evt.attack_kind||'P')==='M'?'/engine/assets/audio/battle/M.Atk.mp3':'/pvp/engine/assets/audio/battle/P.Atk.mp3',.60];
-}
-function playEarlyBattleAudio(evt){
-  if(nativeEngine()?.getSoundEnabled?.()===false)return false;
-  const spec=battleAudioSpec(evt);if(!spec||typeof Audio==='undefined')return false;
-  const [src,volume]=spec;let a=battleAudioPrime.get(src);
-  if(!a){try{a=new Audio();a.preload='auto';a.src=src;a.load();battleAudioPrime.set(src,a)}catch{return false}}
-  try{a.pause();a.currentTime=0;a.volume=volume;const pr=a.play();if(pr&&typeof pr.catch==='function')pr.catch(()=>{});return true}catch{return false}
-}
-function battlePresentationEvents(snap){return snap?.match?.board?.appState?.presentationEvents||snap?.appState?.presentationEvents||[]}
-function primeEarlyBattleFeedback(previousSnapshot,nextSnapshot){
-  const nextStatus=String(nextSnapshot?.match?.status||''),prevStatus=String(previousSnapshot?.match?.status||'');
-  if(!['started','finished'].includes(nextStatus)||!['started','finished'].includes(prevStatus))return;
-  const previousIds=new Set(battlePresentationEvents(previousSnapshot).filter(e=>e?.type==='BATTLE_FEEDBACK'&&e?.id).map(e=>String(e.id)));
-  const rows=battlePresentationEvents(nextSnapshot).filter(e=>e?.type==='BATTLE_FEEDBACK'&&e?.id&&!previousIds.has(String(e.id)));
-  if(!rows.length)return;
-  for(const row of rows){
-    // Audio does not depend on DOM geometry, so play it immediately for low latency.
-    // VFX must wait until the authoritative snapshot has rendered; measuring the old DOM
-    // on transformed tablet stages can anchor P.Atk/M.Atk on the source or miss the target.
-    const id=String(row.id);earlyBattleEventIds.add(id);playEarlyBattleAudio(row);
-  }
-}
+// The battlefield is the sole owner of committed sounds.
+function primeBattleAssets(){preloadImages(BATTLE_VFX_ASSETS)}
 function installImageDecodeGuard(){
   const guard=img=>{if(!img)return;const src=String(img.getAttribute('src')||'');if(!/(?:card-art\/|assets\/ui\/back-)/i.test(src))return;if(img.dataset.glGuardedSrc===src)return;img.dataset.glGuardedSrc=src;const alt=img.getAttribute('alt')||'';img.dataset.glResolvedAlt=alt;if(!(img.complete&&img.naturalWidth>0)){img.classList.add('gl-image-pending');img.setAttribute('alt','')}
     const done=async()=>{if(String(img.getAttribute('src')||'')!==src)return;try{await img.decode?.()}catch{}img.classList.remove('gl-image-pending');img.setAttribute('alt',alt)};img.addEventListener('load',done,{once:true});img.addEventListener('error',()=>{if(String(img.getAttribute('src')||'')===src)img.classList.remove('gl-image-pending')},{once:true});if(img.complete&&img.naturalWidth>0)done()};
@@ -238,8 +183,8 @@ function heroAtRank(deck,rankOneId){const ids=heroProgressionIds(deck,rankOneId)
 function deckTitle(d){const label=state.customDeckName||starters()?.[state.deckKey]?.label||d?.display_name||d?.deck_name||'Selected Deck',m=label.match(/Starter\s*0?(\d+)/i);return m?'Starter Deck '+Number(m[1]):label}
 function deckStats(d){const s={heroes:0,legacies:0,skills:0,items:0,events:0,main:0};(d?.legacy_deck_expanded||[]).forEach(x=>{const t=String(x.card_type||'').toLowerCase();if(t==='hero')s.heroes++;if(t==='legacy')s.legacies++});(d?.main_deck||[]).forEach(x=>{const q=Math.max(0,Number(x.quantity||1)),c=cardDef(x.card_id),f=String(c?.family||c?.card_type||'').toLowerCase();s.main+=q;if(f==='item')s.items+=q;else if(f==='event')s.events+=q;else s.skills+=q});return s}
 function wsBase(){if(CFG.wsBase)return String(CFG.wsBase).replace(/\/$/,'');const proto=location.protocol==='https:'?'wss:':'ws:';return proto+'//'+location.host}
-function wsUrl(){const q=new URLSearchParams({client:state.clientId,name:state.name||'Player',role:state.role,buildId:BUILD_ID});if(state.seatToken)q.set('seatToken',state.seatToken);return wsBase()+(CFG.wsPath||'/ws')+'?'+q}
-function send(type,payload={}){const ws=state.ws;if(!ws||ws.readyState!==WebSocket.OPEN)return false;ws.send(JSON.stringify({type,clientBuildId:BUILD_ID,...payload}));return true}
+function wsUrl(){const q=new URLSearchParams({client:state.clientId,name:state.name||'Player',role:state.role,buildId:BUILD_ID});return wsBase()+(CFG.wsPath||'/ws')+'?'+q}
+function send(type,payload={}){const ws=state.ws;if(!ws||ws.readyState!==WebSocket.OPEN)return false;ws.send(JSON.stringify({type,clientBuildId:BUILD_ID,matchId:match()?.matchId,...payload}));return true}
 function notify(){for(const fn of state.listeners){try{fn(state.snapshot)}catch(e){console.error(e)}}window.dispatchEvent(new CustomEvent('gl-pvp-snapshot',{detail:state.snapshot}))}
 function identity(){const me=local(),op=opponent(),opConn=op?.seat?state.peerConnections.get(Number(op.seat)):null;return{localName:me?.name||'PLAYER',opponentName:op?.name||'OPPONENT',localDeck:me?.deckName||'',opponentDeck:op?.deckName||'',seat:me?.seat||null,role:me?.role||state.role,localConnected:!!state.connected,localRttMs:Number.isFinite(Number(state.rttMs))?Number(state.rttMs):null,opponentConnected:!!op?.connected,opponentRttMs:Number.isFinite(Number(opConn?.rttMs??op?.rttMs))?Number(opConn?.rttMs??op?.rttMs):null}}
 
@@ -271,6 +216,21 @@ let importRequestEpoch=0;
 function reportDeckImportStatus(kind,message){
   const el=document.getElementById('pvpLoadedDeckStatus');if(!el)return;
   el.dataset.importStatus=String(kind||'');el.textContent=String(message||'');
+}
+function showDeckImportError(reason){
+  const message=String(reason||'Invalid deck file.').slice(0,240);
+  reportDeckImportStatus('error','Import failed. '+message);
+  if(typeof HTMLDialogElement==='undefined')return;
+  let dialog=document.getElementById('pvpInvalidDeck');
+  if(!dialog){
+    dialog=document.createElement('dialog');dialog.id='pvpInvalidDeck';
+    dialog.setAttribute('aria-labelledby','pvpInvalidDeckTitle');
+    dialog.innerHTML='<form method="dialog"><h2 id="pvpInvalidDeckTitle">Deck import failed</h2><p></p><p>Your selected deck is unchanged.</p><div><a target="_blank" rel="noopener noreferrer">Open Deck Builder</a><button autofocus>Close</button></div></form>';
+    dialog.querySelector('a').href=location.pathname.startsWith('/pvp/')?'/deck-builder/':'https://grandislegacytcg.web.id/deck-builder/';
+    document.body.appendChild(dialog);
+  }
+  dialog.querySelector('p').textContent=message;
+  if(!dialog.open)dialog.showModal();
 }
 function cancelPendingDeckImport(){
   ++importRequestEpoch;
@@ -336,15 +296,8 @@ function confirmImportedDeckFromSnapshot(msg){
 }
 function commitImportedDeckFromFile(raw,fileName){
   const normalized=validateImportedSeason0Deck(raw);
-  // The current server verifies its authoritative three-Hero formation from
-  // the export's top-level default_formation. Reject malformed/unsupported
-  // wrappers BEFORE sending so an invalid server transition is never started.
-  // Official current Deck Builder exports already provide this field.
+  raw=normalized;
   const officialFormation=baseFormation(normalized);
-  if(!formationValid(raw,officialFormation)){
-    reportDeckImportStatus('error','Import not applied: the JSON has no valid top-level three-Hero formation. Re-export with the latest Deck Builder.');
-    return false;
-  }
   const name=safeName(raw.display_name||raw.deck_name||raw.name||String(fileName).replace(/\.json$/i,''))||'Imported Deck';
   if(match()?.status&&match().status!=='setup'){reportDeckImportStatus('error','Deck selection is locked during a match.');return false;}
   if(local()?.role!=='player'){
@@ -440,14 +393,15 @@ function syncPresentation(prevStatus,opts={}){
 function syncPvpTabTitle(snapshot){
   const status=snapshot?.match?.status;
   const active=['coin-flip','coin-result','started','finished'].includes(status);
-  const title=(active?(snapshot?.local?.role==='spectator'?'PvP Spectator':'PvP Match'):'PvP Lobby')+' · Grandis Legacy';
+  const title=(active?(snapshot?.local?.role==='spectator'?'PvP v2.0 · Spectator':'PvP v2.0 · Match'):'PvP v2.0 · Lobby')+' · Grandis Legacy';
   if(document.title!==title)document.title=title;
 }
 function onSnapshot(msg,opts={}){
   syncPvpTabTitle(msg);
-  const previousSnapshot=state.snapshot,prevStatus=match()?.status||'setup',prevRev=Number(match()?.revision||0);if(msg?.match?.status==='setup')primeEarlyBattleFeedback(previousSnapshot,msg);state.snapshot=msg;state.connected=true;if(msg.local?.role==='player')state.idleNotice='';
+  const prevStatus=match()?.status||'setup',prevRev=Number(match()?.revision||0);state.snapshot=msg;state.connected=true;if(msg.local?.role==='player')state.idleNotice='';
   confirmImportedDeckFromSnapshot(msg);
   if(msg.local?.seatToken){state.seatToken=msg.local.seatToken;persistSession('seat',state.seatToken)}
+  if(msg.local?.role==='spectator'&&state.seatToken){state.seatToken='';persistSession('seat','')}
   if(msg.local?.role==='spectator'&&preparedDeck&&preparedDeckAttempted){cancelPendingDeckImport();preparedDeckAttempted=false;}
   if(msg.local?.role){state.role=msg.local.role;window.GL_PVP_LOCAL_ROLE=state.role;persistSession('role',state.role)}
   if(!preparedDeck&&msg.local?.customDeck){state.customDeck=clone(msg.local.customDeck);state.customDeckName=msg.local.deckName||state.customDeck?.display_name||state.customDeck?.deck_name||'Imported Deck';state.deckKey='';state.formation=msg.local.formation||baseFormation(state.customDeck);persist('custom',JSON.stringify(state.customDeck));persist('customName',state.customDeckName);persist('deck','')}
@@ -480,7 +434,7 @@ function connect(force=false){
   if(state.ws&&!force&&(state.ws.readyState===WebSocket.OPEN||state.ws.readyState===WebSocket.CONNECTING))return;
   clearReconnectTimer();
   if(state.ws)try{state.ws.close(4000,'rejoin')}catch{}
-  let ws;try{ws=new WebSocket(wsUrl())}catch{scheduleReconnect();return}state.ws=ws;
+  let ws;try{ws=new WebSocket(wsUrl(),state.seatToken?['gl-pvp','seat.'+state.seatToken]:['gl-pvp'])}catch{scheduleReconnect();return}state.ws=ws;
   ws.onopen=()=>{if(state.ws!==ws)return;state.connected=true;setBattleTransportOnline(true);state.connectionError='';state.sessionInvalid=false;state.reconnectDelay=1200;startHeartbeat();if(!battleFrame||battleFrameWarm)renderLobby();publishConnection()};
   ws.onclose=ev=>{if(state.ws!==ws)return;setBattleTransportOnline(false);clearHeartbeat();state.connected=false;state.rttMs=null;if(battleFrameWarm)removeBattleFrame();publishConnection();clearIntent('Connection closed before the authoritative action completed.');const code=Number(ev?.code||0);
     if(code===4003){recoverBuildMismatch();return}
@@ -612,13 +566,14 @@ function ensureLobby(){
     // Reset BEFORE FileReader finishes so selecting the same filename twice
     // always emits a new change event (including a newly exported JSON file).
     input.value='';if(!f)return;
+    if(f.size>262144){++importRequestEpoch;showDeckImportError('Deck JSON exceeds 256 KB.');return;}
     const epoch=++importRequestEpoch;
     reportDeckImportStatus('pending','READING DECK…');
     const reader=new FileReader();
     reader.onload=()=>{
       if(epoch!==importRequestEpoch)return;
       try{commitImportedDeckFromFile(JSON.parse(String(reader.result||'')),f.name)}
-      catch(err){reportDeckImportStatus('error','Import failed: '+String(err.message||err))}
+      catch(err){showDeckImportError(err.message||err)}
     };
     reader.onerror=()=>{if(epoch===importRequestEpoch)reportDeckImportStatus('error','Could not read the selected JSON file.')};
     reader.readAsText(f);

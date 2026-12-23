@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -29,7 +31,7 @@ jobs:
       - name: Verify native ws transport in Docker
         run: |
           trap 'docker rm -f gl-pvp-qa >/dev/null 2>&1 || true' EXIT
-          docker run -d --rm --name gl-pvp-qa -e PVP_ALLOWED_ORIGINS=https://grandislegacytcg.web.id -p 3066:3000 grandis-legacy-pvp-s0:ci
+          docker run -d --rm --name gl-pvp-qa -e PVP_ALLOWED_ORIGINS=https://grandislegacytcg.web.id -e PVP_LOCAL_CI=1 -p 127.0.0.1:3066:3000 grandis-legacy-pvp-s0:ci
           # Read the paired frontend build instead of hardcoding a previous release.
           node scripts/verify-docker-health.mjs
           GL_PVP_BACKEND_URL=http://127.0.0.1:3066 npm run smoke:northflank

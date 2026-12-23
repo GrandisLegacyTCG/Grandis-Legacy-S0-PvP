@@ -1,7 +1,7 @@
 /** Small dependency-free RFC6455 text WebSocket host for Node 22. */
 import { createHash } from 'node:crypto';
 const ACCEPT = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-export function attachWebSocket(server, onClient, {path='/ws', maxBytes=200_000}={}) {
+export function attachWebSocket(server, onClient, {path='/ws', verifyClient,maxBytes=200_000}={}) {
   server.on('upgrade', (req, socket, head) => {
     let url;
     try { url = new URL(req.url, 'http://localhost'); } catch { socket.destroy();return; }
@@ -10,24 +10,10 @@ export function attachWebSocket(server, onClient, {path='/ws', maxBytes=200_000}
         req.headers['sec-websocket-version']!=='13') {socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');return;}
     const key=req.headers['sec-websocket-key'];
     if (!key || !/^[A-Za-z0-9+/]{22}==$/.test(key) || Buffer.from(key,'base64').length!==16) {socket.destroy();return;}
-    // Same-origin browser access by default; optional explicit cross-origin Pages origin.
-    const origin=String(req.headers.origin||'');
-    const allowed=String(process.env.PVP_ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean);
-    // Browsers always send Origin. Default to SAME-ORIGIN, not allow-any-origin:
-    // a public Northflank room must not be cross-origin socket accessible unless
-    // the operator explicitly allowlists a separately hosted frontend.
-    // A non-browser client without Origin still requires a secret seat token to reconnect.
-    let permitted=!origin;
-    if(origin){
-      try{
-        const parsed=new URL(origin);
-        permitted=(parsed.protocol==='http:'||parsed.protocol==='https:')&&
-          (allowed.length>0?allowed.includes(origin):parsed.host===String(req.headers.host||''));
-      }catch{permitted=false;}
-    }
-    if(!permitted){socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return;}
+    if(!verifyClient?.({req})){socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return;}
+    const protocol=req.headers['sec-websocket-protocol']?'Sec-WebSocket-Protocol: gl-pvp\r\n':'';
     const accept=createHash('sha1').update(key+ACCEPT).digest('base64');
-    socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n\r\n');
+    socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n'+protocol+'\r\n');
     let buffer=Buffer.from(head), closed=false;
     const listeners={message:[],close:[]};
     function frame(data, opcode=1) {

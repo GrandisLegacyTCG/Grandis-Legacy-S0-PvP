@@ -6,3 +6,111 @@ __pycache__/
 
 # Generated QA artifacts
 tests/.generated/
+
+# Build outputs and local configuration
+.env.*
+*.zip
+*.rar
+*.bak
+*.br
+*.gz
+# Aliases restored by npm run prepare:assets
+/public/assets/keywords-review/all-opponents.png
+/public/assets/keywords-review/block.png
+/public/assets/keywords-review/buff.png
+/public/assets/keywords-review/condition.png
+/public/assets/keywords-review/dodge.png
+/public/assets/keywords-review/heal.png
+/public/assets/keywords-review/invincible.png
+/public/assets/keywords-review/mana-burn.png
+/public/assets/keywords-review/mana-cost-1.png
+/public/assets/keywords-review/mana-cost-2.png
+/public/assets/keywords-review/mana-steal.png
+/public/assets/keywords-review/melee.png
+/public/assets/keywords-review/piercing.png
+/public/assets/keywords-review/range.png
+/public/assets/keywords-review/reaction.png
+/public/assets/keywords-review/reflect.png
+/public/assets/keywords-review/revive.png
+/public/assets/keywords-review/sure-hit.png
+/public/assets/keywords/all-opponents.png
+/public/assets/keywords/block.png
+/public/assets/keywords/buff.png
+/public/assets/keywords/condition.png
+/public/assets/keywords/dodge.png
+/public/assets/keywords/heal.png
+/public/assets/keywords/invincible.png
+/public/assets/keywords/mana-burn.png
+/public/assets/keywords/mana-cost-1.png
+/public/assets/keywords/mana-cost-2.png
+/public/assets/keywords/mana-steal.png
+/public/assets/keywords/melee.png
+/public/assets/keywords/piercing.png
+/public/assets/keywords/range.png
+/public/assets/keywords/reaction.png
+/public/assets/keywords/reflect.png
+/public/assets/keywords/revive.png
+/public/assets/keywords/sure-hit.png
+/public/assets/lobby/chevron-down.png
+/public/assets/lobby/exit.png
+/public/assets/ui/Racial-Token-Head.webp
+/public/assets/ui/Racial-Token-Tail.webp
+/public/assets/ui/back-legacy.webp
+/public/assets/ui/back-main.webp
+/public/assets/ui/back-shard.webp
+/public/assets/ui/hero-actions/Racial Beastman Button.png
+/public/assets/ui/hero-actions/Racial Dragonborn Button.png
+/public/assets/ui/hero-actions/Racial Dwarf Button.png
+/public/assets/ui/hero-actions/Racial Elf Button.png
+/public/assets/ui/hero-actions/Racial Halfling Button.png
+/public/assets/ui/hero-actions/Racial Human Button.png
+/public/assets/ui/hero-actions/Racial Legacy Button.png
+/public/assets/ui/hero-actions/Support Button.png
+/public/battle/assets/ui/Background.png
+/public/assets/ui/Background.png
+/public/engine/assets/Background.png
+/public/engine/assets/audio/Card Sound.mp3
+/public/engine/assets/audio/Coin Flip.mp3
+/public/engine/assets/audio/Tavern Quest.mp3
+/public/engine/assets/audio/battle/Dodge.mp3
+/public/engine/assets/audio/battle/Heal.mp3
+/public/engine/assets/audio/battle/M.Atk.mp3
+/public/engine/assets/audio/battle/M.Def.mp3
+/public/engine/assets/battle/Blade.png
+/public/engine/assets/battle/Heal.png
+/public/engine/assets/battle/M.Attack.png
+/public/engine/assets/battle/M.Defense.png
+/public/engine/assets/battle/P.Attack.png
+/public/engine/assets/battle/P.Defense.png
+/public/engine/assets/counters/Counter-1.png
+/public/engine/assets/counters/Counter-2.png
+/public/engine/assets/counters/Counter-3.png
+/public/engine/assets/counters/Counter-4.png
+/public/engine/assets/counters/Counter-5.png
+/public/engine/assets/counters/Counter-6.png
+/public/engine/assets/counters/Counter.png
+/public/engine/assets/exp/Stack 100-200EXP.png
+/public/assets/site/web-s0/favicon.png
+/public/engine/assets/favicon.png
+/public/engine/assets/fonts/noto-sans/NotoSans-Italic-Variable.woff2
+/public/battle/assets/fonts/NotoSans-Variable.woff2
+/public/assets/fonts/NotoSans-Variable.woff2
+/public/engine/assets/fonts/noto-sans/NotoSans-Variable.woff2
+/public/engine/assets/lobby/Swap.png
+/public/battle/assets/lobby/background.webp
+/public/assets/lobby/background.webp
+/public/engine/assets/lobby/background.webp
+/public/battle/assets/lobby/grandis-legacy-logo.webp
+/public/assets/site/web-s0/logo-transparent.webp
+/public/assets/lobby/grandis-legacy-logo.webp
+/public/engine/assets/lobby/grandis-legacy-logo.webp
+/public/engine/assets/status-icons/Icon-Bleed.png
+/public/engine/assets/status-icons/Icon-Burn.png
+/public/engine/assets/status-icons/Icon-Freeze.png
+/public/engine/assets/status-icons/Icon-Poison.png
+/public/engine/assets/status-icons/Icon-Stun.png
+/public/engine/.nojekyll
+/public/lobby/pvp-lobby-v3.76.6.css
+/public/engine/assets/audio/battle/P.Def.mp3
+/public/engine/assets/audio/battle/P.Atk.mp3
+/public/engine/assets/fonts/noto-sans/OFL.txt

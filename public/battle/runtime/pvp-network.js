@@ -172,14 +172,14 @@ function updateLocalBlindManaDraft(args){
   const visible=bridge.getSnapshot?.()?.appState?.pending;
   if(canonical?.type!=='opponent_mana_selection'||canonical.decision_side!=='PLAYER'||
       visible?.type!=='opponent_mana_selection'||visible.decision_side!=='PLAYER')
-    return {ok:false,error:'Color Mana choice is no longer available.'};
+    return {ok:false,error:'Mana choice is no longer available.'};
   const idx=Number(args?.[0]);
   if(!Number.isInteger(idx)||idx<0||idx>=canonical.candidates?.length||
-      !canonical.candidates[idx]?.choice_handle)return {ok:false,error:'Invalid Color Mana choice.'};
+      !canonical.candidates[idx]?.choice_handle)return {ok:false,error:'Invalid Mana choice.'};
   // The engine's toggle only edits selected_indices. It never resolves or
   // examines a physical Shard, which remains exclusively on the server.
   const result=bridge.applyServerIntent('selectOpponentManaChoice',[idx]);
-  if(!result?.ok)return {ok:false,error:String(result?.error||'Color Mana selection failed.')};
+  if(!result?.ok)return {ok:false,error:String(result?.error||'Mana selection failed.')};
   // RC5 parity: the server-owned Shards and battlefield stay mounted.
   window.GL_GAME_UI?.renderBlindManaDraft?.();
   return {ok:true,local:true};
@@ -190,14 +190,14 @@ function toAtomicBlindManaChoice(name,args){
   const visible=bridge.getSnapshot?.()?.appState?.pending;
   if(canonical?.type!=='opponent_mana_selection'||canonical.decision_side!=='PLAYER'||
       visible?.type!=='opponent_mana_selection'||visible.decision_side!=='PLAYER')
-    return {error:'Color Mana choice is no longer available.'};
+    return {error:'Mana choice is no longer available.'};
   const selected=(visible.selected_indices||[]).map(Number);
   const need=Math.min(Number(canonical.required_count||1),(canonical.candidates||[]).length);
   if(!Number.isInteger(need)||need<1||selected.length!==need||new Set(selected).size!==need)
-    return {error:'Choose exactly '+need+' Color Mana Shard(s).'};
+    return {error:'Choose exactly '+need+' Mana Shard(s).'};
   const handles=selected.map(i=>canonical.candidates?.[i]?.choice_handle);
   if(handles.some(x=>typeof x!=='string'||!/^[a-f0-9]{32}$/.test(x)))
-    return {error:'Color Mana selection expired. Please choose again.'};
+    return {error:'Mana selection expired. Please choose again.'};
   return {name:'commitExactOpponentManaSelection',args:[{revision:state.revision,handles}]};
 }
 // Every Main Deck search is resolved by the SERVER against the real physical deck.
@@ -341,7 +341,7 @@ function showError(message){
   banner.textContent=message;banner.hidden=false;
 }
 function clearError(){const e=document.getElementById('pvpS0ConnectionNotice');if(e)e.hidden=true}
-function send(type,data={}){if(state.ws?.readyState!==WebSocket.OPEN)return false;state.ws.send(JSON.stringify({type,clientBuildId:BUILD_ID,...data}));return true}
+function send(type,data={}){if(state.ws?.readyState!==WebSocket.OPEN)return false;state.ws.send(JSON.stringify({type,clientBuildId:BUILD_ID,matchId:state.matchId,...data}));return true}
 function clearInFlight(){clearTimeout(state.pendingTimeout);clearTimeout(slowActionTimer);state.pendingTimeout=null;state.inflight=false;state.inflightActionId=null;state.actionTiming=null;}
 function armTimeout(actionId){
   clearTimeout(state.pendingTimeout);
@@ -404,7 +404,7 @@ function dispatch(name,args=[]){
    else if(!responseOwner&&s?.turn!=='PLAYER')return {ok:false,error:'Opponent turn.'};
  }
  if(name==='selectOpponentManaChoice'){
-   const c=s?.pending?.candidates?.[Number(args?.[0])];if(!c?.choice_handle)return {ok:false,error:'Color Mana choice unavailable.'};
+   const c=s?.pending?.candidates?.[Number(args?.[0])];if(!c?.choice_handle)return {ok:false,error:'Mana choice unavailable.'};
    name='selectOpponentManaChoiceHandle';args=[c.choice_handle,state.revision];
  }
  const id=state.clientId+'.s0.'+ACTION_NONCE+'.'+(++state.seq);
@@ -435,12 +435,12 @@ window.GL_PVP_LOCAL_ROLE='player';
 function update(snap,{force=false,receivedAt=null,skipFeedbackHistory=false}={}){
  if(force){state.lastImportedRevision=null;try{window.dispatchEvent(new CustomEvent('gl-pvp-local-choice-reset',{detail:null}))}catch{}}
  const m=snap?.match||{},me=snap?.local||{};
- state.status=m.status||'setup';state.role=me.role||'spectator';state.seat=me.seat||null;
+ state.matchId=m.matchId;state.status=m.status||'setup';state.role=me.role||'spectator';state.seat=me.seat||null;
  const deadline=Date.parse(m.postMatchCleanupAt||''),serverClock=Date.parse(snap.serverTime||'');
  // Keep the countdown anchored to the authoritative server deadline, even if the device clock differs.
  window.GL_PVP_POSTMATCH_EXPIRES_AT=m.status==='finished'&&Number.isFinite(deadline)?(Number.isFinite(serverClock)?Date.now()+Math.max(0,deadline-serverClock):deadline):0;
  const active=['coin-flip','coin-result','started','finished'].includes(state.status);
- document.title=(active?(state.role==='spectator'?'PvP Spectator':'PvP Match'):'PvP Lobby')+' · Grandis Legacy';
+ document.title=(active?(state.role==='spectator'?'PvP v2.0 · Spectator':'PvP v2.0 · Match'):'PvP v2.0 · Lobby')+' · Grandis Legacy';
  const spectator=state.role==='spectator',rows=snap.players||[];
  const lower=spectator?rows.find(p=>Number(p.seat)===1):me;
  const upper=rows.find(p=>Number(p.seat)===(spectator?2:Number(me.seat)===1?2:1));
@@ -600,11 +600,11 @@ function connect(){
  if(!clientId){location.replace(location.pathname.startsWith('/pvp/')?'/pvp/':'/');return}
  const role=session('role')||'player';state.role=role;
  state.name=localStorage.getItem('grandis_legacy_pvp_s0_v380_name')||localStorage.getItem('grandis_legacy_pvp_v380_name')||'Player';
- const qs=new URLSearchParams({client:clientId,name:state.name,role,buildId:BUILD_ID});if(seatToken)qs.set('seatToken',seatToken);
+ const qs=new URLSearchParams({client:clientId,name:state.name,role,buildId:BUILD_ID});
  const cfg=window.GL_PVP_CONFIG||{};
  const wsBase=String(cfg.wsBase||((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host)).replace(/\/$/,'');
  const wsPath=String(cfg.wsPath||'/ws');
- const ws=new WebSocket(wsBase+wsPath+'?'+qs);
+ const ws=new WebSocket(wsBase+wsPath+'?'+qs,seatToken?['gl-pvp','seat.'+seatToken]:['gl-pvp']);
  state.ws=ws;
  // Server immediately supplies one forceImport snapshot on every handshake.
  // Do not ask for a redundant second full state on a healthy connection.

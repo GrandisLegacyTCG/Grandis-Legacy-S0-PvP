@@ -37,7 +37,7 @@ export function annotatePlayerHistoryEffects(board) {
         for(const target of note.targets||[]){
           const heroName=cardId(target.target_hero_card_id)?target.target_hero_card_id:null;
           for(const change of target.status_changes||[]){
-            if(!['Poison','Burn','Bleed','Freeze','Stun','Sleep'].includes(change.status))continue;
+            if(!['Poison','Burn','Bleed','Freeze','Stun'].includes(change.status))continue;
             const entry={name:heroName||'Hero',side:target.side,lane:target.lane,status:change.status,
               before:Math.max(0,Math.min(6,Math.trunc(Number(change.before)||0))),
               after:Math.max(0,Math.min(6,Math.trunc(Number(change.after)||0)))};

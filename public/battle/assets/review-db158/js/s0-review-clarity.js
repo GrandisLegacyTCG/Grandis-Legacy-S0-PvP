@@ -1,31 +1,28 @@
-/* Grandis Legacy Season 0 — Card Review: keyword/status explanations from
-   official Player Rulebook v3.8 EN (2026-12-14), pages 10, 16–17.
+if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...kids){this.textContent='';this.append(...kids)};/* Grandis Legacy Season 0 — Card Review: keyword/status explanations from
+   Player Rulebook v4.0 EN, pp. 10, 16–17.
    Printed card RULES footer descriptions remain sourced from approved artwork.
-   MANA COST +1/+2 are Rulebook keywords.
-   For Mana terminology: Mana cards = physical cards taken/drawn/moved;
-   Mana Shards = those cards when spent/removed as resources; Mana = value.
-   Printed card text is not automatically rewritten to match these explanations.
+   MANA COST +1/+2 are the printed values of the MANA COST +X keyword.
    Display only; no changes to deck legality, card effects, gameplay or OSA. */
 (function(root){'use strict';
  const EXPLANATIONS=Object.freeze({
-  'MELEE':'This Attack can only target an opposing active Hero in the directly opposite position.',
-  'RANGE':'This Attack can target Heroes outside its normal Area of Attack. Attacking outside that area counts as a Range Attack.',
+  'MELEE':'This Attack can only target the directly opposite opposing Active Hero. If MELEE and RANGE both apply, MELEE takes priority.',
+  'RANGE':'This Attack can target opposing Active Heroes outside its normal Area of Attack. Attacking outside that area counts as a Range Attack. MELEE takes priority if both apply.',
   'PIERCING':'This Attack cannot be Blocked.',
   'SURE HIT':'This Attack cannot be Dodged.',
   'BLOCK':'Reduces incoming Attack damage as stated on the card.',
   'DODGE':'The Hero avoids the Attack.',
   'BUFF':"Using this Skill or Event does not change the Hero's Ready or Exhausted state.",
-  'CONDITION':'The card can only be used when the condition stated on the card is met.',
-  'REACTION':'May be used as a Response when its trigger occurs, in any Phase.',
+  'CONDITION':'Fulfill all stated requirements before activating the card.',
+  'REACTION':'May be used as a Response when its stated trigger occurs, in any Phase. Does not Exhaust the Hero; card requirements still apply.',
   'HEAL':'Restores HP as stated on the card.',
   'REVIVE':'Return the Legacy Card to the Legacy Deck. The Hero regains HP as stated on the Revive Card.',
-  'INVINCIBLE':'The Hero cannot take damage from an opponent or receive new Status from an opponent. Existing Status remains active.',
+  'INVINCIBLE':'The Active Hero cannot take damage or receive new Status from an opponent. Existing Status remains active and its duration decreases normally. This prevents Poison damage from an opponent while INVINCIBLE lasts.',
   'ALL OPPONENTS':'Affects all opposing active Heroes, ignoring normal Area of Attack.',
   'REFLECT':'When this Hero is hit by an Attack, deal damage to the attacker as stated on the card.',
-  'MANA BURN':"Your opponent discards the stated number of Mana Shards. Any missing Shards become Mana Debt, reducing their future Draw Phase Mana Regen until paid.",
-  'MANA STEAL':"Your opponent discards the stated number of Mana Shards, and you gain that number of Mana Shards from your Mana Deck, up to available shards. Missing removals become Mana Debt.",
-  'MANA COST +1':'The required Mana is 1 higher than the printed Mana Cost.',
-  'MANA COST +2':'The required Mana is 2 higher than the printed Mana Cost.'
+  'MANA BURN':"Your opponent discards X Mana Shards. Any shortfall becomes Mana Debt, deducted from their Mana draw each Draw Phase until paid.",
+  'MANA STEAL':"Your opponent discards X Mana Shards and you gain X Mana Shards from your Mana Deck, subject to availability. Any shortfall on the opponent's side becomes Mana Debt, deducted from their Mana draw each Draw Phase until paid.",
+  'MANA COST +1':'Increase this card’s Mana Cost by 1.',
+  'MANA COST +2':'Increase this card’s Mana Cost by 2.'
  });
  // These 18 RULES bands are present on the printed Main Deck artwork,
  // separate from card effects and from the Legacy artwork RULES already in data-s0.
@@ -60,28 +57,27 @@ function applyItemPrintedMetric(card,rootNode){
  effectCell.classList.remove('full-span');
 }
  const KEYS=Object.keys(EXPLANATIONS);
- // Player Rulebook v3.3 EN, p.14: rewritten subject-neutral explanations of each Status; no engine changes.
+ // Player Rulebook v4.0 EN, p.17: rewritten subject-neutral explanations of each Status; no engine changes.
  const STATUSES=Object.freeze({
   'Bleed':'Prevents the affected Hero from receiving Healing. Does not deal damage.',
-  'Burn':'Increases damage dealt to the affected Hero by a played Card or activated Ability by 10.',
+  'Burn':'Increases damage taken by the affected Hero by 10 when hit by an Attack or when taking damage from a Card or Ability.',
   'Freeze':'Prevents the affected Hero from using DODGE or swapping positions.',
   'Poison':"Deals 10 damage to the affected Hero during that Hero's owner's End Phase.",
-  'Sleep':'Prevents the affected Hero from using Skill or Event Cards, except Skills with DODGE. Ends when the affected Hero is hit by another Attack.',
   'Stun':'Prevents the affected Hero from using Skill or Event Cards, activating Racial Traits or Class Abilities, using BLOCK or DODGE, or swapping positions.'
  });
- const STATUS_COLORS=Object.freeze({Bleed:'#e46b6b',Burn:'#f6a24b',Freeze:'#79d7f6',Poison:'#a5d65a',Sleep:'#b895ee',Stun:'#f2d72e'});
- const STATUS_NAME_PATTERN=/\b(Bleed|Burn|Freeze|Poison|Sleep|Stun)\b/g;
+ const STATUS_COLORS=Object.freeze({Bleed:'#e46b6b',Burn:'#f6a24b',Freeze:'#79d7f6',Poison:'#a5d65a',Stun:'#f2d72e'});
+ const STATUS_NAME_PATTERN=/\b(Bleed|Burn|Freeze|Poison|Stun)\b/g;
  function statusTags(s){const t=String(s||'');return Object.keys(STATUSES).filter(k=>new RegExp('\\b'+k+'\\b','i').test(t));}
  function emphasizeStatus(rootNode){
   // DOM text nodes only, so keyword images, attributes, and user input never get changed.
   const walker=document.createTreeWalker(rootNode,NodeFilter.SHOW_TEXT);const nodes=[];
   while(walker.nextNode()){
-   const t=walker.currentNode;if(!t.nodeValue || !/\b(Bleed|Burn|Freeze|Poison|Sleep|Stun)\b/i.test(t.nodeValue))continue;
+   const t=walker.currentNode;if(!t.nodeValue || !/\b(Bleed|Burn|Freeze|Poison|Stun)\b/i.test(t.nodeValue))continue;
    if(t.parentElement?.closest('.review-status-name,.review-keyword-description'))continue;nodes.push(t);
   }
   for(const textNode of nodes){
    const fragment=document.createDocumentFragment();const value=textNode.nodeValue;
-   let last=0;for(const m of value.matchAll(/\b(Bleed|Burn|Freeze|Poison|Sleep|Stun)\b/gi)){
+   let last=0;for(const m of value.matchAll(/\b(Bleed|Burn|Freeze|Poison|Stun)\b/gi)){
     if(m.index>last)fragment.append(document.createTextNode(value.slice(last,m.index)));
     const status=Object.keys(STATUSES).find(k=>k.toLowerCase()===m[0].toLowerCase());
     const n=node('strong','review-status-highlight',m[0]);n.style.color=STATUS_COLORS[status];fragment.append(n);last=m.index+m[0].length;

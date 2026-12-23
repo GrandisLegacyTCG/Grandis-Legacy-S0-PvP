@@ -32,3 +32,10 @@ html.gl-adaptive-stage .hand.bottom .card-actions button{touch-action:manipulati
 #pvpLoadedDeckStatus[data-import-status="pending"]{color:#e8c978!important;}
 #pvpLoadedDeckStatus[data-import-status="success"]{color:#9fe9b1!important;}
 #pvpLoadedDeckStatus[data-import-status="error"]{color:#ffaaa8!important;}
+
+#pvpInvalidDeck{box-sizing:border-box;width:min(92vw,420px);padding:22px;color:#fdf5dd;background:#101c2b;border:1px solid #c0a469;border-radius:14px;font:16px/1.45 system-ui;overflow-wrap:anywhere}
+#pvpInvalidDeck::backdrop{background:#010711bb}
+#pvpInvalidDeck h2{margin:0;font-size:21px;color:#f5d28a}
+#pvpInvalidDeck form>div{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+#pvpInvalidDeck a{color:#f5d28a}
+#pvpInvalidDeck button{padding:10px 20px;border:0;border-radius:6px;background:#ebcf91;color:#151b26;font:inherit;cursor:pointer}

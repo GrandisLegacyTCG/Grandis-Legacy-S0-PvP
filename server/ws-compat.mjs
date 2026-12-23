@@ -4,7 +4,7 @@ import {attachWebSocket} from './ws-lite.mjs';
 export class WebSocket {static OPEN=1}
 export class WebSocketServer {
   #handlers=[];
-  constructor({server,path='/ws',maxPayload=2*1024*1024}={}){
+  constructor({server,path='/ws',verifyClient,maxPayload=2*1024*1024}={}){
     attachWebSocket(server,(raw,req)=>{
       const events={message:[],close:[],error:[]};
       const ws={readyState:WebSocket.OPEN,
@@ -16,7 +16,7 @@ export class WebSocketServer {
       raw.on('message',text=>{for(const h of events.message)h(Buffer.from(text,'utf8'))});
       raw.on('close',()=>{ws.readyState=3;for(const h of events.close)h()});
       for(const h of this.#handlers)h(ws,req);
-    },{path,maxBytes:maxPayload});
+    },{path,maxBytes:maxPayload,verifyClient});
   }
   on(type,handler){if(type==='connection')this.#handlers.push(handler);return this}
 }

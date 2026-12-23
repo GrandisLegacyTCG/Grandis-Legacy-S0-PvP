@@ -1,4 +1,4 @@
-/* Exact Deck Builder v1.66 Review renderer logic, adapted to the isolated iframe. */
+if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...kids){this.textContent='';this.append(...kids)};/* Exact Deck Builder v1.66 Review renderer logic, adapted to the isolated iframe. */
 (function(){'use strict';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));

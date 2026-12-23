@@ -17,24 +17,24 @@ try {
 
 import {readFileSync} from 'node:fs';
 import { Season0HeadlessAuthority, primeSeason0Runtime } from './server/headless-rc32.mjs';
-import { season0StarterCatalog } from './server/s0-pregame-catalog.mjs';
-import { viewerSafeBoard, assertViewerSafeBoard, makeBlindChoices } from './server/viewer-safe.mjs';
+import { season0StarterCatalog, parseSeason0Deck } from './server/s0-pregame-catalog.mjs';
+import { hideDeckMetadata, viewerSafeBoard, assertViewerSafeBoard, makeBlindChoices } from './server/viewer-safe.mjs';
 import {annotatePlayerHistoryEffects,stripPrivateHistoryEffectsForSpectator} from './server/pvp-history-effects.mjs';
 
 const BASE=path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC=path.join(BASE,'public');
 const PORT=Number(process.env.PORT||3000);
 const HOST=String(process.env.HOST||'0.0.0.0').trim()||'0.0.0.0';
-const VERSION='S0-RC48-PVP-P97_P103-P104';
-const BUILD_ID='gl-s0-pvp-rc48-v20-db173-rb38-20261215-p104';
-const BUILD_LABEL=`Grandis Legacy PvP · Season 0 RC48 P97, P103-P104 · Main/Legacy/Mana v2.0 · DB v1.73 · Rulebook v3.8 · Network RC6`;
+const VERSION='2.0';
+const BUILD_ID='gl-s0-pvp-v2.0-20261224';
+const BUILD_LABEL=`Grandis Legacy PvP v2.0 · Season 0 · Main/Legacy/Mana v2.1 · DB v2.0 · Rulebook v4.0 · Network RC6`;
 const AUTHORITY_BUNDLE_SHA256=createHash('sha256').update(readFileSync(path.join(PUBLIC,'battle/engine/shared-app/app.bundle.js'))).digest('hex');
 // Parse the approved Season 0 RC42 engine BEFORE the server accepts players. This
 // removes script reads + JS compilation from the synchronous START MATCH path.
 // Each match still runs those scripts in its OWN vm.createContext.
 primeSeason0Runtime(path.join(PUBLIC,'battle'));
 const MAX_SPECTATORS=4;
-const MAX_WS_PAYLOAD=2*1024*1024;
+const MAX_WS_PAYLOAD=320*1024;
 const MAX_WS_BUFFERED_BYTES=2*1024*1024;
 const ROOM_NETWORK_STATS={slowClientDisconnects:0};
 const LOBBY_IDLE_MS=60*1000;
@@ -57,7 +57,7 @@ const mime={
 };
 const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
 const now=()=>new Date().toISOString();
-const safeText=(v,max=120)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,'').replace(/\s+/g,' ').trim().slice(0,max);
+const safeText=(v,max=120)=>String(v??'').replace(/[<>\u0000-\u001f\u007f]/g,'').replace(/\s+/g,' ').trim().slice(0,max);
 const safeClient=v=>safeText(v,80).replace(/[^a-zA-Z0-9_.:-]/g,'')||('c_'+randomBytes(8).toString('hex'));
 const safeRole=v=>String(v)==='spectator'?'spectator':'player';
 const token=()=>randomBytes(24).toString('base64url');
@@ -69,7 +69,7 @@ const room={players:new Map(),spectators:new Map(),authority:null,match:freshMat
 function playerBySeat(seat){return [...room.players.values()].find(p=>Number(p.seat)===Number(seat))||null}
 function chooseSeat(){return !playerBySeat(1)?1:!playerBySeat(2)?2:null}
 function sortedPlayers(){return [...room.players.values()].sort((a,b)=>Number(a.seat)-Number(b.seat))}
-function publicPlayer(p){return{clientId:p.clientId,name:p.name,role:'player',seat:p.seat,connected:!!p.connected,rttMs:Number.isFinite(Number(p.rttMs))?Math.max(0,Math.round(Number(p.rttMs))):null,ready:!!p.ready,hasDeck:!!(p.deckKey||p.customDeck),deckKey:p.deckKey||null,deckName:p.deckName||null,formation:p.formation?clone(p.formation):null}}
+function publicPlayer(p){return{clientId:p.clientId,name:p.name,role:'player',seat:p.seat,connected:!!p.connected,rttMs:Number.isFinite(Number(p.rttMs))?Math.max(0,Math.round(Number(p.rttMs))):null,ready:!!p.ready,hasDeck:!!(p.deckKey||p.customDeck)}}
 function publicSpectator(p){return{clientId:p.clientId,name:p.name,role:'spectator',connected:!!p.connected}}
 function connectionRows(){return sortedPlayers().map(p=>({seat:Number(p.seat),connected:!!p.connected,rttMs:Number.isFinite(Number(p.rttMs))?Math.max(0,Math.round(Number(p.rttMs))):null}))}
 function bothPlayersPresent(){return !!playerBySeat(1)&&!!playerBySeat(2)}
@@ -122,54 +122,21 @@ function validateFormation(deck,formation){
 function setupStarters(){return season0StarterCatalog}
 
 function normalizeIncomingSeason0Deck(raw){
-  const input=raw?.deck&&typeof raw.deck==='object'&&!Array.isArray(raw.deck)?raw.deck:raw;
-  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Invalid Season 0 deck.');
-  if(String(raw.season||input.season||'S0').toUpperCase()!=='S0')throw new Error('Only Season 0 decks may be imported.');
-  if(raw.deck&&Array.isArray(raw.main_deck)&&Array.isArray(input.main_deck)&&
-     JSON.stringify(raw.main_deck)!==JSON.stringify(input.main_deck))
-    throw new Error('Conflicting Main Deck values in imported deck.');
-  let expanded=Array.isArray(input.legacy_deck_expanded)?clone(input.legacy_deck_expanded):null;
-  if(!expanded&&Array.isArray(raw.legacy_deck_expanded))expanded=clone(raw.legacy_deck_expanded);
-  const packages=Array.isArray(input.legacy_packages)?input.legacy_packages:[];
-  if(!expanded&&packages.length){
-    expanded=[];
-    packages.forEach((pkg,i)=>{
-      const id='S0-CUSTOM-'+i;const heroIds=pkg.hero_rank_ids||[];
-      for(const card_id of heroIds)expanded.push({card_id,card_type:'Hero',package_id:id,package_name:id});
-      if(pkg.legacy_card_id)expanded.push({card_id:pkg.legacy_card_id,card_type:'Legacy',package_id:id,package_name:id});
-    });
-  }
-  const main=Array.isArray(input.main_deck)?clone(input.main_deck):[];
-  const mana=Array.isArray(input.mana_deck)?clone(input.mana_deck):
-    Array.isArray(input.shard_deck)?clone(input.shard_deck):Array.isArray(raw.mana_deck)?clone(raw.mana_deck):[];
-  const inferredFormation=packages.length===3?{
-    LEFT:packages[0]?.hero_rank_ids?.[0],CENTER:packages[1]?.hero_rank_ids?.[0],RIGHT:packages[2]?.hero_rank_ids?.[0]}:null;
-  const formation=clone(raw.default_formation||input.default_formation||inferredFormation);
-  const deck={...clone(input),season:'S0',main_deck:main,mana_deck:mana,
-    legacy_deck_expanded:expanded||[],default_formation:formation,
-    main_deck_count:main.reduce((n,row)=>n+Number(row?.quantity||0),0)};
-  if(deck.main_deck_count!==50||main.some(row=>!Number.isInteger(Number(row?.quantity))||Number(row.quantity)<1))
-    throw new Error('Season 0 Main Deck must contain exactly 50 cards.');
-  if(input.main_deck_count!=null&&Number(input.main_deck_count)!==50)throw new Error('Imported Main Deck count disagrees with the card list.');
-  if(deck.legacy_deck_expanded.length!==12)throw new Error('Season 0 Legacy Deck must contain exactly 12 cards.');
-  if([...(deck.main_deck||[]),...deck.legacy_deck_expanded].some(c=>!String(c?.card_id||'').startsWith('S0-')))
-    throw new Error('Only Season 0 card IDs are supported.');
-  if(raw.is_valid===false||input.is_valid===false)throw new Error('Imported deck is marked invalid.');
-  validateFormation(deck,deck.default_formation); // validate input shape before mutating a player.
-  return deck;
+  try{return parseSeason0Deck(raw)}
+  catch{throw Object.assign(new Error('Invalid deck. Check the card IDs, quantities and Hero packages in Deck Builder v2.0.'),{code:'DECK_INVALID'})}
 }
 function setDeckFast(client,msg){
   if(room.match.status!=='setup')throw new Error('Deck selection is locked after match start.');
   let nextDeckKey=null,nextCustomDeck=null,nextDeckName='',nextFormation=null;
   if(msg.customDeck){
-    const raw=clone(msg.customDeck);
-    if(JSON.stringify(raw).length>800000)throw new Error('Imported deck is too large.');
+    const raw=msg.customDeck;
+    if(Buffer.byteLength(JSON.stringify(raw))>262144)throw new Error('Imported deck is too large.');
     nextCustomDeck=normalizeIncomingSeason0Deck(raw);
     nextDeckName=safeText(msg.deckName||raw.deck_name||'Imported Deck',100);
     nextFormation=validateFormation(nextCustomDeck,msg.formation||nextCustomDeck.default_formation)
       ||clone(nextCustomDeck.default_formation);
   }else{
-    const key=safeText(msg.deckKey,120),opt=setupStarters()[key];
+    const key=safeText(msg.deckKey,120),opt=Object.hasOwn(setupStarters(),key)?setupStarters()[key]:null;
     if(!opt?.deck)throw new Error('Unknown starter deck.');
     nextDeckKey=key;nextDeckName=opt.label||key;
     nextFormation=validateFormation(opt.deck,msg.formation||opt.deck.default_formation)
@@ -190,7 +157,7 @@ function season0DeckFor(player){
   return deck;
 }
 class Season0BattleAuthority {
-  constructor(){this.engine=new Season0HeadlessAuthority(path.join(PUBLIC,'battle'));this.safeRevision=-1;this.safeBoards=new Map()}
+  constructor(){this.choiceKey=randomBytes(32);this.engine=new Season0HeadlessAuthority(path.join(PUBLIC,'battle'));this.safeRevision=-1;this.safeBoards=new Map()}
   static prepare(p1,p2){
     // Normalize and validate each selected deck only once. The authoritative
     // RC38 engine still does the complete deck-legality checks in start().
@@ -214,7 +181,7 @@ class Season0BattleAuthority {
   viewForSeat(seat){
     if(![1,2].includes(Number(seat)))throw new Error('Invalid viewer seat.');
     const cache=this.boardCache();if(cache.has(seat))return cache.get(seat);
-    const safe=viewerSafeBoard(this.engine._viewForMaskingOnly(seat),{seat,revision:this.revision,secret:BLIND_SECRET});
+    const safe=viewerSafeBoard(this.engine._viewForMaskingOnly(seat),{seat,revision:this.revision,secret:this.choiceKey});
     // Committed public battle events survive skipped intermediate Response
     // snapshots, including either player seat and reconnect. No private data.
     safe.appState.presentationEvents=[...(safe.appState.presentationEvents||[]),
@@ -227,6 +194,7 @@ class Season0BattleAuthority {
     const cache=this.boardCache();if(cache.has('spectator'))return cache.get('spectator');
     const safe=clone(this.viewForSeat(1)),st=safe.appState;
     stripPrivateHistoryEffectsForSpectator(safe);
+    hideDeckMetadata(st,'player');
     delete st.cardSwapNotices;
     delete st.pvpLocalLegalLegacyAbilities;
     delete st.pvpLocalHandDropTargets;
@@ -251,36 +219,36 @@ class Season0BattleAuthority {
     // No direct unblinded numeric candidate indices via the network. The
     // only supported commit path is the revision-bound opaque handle packet.
     if(['selectOpponentManaChoice','commitOpponentManaSelection','commitExactOpponentManaSelectionIndices'].includes(name))
-      throw new Error('Color Mana choice must use the protected commit.');
+      throw new Error('Mana choice must use the protected commit.');
     if(name==='commitExactOpponentManaSelection'){
       const payload=args?.[0];
       if(!payload||!Array.isArray(args)||args.length!==1||
           !Number.isInteger(payload.revision)||payload.revision!==this.revision)
-        throw new Error('Stale Color Mana selection.');
+        throw new Error('Stale Mana selection.');
       const local=this.engine._viewForMaskingOnly(seat).appState;
-      const pending=local?.pending,choiceMap=makeBlindChoices(local,this.revision,BLIND_SECRET,seat);
+      const pending=local?.pending,choiceMap=makeBlindChoices(local,this.revision,this.choiceKey,seat);
       const handles=payload.handles,need=Math.min(Number(pending?.required_count||1),choiceMap.size);
       if(pending?.type!=='opponent_mana_selection'||pending.decision_side!=='PLAYER'||pending.target_side!=='PLAYER'||
           !Array.isArray(handles)||need<1||need>12||handles.length!==need||
           new Set(handles).size!==need||
           handles.some(h=>typeof h!=='string'||!choiceMap.has(h)))
-        throw new Error('Invalid or expired Color Mana selection.');
+        throw new Error('Invalid or expired Mana selection.');
       // Only server-owned opaque handles are accepted, never a physical UID.
       // The engine validates and commits the complete selection as ONE revision.
       const indices=handles.map(h=>choiceMap.get(h));
       return this.engine.applyIntent(seat,'commitExactOpponentManaSelectionIndices',[indices]);
     }
     if(name==='selectOpponentManaChoiceHandle'){
-      const map=makeBlindChoices(this.engine._viewForMaskingOnly(seat).appState,this.revision,BLIND_SECRET,seat);
+      const map=makeBlindChoices(this.engine._viewForMaskingOnly(seat).appState,this.revision,this.choiceKey,seat);
       const index=map.get(String(args?.[0]||''));
-      if(!Number.isInteger(index)||Number(args?.[1])!==this.revision)throw new Error('Stale Color Mana choice.');
+      if(!Number.isInteger(index)||Number(args?.[1])!==this.revision)throw new Error('Stale Mana choice.');
       return this.engine.applyIntent(seat,'selectOpponentManaChoice',[index]);
     }
     return this.engine.applyIntent(seat,name,args);
   }
   applyIntentBatch(seat,steps){return this.engine.applyIntentBatch(seat,steps);}
 }
-const BLIND_SECRET=randomBytes(32);
+
 function startMatch(client){
   if(client.role!=='player'||client.seat!==1)throw new Error('Only Player 1 can start the match.');
   if(room.match.status!=='setup')throw new Error('Match already started.');
@@ -295,7 +263,7 @@ function startMatch(client){
     console.info('[PvP startup] prepare authority + two decks:',Math.round(elapsed*10)/10,'ms');
   }
   room.authority=authority;room.ledger.clear();
-  room.match={...freshMatch(),status:'coin-flip',chooserSeat:2,startedAt:now(),stageChangedAt:now()};
+  room.match={...freshMatch(),status:'coin-flip',matchId:randomBytes(16).toString('hex'),chooserSeat:2,startedAt:now(),stageChangedAt:now()};
 }
 function chooseCoin(client,msg){
   if(client.role!=='player'||client.seat!==room.match.chooserSeat)throw new Error('Only Player 2 chooses Heads or Tails.');
@@ -404,7 +372,10 @@ function kickSeat2(client){
 function handle(client,msg){
   if(!msg||typeof msg!=='object')throw new Error('Invalid message.');
   if(String(msg.clientBuildId||'')!==BUILD_ID)throw Object.assign(new Error('CLIENT_BUILD_MISMATCH'),{code:'CLIENT_BUILD_MISMATCH'});
-  if(!['ping','resync'].includes(String(msg.type||'')))client.lastActivityAt=Date.now();
+  const players=client.role==='player'?room.players:room.spectators;
+  if(players.get(client.clientId)!==client||!client.connected)throw Error('Inactive session.');
+  if(['runtime-intent','runtime-intent-batch','surrender-match','choose-coin-flip','choose-turn-order','confirm-coin-flip','coin-presented','return-to-lobby'].includes(msg.type)&&
+     (!room.match.matchId||msg.matchId!==room.match.matchId))throw Object.assign(Error('Invalid match.'),{code:'MATCH_MISMATCH'});
   switch(msg.type){
     case 'activity': client.lastActivityAt=Date.now(); return false;
     case 'ping': {const reported=Number(msg.reportedRtt);if(msg.reportedRtt!=null&&Number.isFinite(reported)&&reported>=0&&reported<=60000)client.rttMs=Math.round(reported);client.lastSeenAt=Date.now();send(client.ws,{type:'pong',serverTime:now(),clientTime:Number(msg.clientTime)||0,connections:connectionRows()}); return false;}
@@ -412,8 +383,9 @@ function handle(client,msg){
     case 'rename': client.lastActivityAt=Date.now(); if(room.match.status!=='setup')throw new Error('Name is locked after match start.'); client.name=safeText(msg.name,25)||client.name;client.ready=false;break;
     case 'switch-role':{
       if(room.match.status!=='setup')throw new Error('Role is locked after match start.');const role=safeRole(msg.role);if(role===client.role)break;
-      if(role==='spectator'){if(client.role==='player')room.players.delete(client.clientId);client.role='spectator';delete client.seat;client.ready=false;room.spectators.set(client.clientId,client)}
-      else{if(room.kickedClients.has(client.clientId))throw new Error('Player 2 was removed from this setup.');const seat=chooseSeat();if(!seat)throw new Error('Both player seats are occupied.');room.spectators.delete(client.clientId);client.role='player';client.seat=seat;client.ready=false;client.seatToken=token();client.seatTokenHash=tokenHash(client.seatToken);room.players.set(client.clientId,client)}
+      if(role==='spectator'){if(client.role==='player')room.players.delete(client.clientId);client.role='spectator';delete client.seat;client.ready=false;
+        client.seatToken='';client.seatTokenHash='';client.customDeck=null;client.deckKey=null;client.deckName=null;client.formation=null;room.spectators.set(client.clientId,client)}
+      else{if(room.kickedClients.has(client.clientId))throw new Error('Player 2 was removed from this setup.');const seat=chooseSeat();if(!seat)throw new Error('Both player seats are occupied.');room.spectators.delete(client.clientId);client.role='player';client.seat=seat;client.ready=false;client.customDeck=null;client.deckKey=null;client.deckName=null;client.formation=null;client.seatToken=token();client.seatTokenHash=tokenHash(client.seatToken);room.players.set(client.clientId,client)}
       break;
     }
     case 'set-deck': if(client.role!=='player')throw new Error('Spectators cannot choose a deck.');setDeckFast(client,msg);break;
@@ -436,13 +408,13 @@ function handle(client,msg){
 
 function moveIdleLobbyPlayerToSpectator(p){
   if(!p||p.role!=='player')return false;
-  room.players.delete(p.clientId);p.role='spectator';delete p.seat;p.ready=false;p.seatToken='';p.seatTokenHash='';room.spectators.set(p.clientId,p);
+  room.players.delete(p.clientId);p.role='spectator';delete p.seat;p.ready=false;p.seatToken='';p.seatTokenHash='';p.customDeck=null;p.deckKey=null;p.deckName=null;p.formation=null;room.spectators.set(p.clientId,p);
   send(p.ws,{type:'idle-timeout',scope:'lobby',message:'Moved to Spectator after 1 minute of inactivity.',serverTime:now()});
   return true;
 }
 function surrenderIdleMatchPlayer(p,reason){
   if(!p||p.role!=='player'||room.match.status!=='started'||!room.authority)return false;
-  try{room.authority.applyIntent(p.seat,'executeConfirmedSurrender',[]);}catch(err){console.warn('[idle] surrender failed',err?.message||err);return false}
+  try{room.authority.applyIntent(p.seat,'executeConfirmedSurrender',[]);}catch(err){console.warn('[idle] surrender failed');return false}
   room.match.status='finished';room.match.finishedAt=now();
   room.match.lastError=reason;
   send(p.ws,{type:'idle-timeout',scope:'match',message:reason,serverTime:now()});return true;
@@ -491,6 +463,11 @@ setInterval(enforceIdleTimeouts,IDLE_SWEEP_MS).unref?.();
 const server=http.createServer(async(req,res)=>{
   try{
     if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{'allow':'GET, HEAD'});res.end('Method not allowed');return;}
+    if(process.env.NODE_ENV==='production'&&!loopback(req)&&!req.socket.encrypted&&req.headers['x-forwarded-proto']!=='https'){
+      res.writeHead(403);res.end('HTTPS required');return;
+    }
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Referrer-Policy','no-referrer');
     const url=new URL(req.url||'/',`http://${req.headers.host||'localhost'}`);
     if(url.pathname==='/build-meta.js'||url.pathname==='/pvp/build-meta.js'){
       const js=`window.GL_PVP_BUILD_META=Object.freeze(${JSON.stringify({version:VERSION,versionLabel:BUILD_LABEL,buildId:BUILD_ID})});\n`;
@@ -553,23 +530,51 @@ const server=http.createServer(async(req,res)=>{
     const stream=createReadStream(payload);stream.on('error',()=>res.destroy());stream.pipe(res);
   }catch{res.writeHead(404,{'content-type':'text/plain; charset=utf-8'});res.end('Not found')}
 });
+// Only loopback may use plaintext. Production TLS terminates at the trusted ingress.
+function loopback(req){
+  return (process.env.PVP_LOCAL_CI==='1'||['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))&&
+    /^(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/.test(req.headers.host||'');
+}
+const joins=new Map();
+function budget(bucket,max,ms){
+  const now=Date.now();
+  if(!bucket.until||now>=bucket.until){bucket.until=now+ms;bucket.used=0}
+  return ++bucket.used<=max;
+}
 function allowedWsOrigin(req){
-  const origin=String(req.headers.origin||'');if(!origin)return true;
-  const allowlist=String(process.env.PVP_ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean);
+  const local=loopback(req),origin=req.headers.origin;
+  if(!local&&!req.socket.encrypted&&req.headers['x-forwarded-proto']!=='https')return false;
+  const key=req.socket.remoteAddress;
+  if(!joins.has(key)){
+    if(joins.size>=4096){for(const [ip,v] of joins)if(v.until<=Date.now())joins.delete(ip)}
+    if(joins.size>=4096)return false;
+    joins.set(key,{});
+  }
+  if(!budget(joins.get(key),40,10000))return false;
+  const protocol=req.headers['sec-websocket-protocol'];
+  if(protocol&&!/^gl-pvp(?:, *seat\.[a-zA-Z0-9_-]{32})?$/.test(protocol))return false;
+  try{if(new URL(req.url,'http://localhost').searchParams.has('seatToken'))return false}catch{return false}
+  if(!origin)return local;
   try{
     const parsed=new URL(origin);
-    return ['http:','https:'].includes(parsed.protocol)&&
-      (parsed.host===String(req.headers.host||'') || origin==='https://grandislegacytcg.web.id' || allowlist.includes(origin));
+    if(parsed.origin!==origin||!(parsed.protocol==='https:'||local&&parsed.protocol==='http:'))return false;
+    const allow=String(process.env.PVP_ALLOWED_ORIGINS||'').split(',').map(s=>s.trim());
+    return parsed.host===req.headers.host||origin==='https://grandislegacytcg.web.id'||allow.includes(origin);
   }catch{return false}
+}
+function reconnectProof(req){
+  const proof=String(req.headers['sec-websocket-protocol']||'').match(/, *seat\.([a-zA-Z0-9_-]{32})$/);
+  return proof?.[1]||'';
 }
 const wss=new WebSocketServer({server,path:'/ws',maxPayload:MAX_WS_PAYLOAD,perMessageDeflate:false,
   verifyClient:({req})=>allowedWsOrigin(req)});
 wss.on('connection',(ws,req)=>{
   let client=null;
   try{
-    const url=new URL(req.url||'/ws','http://localhost'),clientId=safeClient(url.searchParams.get('client')),name=safeText(url.searchParams.get('name')||'Player',25)||'Player',requested=safeRole(url.searchParams.get('role')),seatToken=url.searchParams.get('seatToken')||'',clientBuildId=String(url.searchParams.get('buildId')||'');
+    const url=new URL(req.url||'/ws','http://localhost'),clientId=safeClient(url.searchParams.get('client')),name=safeText(url.searchParams.get('name')||'Player',25)||'Player',requested=safeRole(url.searchParams.get('role')),seatToken=reconnectProof(req),clientBuildId=String(url.searchParams.get('buildId')||'');
     if(clientBuildId!==BUILD_ID)throw Object.assign(new Error('CLIENT_BUILD_MISMATCH'),{code:'CLIENT_BUILD_MISMATCH'});
     const existing=room.players.get(clientId)||room.spectators.get(clientId);
+    if(seatToken&&existing?.role!=='player')throw Object.assign(Error('SEAT_TOKEN_MISMATCH'),{code:'SEAT_TOKEN_MISMATCH'});
     if(existing&&existing.role==='player'){
       if(!seatToken||existing.seatTokenHash!==tokenHash(seatToken))throw Object.assign(new Error('SEAT_TOKEN_MISMATCH'),{code:'SEAT_TOKEN_MISMATCH'});
       client=existing;closeClientSocket(client,4006,'Seat session replaced by another tab');client.ws=ws;client.connected=true;client.name=name;client.lastActivityAt=Date.now();client.disconnectedAt=null;
@@ -581,7 +586,16 @@ wss.on('connection',(ws,req)=>{
       if(room.spectators.size>=MAX_SPECTATORS)throw new Error('Spectator capacity reached.');client={clientId,name,role:'spectator',ready:false,connected:true,ws,lastActivityAt:Date.now()};room.spectators.set(clientId,client);
     }
     send(ws,{...viewFor(client),forceImport:true});broadcast(client);
-    ws.on('message',raw=>{if(!client||client.ws!==ws)return;let msg=null;try{msg=JSON.parse(String(raw));const changed=handle(client,msg);if(changed){const gameplay=['runtime-intent','runtime-intent-batch','surrender-match'].includes(String(msg?.type||''));broadcast(gameplay?client:null)}}catch(err){
+    const general={},heavy={};let closing=false;
+    ws.on('message',raw=>{if(closing||!client||client.ws!==ws)return;let msg=null;try{
+      if(!budget(general,48,2000)){closing=true;ws.close(1008,'Message rate exceeded');return}
+      msg=JSON.parse(String(raw));
+      if(!msg||typeof msg!=='object'||Array.isArray(msg)||typeof msg.type!=='string')throw Error('Invalid message.');
+      if(msg.type!=='set-deck'&&raw.length>16384)throw Error('Action too large.');
+      if(['set-deck','resync','switch-role','start-match'].includes(msg.type)&&!budget(heavy,12,5000))throw Error('Request rate exceeded.');
+      const changed=handle(client,msg);
+      if(changed)client.lastActivityAt=Date.now();
+      if(changed){const gameplay=['runtime-intent','runtime-intent-batch','surrender-match'].includes(String(msg?.type||''));broadcast(gameplay?client:null)}}catch(err){
       const code=err?.code||'REQUEST_REJECTED',actionId=safeText(msg?.clientActionId,160),isGameplay=!!actionId&&['runtime-intent','runtime-intent-batch','surrender-match'].includes(String(msg?.type||''));
       if(isGameplay)intentResult(client,{clientActionId:actionId,ok:false,code,message:String(err?.message||err),appliedRevision:room.authority?.revision||0});
       else fail(client,err?.message||err,code);

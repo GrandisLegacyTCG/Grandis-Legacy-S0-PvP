@@ -10,6 +10,12 @@ function safeFeedback(src,depth){
   if(!src||depth>4||!['attack','heal','cleanse','invincible','negate','reflect','revive','hp','status','group','attachment_discard','defense','swap','legacy'].includes(src.kind))return null;
   const out={kind:src.kind};
   if(['PLAYER','AI'].includes(src.side))out.side=src.side;
+  if(['PLAYER','AI'].includes(src.source_side))out.source_side=src.source_side;
+  if(['LEFT','CENTER','RIGHT'].includes(src.source_lane))out.source_lane=src.source_lane;
+  if(['contact','magic','arrow','hammer','kunai'].includes(src.motion_profile))out.motion_profile=src.motion_profile;
+  if(['green','holy','poison','ice','nova','arcane','fire'].includes(src.tone))out.tone=src.tone;
+  if(['draxen','garrick','aurex','bromir'].includes(src.weapon))out.weapon=src.weapon;
+  for(const k of ['area','reflecting','returnFlight','magic_arrow','flash','applied','burnImpact'])if(typeof src[k]==='boolean')out[k]=src[k];
   if(['LEFT','CENTER','RIGHT'].includes(src.lane))out.lane=src.lane;
   if(src.kind==='swap'){if(!['LEFT','CENTER','RIGHT'].includes(src.to_lane)||!out.lane||src.to_lane===out.lane||!out.side)return null;out.to_lane=src.to_lane;}
   for(const k of ['hero_id','card_id','legacy_card_id'])if(/^S0-[A-Z0-9]+-[A-Z0-9]+$/.test(String(src[k]||'')))out[k]=src[k];
@@ -21,7 +27,7 @@ function safeFeedback(src,depth){
   if(['hit','block','dodge','negate','invincible'].includes(src.outcome))out.outcome=src.outcome;
   if(['stoneblood','attack_secondary'].includes(src.reason))out.reason=src.reason;
   for(const k of ['status_before','status_after'])if(Number.isInteger(src[k])&&src[k]>=0&&src[k]<=6)out[k]=src[k];
-  if(['Poison','Burn','Freeze','Sleep','Stun','Bleed'].includes(src.status))out.status=src.status;
+  if(['Poison','Burn','Freeze','Stun','Bleed'].includes(src.status))out.status=src.status;
   if(src.slot===0||src.slot===1)out.slot=src.slot;
   for(const k of ['parallel','after'])if(Array.isArray(src[k]))out[k]=src[k].slice(0,12).map(x=>safeFeedback(x,depth+1)).filter(Boolean);
   return out;
@@ -270,7 +276,7 @@ function safePlayedAction(event,side,committedPickups=[]) {
       duration_applied:Math.max(0,Math.min(6,Math.trunc(Number(x?.duration_applied??(Number(x?.base_duration||0)+Number(x?.bonus_duration||0)))||0))),
       bonus_name:publicScalar(x?.bonus_name||'',65),
       limit:Math.max(0,Math.min(6,Math.trunc(Number(x?.limit)||0)))
-    })).filter(x=>x.side&&x.lane&&/^(Poison|Burn|Bleed|Freeze|Stun|Sleep)$/i.test(x.status));
+    })).filter(x=>x.side&&x.lane&&/^(Poison|Burn|Bleed|Freeze|Stun)$/i.test(x.status));
   if(typeof event.response_to_event_id==='string')out.response_to_event_id=publicScalar(event.response_to_event_id,120);
   if(publicCardId(event.response_to_card_id))out.response_to_card_id=event.response_to_card_id;
   if(publicSide(event.response_to_side))out.response_to_side=event.response_to_side;
@@ -438,14 +444,14 @@ function deferredLegacyArtwork(st){
     inWindow(p?.after_stoneblood_response)||inWindow(p?.after_legacy_stoneblood_response)||
     inContinuation(p?.after_legacy_multi_sequence)||inContinuation(p?.after_stoneblood_multi_sequence);
 }
-/** Revision-bound handles for the losing seat's own Color Mana. Physical UID and deck order never escape. */
+/** Revision-bound handles for the losing seat's own Mana. Physical UID and deck order never escape. */
 export function makeBlindChoices(st, revision, secret, seat) {
   const p = st?.pending;
   if (!p || p.type !== 'opponent_mana_selection' || ownerOf(p) !== 'PLAYER' || p.target_side !== 'PLAYER') return new Map();
   // The server owns and resolves the selected physical card. Never use this array's
   // order as the visible opponent pool's order.
   const source = Array.isArray(p.candidates) ? p.candidates : [];
-  if (source.some(c=>!st.playerManaPoolCards?.some(sh=>sh.uid===c.uid&&sh.kind==='CLASS'))) return new Map();
+  if (source.some(c=>!st.playerManaPoolCards?.some(sh=>sh.uid===c.uid))) return new Map();
   const keyed = source.map((cand,index) => ({index, key:createHmac('sha256',secret).update(`order|${seat}|${revision}|${cand.uid}`).digest('hex'), handle:createHmac('sha256',secret).update(`choice|${seat}|${revision}|${cand.uid}`).digest('hex').slice(0,32)}));
   keyed.sort((a,b) => a.key.localeCompare(b.key));
   return new Map(keyed.map(x=>[x.handle,x.index]));
@@ -453,10 +459,21 @@ export function makeBlindChoices(st, revision, secret, seat) {
 // Initialized by Node's built-in crypto; avoids letting a browser supply a mapping.
 import {createHmac} from 'node:crypto';
 function publicAttachmentCardId(x){return typeof x==='string'?x:x?.card_id;}
+export function hideDeckMetadata(st, prefix){
+  delete st[prefix+'DeckName'];delete st[prefix+'StarterKey'];
+  for(const h of Object.values(st[prefix+'Heroes']||{})){
+    for(const hero of [h,h?.defeated_hero_snapshot]){
+      if(!hero)continue;
+      delete hero.assigned_legacy_card_id;delete hero.legacy_package_id;
+    }
+  }
+}
 export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   if (!raw?.appState) throw new Error('No canonical board.');
   if (![1,2].includes(seat)) throw new Error('Invalid projection seat.');
   const board = clone(raw), st = board.appState;
+  hideDeckMetadata(st,'ai');
+  delete st.aiDifficulty;
   const hand=st.playerHand||[];
   const targets=new Map();
   if(st.turn==='PLAYER'&&!st.pending&&!st.responseWindow&&!st.gameOver)
@@ -488,7 +505,7 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   }
   // RC38 visible Mana Pool: Mana Shard faces (Regular / Color Class) are public
   // while the canonical physical UID and private Mana Deck order are NOT.
-  // Own Color Mana loss selection is server-authorized and mapped by revision-bound handle.
+  // Own Mana loss selection is server-authorized and mapped by revision-bound handle.
   st.aiManaPoolCards = (st.aiManaPoolCards || []).map((sh,i)=>({
     uid:`PVP-OPPONENT-PUBLIC-${i}`,
     kind:sh?.kind==='CLASS'?'CLASS':'MANA',
@@ -562,15 +579,15 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   if (st.pending?.type === 'opponent_mana_selection' && ownerOf(st.pending) === 'PLAYER') {
     const choices = makeBlindChoices(raw.appState, revision, secret, seat);
     const sel = new Set((rawPending.selected_indices||[]).map(Number));
-    // RC46: the losing player owns the visible Color Mana choice. Do not
+    // RC46: the losing player owns the visible Mana choice. Do not
     // expose the acting player's canonical action, continuation, or private costs.
     st.pending = {type:'opponent_mana_selection',decision_side:'PLAYER',target_side:'PLAYER',
-      side:'AI',title:'Discard Color Mana',commit_stage:'committed',
+      side:'AI',title:'Discard Mana',commit_stage:'committed',
       required_count:Number(rawPending.required_count),requested_count:Number(rawPending.requested_count),
       mode:rawPending.mode==='REMOVE_AND_GAIN_OWN'?'REMOVE_AND_GAIN_OWN':'REMOVE_ONLY',
       candidates:[...choices].map(([choice_handle,index])=>{
         const sh=raw.appState.playerManaPoolCards.find(x=>x.uid===rawPending.candidates[index].uid);
-        return {uid:choice_handle,choice_handle,kind:'CLASS',class_name:String(sh.class_name||'')};
+        return {uid:choice_handle,choice_handle,kind:sh.kind==='CLASS'?'CLASS':'MANA',class_name:String(sh.class_name||'')};
       }),selected_indices:[...choices.values()].map((index,visible)=>sel.has(index)?visible:-1).filter(i=>i>=0),
       pvp_pool_revision:revision};
   }
@@ -583,6 +600,7 @@ export function assertViewerSafeBoard(view) {
   const st = view?.appState;
   if (!st || !view.pvpPrivateStateMasked) throw new Error('Unmasked board.');
   if ((st.aiHand||[]).some(id=>id!==HIDDEN)) throw new Error('Opponent hand leaked.');
+  if(st.aiStarterKey||st.aiDeckName||Object.values(st.aiHeroes||{}).some(h=>h?.assigned_legacy_card_id||h?.legacy_package_id))throw Error('Private deck metadata exposed.');
   const hold=st.pvpDeferredLegacyArtwork;
   if(hold){
     const h=st[hold.side==='PLAYER'?'playerHeroes':'aiHeroes']?.[hold.lane];
@@ -615,7 +633,7 @@ export function assertViewerSafeBoard(view) {
   if(st.pending?.type==='opponent_mana_selection'&&!st.pending.private_masked){
     const p=st.pending,allowed=['type','decision_side','target_side','side','title','commit_stage','required_count','requested_count','mode','candidates','selected_indices','pvp_pool_revision'];
     if(p.decision_side!=='PLAYER'||p.target_side!=='PLAYER'||p.side!=='AI'||Object.keys(p).some(k=>!allowed.includes(k))||
-      p.candidates?.some(c=>!c.choice_handle||c.uid!==c.choice_handle||c.kind!=='CLASS'||!['Warrior','Mage','Cleric','Thief','Archer'].includes(c.class_name)||Object.keys(c).some(k=>!['uid','choice_handle','kind','class_name'].includes(k))))throw new Error('Unsafe Color Mana choice.');
+      p.candidates?.some(c=>!c.choice_handle||c.uid!==c.choice_handle||(c.kind==='MANA'?c.class_name!=='':c.kind!=='CLASS'||!['Warrior','Mage','Cleric','Thief','Archer'].includes(c.class_name))||Object.keys(c).some(k=>!['uid','choice_handle','kind','class_name'].includes(k))))throw new Error('Unsafe Mana choice.');
   }
   if(st.pending?.type==='opponent_hand_choice'&&!st.pending.reveal_cards&&st.pending.candidates?.some(c=>c.card_id!==HIDDEN))throw new Error('Opponent Hand blind choice leaked.');
   for(const side of ['PLAYER','AI'])for(const e of st.pvpActionEventsBySide?.[side]||[]){

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {get} from 'node:http';
+import {season0StarterCatalog} from '../server/s0-pregame-catalog.mjs';
 import {spawn} from 'node:child_process';
 import {setTimeout as sleep} from 'node:timers/promises';
 const context={window:{}};
@@ -13,11 +15,11 @@ const processHandle=spawn(process.execPath,['server.js'],{
 let logs='';processHandle.stdout.on('data',d=>logs+=d);processHandle.stderr.on('data',d=>logs+=d);
 async function wait(check,ms=9000){const deadline=Date.now()+ms;while(Date.now()<deadline){const v=check();if(v)return v;await sleep(20);}throw Error('WS timeout '+logs.slice(-300));}
 async function connect(id,role='player',seatToken=''){
- const params=new URLSearchParams({client:id,name:id,role,buildId:BUILD});if(seatToken)params.set('seatToken',seatToken);
- const ws=new WebSocket('ws://127.0.0.1:'+port+'/ws?'+params.toString());const msgs=[];
+ const params=new URLSearchParams({client:id,name:id,role,buildId:BUILD});
+ const ws=new WebSocket('ws://127.0.0.1:'+port+'/ws?'+params.toString(),seatToken?['gl-pvp','seat.'+seatToken]:['gl-pvp']);const msgs=[];
  ws.addEventListener('message',event=>{try{msgs.push(JSON.parse(String(event.data)))}catch{}});
  await new Promise((yes,no)=>{ws.addEventListener('open',yes,{once:true});ws.addEventListener('error',no,{once:true})});
- const ch={ws,id,msgs,send(type,content={}){ws.send(JSON.stringify({type,clientBuildId:BUILD,...content}));},
+ const ch={ws,id,msgs,send(type,content={}){ws.send(JSON.stringify({type,clientBuildId:BUILD,matchId:msgs.findLast(m=>m.match)?.match.matchId,...content}));},
   until:(f,ms)=>wait(()=>msgs.find(f),ms),last:()=>msgs.at(-1)};
  await ch.until(m=>m.type==='snapshot');return ch;
 }
@@ -42,11 +44,37 @@ try{
  const a=await connect('qa-seat-1'),b=await connect('qa-seat-2'),spec=await connect('qa-spectator','spectator');
  try {
   assert.equal(a.msgs[0].local.seat,1);assert.equal(b.msgs[0].local.seat,2);
+  await new Promise((resolve,reject)=>{
+   const request=get({hostname:'127.0.0.1',port,path:'/ws',headers:{Upgrade:'websocket',Connection:'Upgrade',Origin:'https://unapproved.invalid','Sec-WebSocket-Key':Buffer.alloc(16,1).toString('base64'),'Sec-WebSocket-Version':'13'}},res=>{res.resume();if(res.statusCode===403)resolve();else reject(Error('Unexpected origin response'))});
+   request.on('upgrade',(_,socket)=>{socket.destroy();reject(Error('Foreign origin accepted'))});request.on('error',reject);
+  });
+  const wrong=new WebSocket('ws://127.0.0.1:'+port+'/ws?client='+a.id+'&buildId='+BUILD,['gl-pvp','seat.'+b.msgs[0].local.seatToken]);
+  const denied=[];wrong.addEventListener('message',e=>denied.push(JSON.parse(String(e.data))));
+  await wait(()=>wrong.readyState===WebSocket.CLOSED);
+  assert(denied.some(x=>x.code==='SEAT_TOKEN_MISMATCH')&&!denied.some(x=>x.type==='snapshot'));
+  console.log('PASS foreign Origin and another seat credential rejected before snapshot');
+  const customDeck=structuredClone(Object.values(season0StarterCatalog)[0].deck);
+  a.send('set-deck',{customDeck,deckName:'<b>PRIVATE_QA_DECK</b>'});
+  const owner=await a.until(m=>m.local?.customDeck);
+  assert(!/[<>]/.test(owner.local.deckName));
+  for(const peer of [b,spec]){
+    const view=await peer.until(m=>m.players?.some(x=>x.seat===1&&x.hasDeck));
+    assert(!JSON.stringify(view).includes('PRIVATE_QA_DECK'));
+    assert(!view.players.some(x=>x.deckKey||x.deckName||x.formation||x.customDeck||x.seatToken));
+  }
+  a.send('set-deck',{customDeck:{...customDeck,is_valid:false}});
+  const rejected=await a.until(m=>m.type==='error'&&m.snapshot?.local?.customDeck);
+  assert.deepEqual(rejected.snapshot.local.customDeck,owner.local.customDeck);
+  a.send('set-deck',{customDeck:{extra:'X'.repeat(263000)}});
+  await a.until(m=>m.type==='error'&&/too large/i.test(m.message));
+  spec.send('set-deck',{customDeck});
+  await spec.until(m=>m.type==='error'&&m.snapshot.local.role==='spectator'&&!m.snapshot.local.customDeck);
+  console.log('PASS private deck, invalid selection rollback, oversized deck and spectator write rejection');
   a.send('set-deck',{deckKey:'s0_starter_01_blue_red'});b.send('set-deck',{deckKey:'s0_starter_02_yellow_blue'});
   await a.until(m=>m.local?.deckKey==='s0_starter_01_blue_red');
   await b.until(m=>m.local?.deckKey==='s0_starter_02_yellow_blue');
   a.send('ready',{ready:true});b.send('ready',{ready:true});await a.until(m=>m.players?.every(x=>x.ready));
-  a.send('start-match');await a.until(m=>m.match?.status==='coin-flip');
+  a.send('start-match');await Promise.all([a,b].map(ch=>ch.until(m=>m.match?.status==='coin-flip')));
   b.send('choose-coin-flip',{choice:'HEADS'});
   const flip=await a.until(m=>m.match?.status==='coin-result');
   const winner=flip.match.winnerSeat===1?a:b;
@@ -56,6 +84,21 @@ try{
   const open=await a.until(m=>m.match?.status==='started');
   await b.until(m=>m.match?.status==='started');
   const initialRevision=open.match.revision,actor=open.match.firstSeat===1?a:b,other=actor===a?b:a;
+  const observe=await spec.until(m=>m.match?.status==='started');
+  for(const [m,sides] of [[open,['ai']],[observe,['ai','player']]]){
+    const st=m.match.board.appState;
+    for(const prefix of sides){
+      assert(!st[prefix+'DeckName']&&!st[prefix+'StarterKey']);
+      assert(!Object.values(st[prefix+'Heroes']).some(h=>h?.assigned_legacy_card_id||h?.legacy_package_id));
+    }
+  }
+  for(const [sender,id,fields] of [[actor,'qa.match.denied',{matchId:'previous-match'}],[spec,'qa.observer.denied',{}],[other,'qa.turn.denied',{}]]){
+    sender.send('runtime-intent',{clientActionId:id,baseRevision:initialRevision,intent:'advancePhase',args:[],...fields});
+    const denied=await sender.until(m=>m.clientActionId===id);
+    assert.equal(denied.ok,false);assert.equal(denied.snapshot.match.revision,initialRevision);
+    if(fields.matchId)assert.equal(denied.code,'MATCH_MISMATCH');
+  }
+  console.log('PASS opponent and spectator privacy, stale match, spectator action and out-of-turn rejection');
   // Refuse an unsigned mutating action without touching the game state.
   actor.send('runtime-intent',{baseRevision:initialRevision,intent:'advancePhase',args:[]});
   const noId=await actor.until(m=>m.type==='error'&&m.code==='MISSING_ACTION_ID');
@@ -123,6 +166,9 @@ try{
    const afterFinished=await replacement.until(m=>m.type==='intent-result'&&m.clientActionId==='qa.finished.011');
    assert.equal(afterFinished.ok,false,'New actions forbidden after FINISHED');
    assert.equal(afterFinished.snapshot.match.revision,finalRevision);
+   for(let i=0;i<14;i++)spec.send('resync');
+   await spec.until(m=>m.type==='error'&&m.message==='Request rate exceeded.');
+   console.log('PASS repeated resync requests limited');
    console.log('PASS lost surrender ACK replay after finished cannot mutate twice');
   } finally {replacement.ws.close()}
  } finally {a.ws.close();b.ws.close();spec.ws.close()}

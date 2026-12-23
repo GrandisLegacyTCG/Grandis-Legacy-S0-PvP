@@ -222,7 +222,7 @@ export function applyOptimizedPvpIntent({bridge, readPending, name, args}) {
   if (name === 'commitExactOpponentManaSelectionIndices') {
     const p=readPending(),indices=args?.[0];
     if (!p||p.type!=='opponent_mana_selection'||p.decision_side!=='PLAYER'||p.target_side!=='PLAYER')
-      throw new Error('Color Mana selection is not the current decision.');
+      throw new Error('Mana selection is not the current decision.');
     const need=Math.min(Number(p.required_count||1),(p.candidates||[]).length);
     if (!Array.isArray(indices)||indices.length!==need||need<1||need>12||
         indices.some(i=>!Number.isInteger(i)||i<0||i>=p.candidates.length)||
@@ -372,6 +372,7 @@ export function applyOptimizedPvpIntent({bridge, readPending, name, args}) {
 
 const RUNTIME_SOURCES = Object.freeze([
   'engine/js/static-data.js',
+  'engine/js/pvp-deck.js',
   'engine/js/runtime-authority.js',
   'engine/shared-app/active-starters.js',
   'engine/shared-app/app.bundle.js'
@@ -430,8 +431,7 @@ function validateSeason0DeckEnvelope(deck) {
   if (deck.season && deck.season !== 'S0') throw new Error('Only Season 0 decks are supported.');
   const nested = deck.deck;
   if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
-    // RC38 (12 Nov): shard_deck and mana_deck are non-authoritative.
-    // Only compare Main/Legacy shape; effective Mana is generated from Heroes.
+    // The shared parser checks Mana rows and conflicting representations.
     for (const field of ['main_deck','legacy_packages']) {
       if (Array.isArray(nested[field]) && Array.isArray(deck[field]) &&
           JSON.stringify(nested[field]) !== JSON.stringify(deck[field])) {
@@ -502,7 +502,7 @@ export class Season0HeadlessAuthority {
       throw new Error('RC32 canonical PvP bridge contract is incomplete.');
     }
     const meta = ctx.GL_ACTIVE_STARTER_SET_META;
-    if (meta?.schema_version !== 'GL-ACTIVE-STARTERS-S0-R3.94-RULEBOOK-V3.5' ||
+    if (meta?.current_main_deck !== 'v2.1' || meta?.current_rulebook !== 'v4.0' ||
         meta.active_starter_count !== 5 || !Array.isArray(meta.ids) ||
         !meta.ids.every(id => STARTERS.has(id))) {
       throw new Error('Season 0 starter authority mismatch.');
@@ -527,7 +527,7 @@ export class Season0HeadlessAuthority {
   discardPresentationForSeat(seat) { return this.#discardPresentation.forSeat(seat); }
   // Read-only server-side QA accessor. Not exposed by any WebSocket route.
   getCardForQA(cardId) { return clone(this.#context.GL_TUTORIAL_BRIDGE.getCard(cardId)); }
-  /** Accept ONLY validated Season 0 starter IDs at this stage. Custom import comes later. */
+  /** Accept Season 0 starter IDs or validated custom selections. */
   start({ player1DeckKey, player2DeckKey, player1Deck, player2Deck, player1Name = 'Player 1', player2Name = 'Player 2' } = {}) {
     if (this.#started) throw new Error('This match has already started.');
     if (player1Deck) validateSeason0DeckEnvelope(player1Deck);
