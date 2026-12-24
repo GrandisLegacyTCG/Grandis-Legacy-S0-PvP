@@ -440,7 +440,7 @@ function update(snap,{force=false,receivedAt=null,skipFeedbackHistory=false}={})
  // Keep the countdown anchored to the authoritative server deadline, even if the device clock differs.
  window.GL_PVP_POSTMATCH_EXPIRES_AT=m.status==='finished'&&Number.isFinite(deadline)?(Number.isFinite(serverClock)?Date.now()+Math.max(0,deadline-serverClock):deadline):0;
  const active=['coin-flip','coin-result','started','finished'].includes(state.status);
- document.title=(active?(state.role==='spectator'?'PvP v2.0 · Spectator':'PvP v2.0 · Match'):'PvP v2.0 · Lobby')+' · Grandis Legacy';
+ document.title='PvP · Grandis Legacy';
  const spectator=state.role==='spectator',rows=snap.players||[];
  const lower=spectator?rows.find(p=>Number(p.seat)===1):me;
  const upper=rows.find(p=>Number(p.seat)===(spectator?2:Number(me.seat)===1?2:1));

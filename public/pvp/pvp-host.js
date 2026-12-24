@@ -397,7 +397,7 @@ function syncPresentation(prevStatus,opts={}){
 function syncPvpTabTitle(snapshot){
   const status=snapshot?.match?.status;
   const active=['coin-flip','coin-result','started','finished'].includes(status);
-  const title=(active?(snapshot?.local?.role==='spectator'?'PvP v2.0 · Spectator':'PvP v2.0 · Match'):'PvP v2.0 · Lobby')+' · Grandis Legacy';
+  const title='PvP · Grandis Legacy';
   if(document.title!==title)document.title=title;
 }
 function onSnapshot(msg,opts={}){

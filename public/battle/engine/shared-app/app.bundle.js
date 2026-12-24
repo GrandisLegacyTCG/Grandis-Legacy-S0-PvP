@@ -1197,10 +1197,7 @@ function showAppliedStatus(hero,n){
     if(left)strikeHolds.set(face,left);
     else {strikeHolds.delete(face);face.classList.remove('gl-strike-held');}
   }
-  function strikeSpeed(e){
-    const profile=e.motion_profile||(e.attack_kind==='M'?'magic':'contact');
-    return profile==='contact'?1.5:2;
-  }
+  function strikeSpeed(){return 1.5;}
   function stageStrikeSpeed(subjects){
     return Math.min(...subjects.filter(e=>e.strike_motion).map(strikeSpeed));
   }
@@ -1403,7 +1400,9 @@ function showAppliedStatus(hero,n){
         else if(evt.kind==='reflect'){
           duration=840;
           if(evt.returnFlight&&!battleStageReducedMotion())battlePulseHeroClass(evt.side,evt.lane,'gl-battle-damage-card',520);
-          else remember(battleVfxNode(GL_BATTLE_VFX.reflect,'gl-battle-reflect',rect,1.10,true),'reflect');
+          // Keep impact visible with the Reflect sound even if the incoming strike skipped its flight.
+          const impact=remember(battleVfxNode(GL_BATTLE_VFX.reflect,'gl-battle-reflect',rect,1.10,true),'reflect');
+          if(impact&&!battleStageReducedMotion()){duration=840/strikeSpeed();impact.style.animationDuration=duration+'ms';}
           if(evt.burn){remember(battleStatusIconNode('Burn',rect,'first'),'burn');remember(battleStatusIconNode('Burn',rect,'second'),'burn');duration=1070;}
         }else if(evt.kind==='revive'){
           duration=1800;
