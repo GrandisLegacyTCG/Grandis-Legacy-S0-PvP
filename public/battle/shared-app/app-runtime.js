@@ -1724,11 +1724,42 @@ function queueBattlefieldSourceExpMotion(p,lane){
   const from=playerHandTrack?.querySelector('.hand-card[data-hand-index="'+handIndex+'"] .hand-art'),to=heroCardEl('PLAYER',lane);
   return flyToHeroOrientation(art(cardId),from,to,'PLAYER',lane,430,null,true);
 }
-function runTributeLikeHeroAction(p,side,lane){
+// Tribute is a two-step server action. Keep only a reference to the
+// currently imported authoritative revision; no local state mutation.
+function glTributeNet(){return window.GL_S0_PVP_NETWORK?.state;}
+function glTributeReady(n){
+  return !!(n?.connected&&n.role==='player'&&n.status==='started'&&!n.inflight&&
+    n.lastImportedRevision===n.revision&&!window.GL_GAME_UI?.openingBusy?.()&&
+    n.snapshot?.appState?.turn==='PLAYER'&&!n.snapshot.appState.gameOver&&!n.snapshot.appState.responseWindow);
+}
+function glTributeContext(){
+  const n=glTributeNet();
+  return n?{revision:n.revision,seat:n.seat,ws:n.ws,matchId:n.matchId}:null;
+}
+function glTributeSelectionCurrent(p,side,lane,context){
+  const n=glTributeNet(),s=n?.snapshot?.appState,current=s?.pending;
+  if(!n)return window.GL_APP_MODE!=='PVP'&&side==='PLAYER'&&(p?.legal_targets||[]).includes(lane);
+  return glTributeReady(n)&&!!context&&context.revision===n.revision&&context.seat===n.seat&&
+    context.ws===n.ws&&context.matchId===n.matchId&&side==='PLAYER'&&
+    current?.type==='tribute_target'&&pendingOwner(current)==='PLAYER'&&
+    current.card_id===p.card_id&&Number(current.hand_index)===Number(p.hand_index)&&
+    s.playerHand?.[Number(current.hand_index)]===current.card_id&&
+    (current.legal_targets||[]).includes(lane);
+}
+function beginCurrentTribute(index,cardId){
+  const n=glTributeNet(),s=n?.snapshot?.appState;
+  if(n&&(!glTributeReady(n)||s.pending||s.phase!=='Reform'||s.playerHand?.[index]!==cardId||
+    !E()?.getHandModel?.()?.[index]?.canTribute))return false;
+  if(!n&&window.GL_APP_MODE==='PVP')return false;
+  return intent('beginTributeFromHand',[index]);
+}
+function runTributeLikeHeroAction(p,side,lane,context=glTributeContext()){
   if(side!=='PLAYER'||!lane)return false;
   if(p?.type==='tribute_target'){
+    if(!glTributeSelectionCurrent(p,side,lane,context))return false;
+    const result=intent('chooseHeroFromBoard',[side,lane]);
+    if(glTributeNet()&&!result?.ok)return false;
     try{queueBattlefieldTributeMotion(p,lane)}catch{}
-    intent('chooseHeroFromBoard',[side,lane]);
     return true;
   }
   if(directTributeHeroReady(p,side,lane)){
@@ -4003,7 +4034,7 @@ function renderHero(side,lane,h,s){
   let heroSingleAction=null;
   if(responseSelectable)heroSingleAction=()=>selectResponseRouteHero(side,lane);
   else if(directTributeHeroReady(p,side,lane))heroSingleAction=()=>runTributeLikeHeroAction(p,side,lane);
-  else if(engineSelectable&&p?.type==='tribute_target'){const revision=glTributeNet()?.revision;heroSingleAction=()=>{if(glTributeNet()?.revision===revision)runTributeLikeHeroAction(p,side,lane)}}
+  else if(engineSelectable&&p?.type==='tribute_target'){const context=glTributeContext();heroSingleAction=()=>runTributeLikeHeroAction(p,side,lane,context)}
   else if(engineSelectable)heroSingleAction=()=>intent('chooseHeroFromBoard',[side,lane]);
   hc.onclick=heroSingleAction?e=>{e.preventDefault();e.stopPropagation();if(e.detail>1){clearTimeout(hc._glSingleClickTimer);hc._glSingleClickTimer=null;return}clearTimeout(hc._glSingleClickTimer);hc._glSingleClickTimer=setTimeout(()=>{hc._glSingleClickTimer=null;heroSingleAction()},210)}:null;
   // RC36.8 gameplay-interaction sync: the full LEGAL Hero lane accepts a
@@ -4013,7 +4044,8 @@ function renderHero(side,lane,h,s){
   // existing single-target / team-wide Defense routing is not changed.
   const tributePanelAction=(engineSelectable&&p?.type==='tribute_target')||directTributeHeroReady(p,side,lane);
   const responsePanelAction=responseSelectable?()=>selectResponseRouteHero(side,lane):null;
-  const tributeClickAction=tributePanelAction?()=>runTributeLikeHeroAction(p,side,lane):null;
+  const tributeContext=p?.type==='tribute_target'?glTributeContext():null;
+  const tributeClickAction=tributePanelAction?()=>runTributeLikeHeroAction(p,side,lane,tributeContext):null;
   // RC36.8 Hotfix3: legal Single Target / Source selection works by clicking
   // the entire highlighted lane, even when the art/HP badge is small.
   const legalHeroPanelAction=engineSelectable?()=>intent('chooseHeroFromBoard',[side,lane]):null;
@@ -4728,7 +4760,7 @@ function renderHand(s){
       const manaOnlyBlock=!m.canPlay&&Array.isArray(m.playReasons)&&m.playReasons.length>0&&m.playReasons.every(reason=>/not enough mana/i.test(String(reason||'')));
       if(m.canPlay){addAction(actions,'PLAY','play',()=>intent('beginPlayFromHand',[idx]));actionCount++}
       else if(manaOnlyBlock){addAction(actions,'PLAY','play gl-mana-disabled',()=>{}, {disabled:true,reason:'Not enough Mana'});actionCount++}
-      if(m.canTribute){addAction(actions,'TRIBUTE','tribute',()=>intent('beginTributeFromHand',[idx]));actionCount++}
+      if(m.canTribute){addAction(actions,'TRIBUTE','tribute',()=>beginCurrentTribute(idx,id));actionCount++}
     }
     if(actionCount)card.classList.add('gl-has-action');
     if(!existing){
