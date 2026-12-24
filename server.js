@@ -15,7 +15,7 @@ try {
   if(process.env.PVP_REQUIRE_WS==='1')throw new Error('Production requires ws transport: '+String(error.message||error));
 }
 
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import { Season0HeadlessAuthority, primeSeason0Runtime } from './server/headless-rc32.mjs';
 import { season0StarterCatalog, parseSeason0Deck } from './server/s0-pregame-catalog.mjs';
 import { hideDeckMetadata, viewerSafeBoard, assertViewerSafeBoard, makeBlindChoices } from './server/viewer-safe.mjs';
@@ -478,7 +478,7 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});
       res.end(JSON.stringify({ok:true,version:VERSION,buildId:BUILD_ID,architecture:'s0-rc42-pvp-authority-network-rc6',transport:WS_BACKEND,authoritySources:{'engine/shared-app/app.bundle.js':AUTHORITY_BUNDLE_SHA256}}));return;
     }
-    let rel=decodeURIComponent(url.pathname);if(rel==='/pvp'||rel==='/pvp/')rel='/index.html';else if(rel.startsWith('/pvp/'))rel=rel.slice(4);if(rel.startsWith('/card-art/'))rel='/battle'+rel;
+    let rel=decodeURIComponent(url.pathname);if(rel==='/pvp'||rel==='/pvp/')rel='/index.html';else if(rel.startsWith('/pvp/')&&!( /^\/pvp\/[\w.-]+\.(?:css|js)$/.test(rel)&&existsSync(path.join(PUBLIC,rel)) ))rel=rel.slice(4);if(rel.startsWith('/card-art/'))rel='/battle'+rel;
     if(rel==='/'||rel==='')rel='/index.html';if(rel==='/battle'||rel==='/battle/')rel='/battle/index.html';
     rel=path.posix.normalize(rel).replace(/^\.\.(\/|$)/g,'');const file=path.resolve(PUBLIC,'.'+rel);
     if(!file.startsWith(PUBLIC+path.sep)&&file!==PUBLIC){res.writeHead(403);res.end('Forbidden');return}

@@ -17,10 +17,10 @@ for(const doc of docPaths){
 assert.deepEqual(missing,[],'A production script or stylesheet is missing');
 const artwork=readdirSync(join(root,'battle/card-art')).filter(x=>/^S0-.*\.webp$/.test(x));
 assert.equal(artwork.length,256,'Season 0 original artwork count');
-for(const effect of ['Cleanse','Invincible','Negate','Reflect','Revive'])assert.ok(existsSync(join(root,'engine/assets/battle',effect+'.png')),'Missing VFX '+effect);
+for(const effect of ['Cleanse','Invincible','Negate','Reflect','Revive'])assert.ok(existsSync(join(root,'engine/assets/battle',effect+(effect==='Revive'?'.png':'.webp'))),'Missing VFX '+effect);
 for(const effect of ['Invincible','Negate','Reflect','Revive'])assert.ok(existsSync(join(root,'engine/assets/audio/battle',effect+'.mp3')),'Missing SFX '+effect);
 for(const p of [
- 'assets/lobby/grandis-legacy-logo.webp','engine/assets/lobby/Swap.png',
+ 'assets/lobby/grandis-legacy-logo.webp','engine/assets/lobby/Swap.webp',
  'battle/engine/assets/audio/Card Sound.mp3','battle/engine/assets/audio/battle/P.Atk.mp3',
  'battle/engine/assets/audio/battle/M.Atk.mp3','battle/assets/ui/back-shard.webp',
  ...['Racial Beastman Button.png','Racial Dragonborn Button.png','Racial Dwarf Button.png',

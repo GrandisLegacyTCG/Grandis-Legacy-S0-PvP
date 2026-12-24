@@ -248,15 +248,15 @@
   var GL_BATTLE_AUDIO_STAGES=new Set(),GL_BATTLE_SEEN_KEYS=new Set();
   var GL_BATTLE_VFX={
     arrow:'/engine/assets/battle/RangeArrow.png',hammer:'/engine/assets/battle/WeaponThrow.png',
-    pAttack:'/engine/assets/battle/P.Attack.png',
-    mAttack:'/engine/assets/battle/M.Attack.png',
-    pDefense:'/engine/assets/battle/P.Defense.png',
-    mDefense:'/engine/assets/battle/M.Defense.png',
-    heal:'/engine/assets/battle/Heal.png',
-    cleanse:'/engine/assets/battle/Cleanse.png',
-    invincible:'/engine/assets/battle/Invincible.png',
-    negate:'/engine/assets/battle/Negate.png',
-    reflect:'/engine/assets/battle/Reflect.png',
+    pAttack:'/engine/assets/battle/P.Attack.webp',
+    mAttack:'/engine/assets/battle/M.Attack.webp',
+    pDefense:'/engine/assets/battle/P.Defense.webp',
+    mDefense:'/engine/assets/battle/M.Defense.webp',
+    heal:'/engine/assets/battle/Heal.webp',
+    cleanse:'/engine/assets/battle/Cleanse.webp',
+    invincible:'/engine/assets/battle/Invincible.webp',
+    negate:'/engine/assets/battle/Negate.webp',
+    reflect:'/engine/assets/battle/Reflect.webp',
     revive:'/engine/assets/battle/Revive.png'
   };
   var GL_BATTLE_AUDIO={
@@ -13556,7 +13556,7 @@ function getActivatedHeroAbilities(state, side, lane){
     if(names.length) lines.push('Source: '+names.join(', '));
     return lines.join('\n') || ('Duration: '+duration);
   }
-  function glCounterAsset(value){value=Math.max(1,Math.min(6,Number(value||1)));return '/engine/assets/counters/Counter-'+value+'.png';}
+  function glCounterAsset(value){value=Math.max(1,Math.min(6,Number(value||1)));return '/engine/assets/counters/Counter-'+value+'.webp';}
   function glCounterHtml(value,label,cls){value=Number(value||0);if(value<1)return '';var face=Math.min(6,value);return '<span class="gl-die-counter '+esc(cls||'')+'" title="'+esc(label||('Counter '+face))+'" aria-label="'+esc(label||('Counter '+face))+'"><img src="'+esc(glCounterAsset(face))+'" alt="'+esc(String(face))+'"></span>'; }
   function glDieCounterAsset(value){return glCounterAsset(value);}
   function glDieCounterHtml(value,label,cls){return glCounterHtml(value,label,cls);}
@@ -14728,7 +14728,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
       var formationChunks=[];
       LANE_ORDER.forEach(function(lane,index){
         formationChunks.push(setupFormationCard(side,d,lane,rankView));
-        if(index<LANE_ORDER.length-1){var nextLane=LANE_ORDER[index+1];formationChunks.push('<button class="vsai-v643-swap-button" type="button" data-vsai-side="'+esc(side)+'" data-vsai-swap-left="'+esc(lane)+'" data-vsai-swap-right="'+esc(nextLane)+'" aria-label="Swap '+esc(lane)+' and '+esc(nextLane)+'"><img src="/engine/assets/lobby/Swap.png?v='+esc(GL_ASSET_REV)+'" alt="" draggable="false" aria-hidden="true"></button>');}
+        if(index<LANE_ORDER.length-1){var nextLane=LANE_ORDER[index+1];formationChunks.push('<button class="vsai-v643-swap-button" type="button" data-vsai-side="'+esc(side)+'" data-vsai-swap-left="'+esc(lane)+'" data-vsai-swap-right="'+esc(nextLane)+'" aria-label="Swap '+esc(lane)+' and '+esc(nextLane)+'"><img src="/engine/assets/lobby/Swap.webp?v='+esc(GL_ASSET_REV)+'" alt="" draggable="false" aria-hidden="true"></button>');}
       });
       formation='<div class="vsai-v643-formation-grid clean-hero-preview">'+formationChunks.join('')+'</div><div class="vsai-v643-rank-control" data-vsai-rank-side="'+esc(side)+'" aria-label="Hero rank preview"><button type="button" data-vsai-side="'+esc(side)+'" data-vsai-rank-delta="-1" aria-label="Previous rank">‹</button><strong data-vsai-rank-label>RANK '+['I','II','III'][rankView-1]+'</strong><button type="button" data-vsai-side="'+esc(side)+'" data-vsai-rank-delta="1" aria-label="Next rank">›</button></div>';
     }else{

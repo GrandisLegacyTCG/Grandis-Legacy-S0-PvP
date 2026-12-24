@@ -2,7 +2,7 @@
   "schema": 1,
   "deduplication": "Identical static files. Recreate local URL aliases during asset preparation.",
   "replacedAssetFiles": 99,
-  "savedRawBytes": 27964680,
+  "savedRawBytes": 20771055,
   "groups": [
     {
       "canonical": "battle/assets/keywords-review/all-opponents.png",
@@ -413,13 +413,13 @@
       ]
     },
     {
-      "canonical": "battle/engine/assets/Background.png",
-      "sha256": "03bd71e201ddad36c9d044b00ded9589eb0e8054a9324aacb68f3668584d2df5",
-      "bytes": 2333666,
+      "canonical": "battle/engine/assets/Background.webp",
+      "sha256": "dd19b48698b761d914529dae13ac304a4ccc609db1ed083f674f0e62e8ba38dc",
+      "bytes": 890688,
       "aliases": [
-        "battle/assets/ui/Background.png",
-        "assets/ui/Background.png",
-        "engine/assets/Background.png"
+        "battle/assets/ui/Background.webp",
+        "assets/ui/Background.webp",
+        "engine/assets/Background.webp"
       ]
     },
     {
@@ -487,91 +487,91 @@
       ]
     },
     {
-      "canonical": "battle/engine/assets/battle/Heal.png",
-      "sha256": "5ab9da2f756f10083a169d541cbd8e2c4f475b083db5215ee3265a07fc224370",
-      "bytes": 743085,
+      "canonical": "battle/engine/assets/battle/Heal.webp",
+      "sha256": "1b0b89831d9927965d9cd1510013480aed7ad4a79bac9bb294c9987dc5b2658f",
+      "bytes": 478010,
       "aliases": [
-        "engine/assets/battle/Heal.png"
+        "engine/assets/battle/Heal.webp"
       ]
     },
     {
-      "canonical": "battle/engine/assets/battle/M.Attack.png",
-      "sha256": "7abb2701ab9315b495f068eb2a0d9d92219c72defb34e30060dabeb5695299d6",
-      "bytes": 1213683,
+      "canonical": "battle/engine/assets/battle/M.Attack.webp",
+      "sha256": "a0aeb5ab81ed4f628771f7872136a6bcaef758eab5c309f4e4630f84f25f5c2a",
+      "bytes": 836336,
       "aliases": [
-        "engine/assets/battle/M.Attack.png"
+        "engine/assets/battle/M.Attack.webp"
       ]
     },
     {
-      "canonical": "battle/engine/assets/battle/M.Defense.png",
-      "sha256": "a7a33723dcdde086393012dd2228266e22b7f091a6aea0fe889256605375144a",
-      "bytes": 1703111,
+      "canonical": "battle/engine/assets/battle/M.Defense.webp",
+      "sha256": "a27764c70cd8f9e69f184762b6261b743a9003898b17a89f4854fa488acb15ef",
+      "bytes": 1174602,
       "aliases": [
-        "engine/assets/battle/M.Defense.png"
+        "engine/assets/battle/M.Defense.webp"
       ]
     },
     {
-      "canonical": "battle/engine/assets/battle/P.Attack.png",
-      "sha256": "b9a56d15c39d75d0f4953afd1121cf4a60d517601b95bfe3f090ff2152848646",
-      "bytes": 1031738,
+      "canonical": "battle/engine/assets/battle/P.Attack.webp",
+      "sha256": "b6974dd3ffba3ab00804faa4c6a9b9eb11b960cfca5cfd1fd3fc01ed65a19a8a",
+      "bytes": 629964,
       "aliases": [
-        "engine/assets/battle/P.Attack.png"
+        "engine/assets/battle/P.Attack.webp"
       ]
     },
     {
-      "canonical": "battle/engine/assets/battle/P.Defense.png",
-      "sha256": "56ca1ed4f5c3a8550aecd0f00b3b24c11d543b0b9789979f7b8bbca2d4691afe",
-      "bytes": 1055127,
+      "canonical": "battle/engine/assets/battle/P.Defense.webp",
+      "sha256": "5dd8590dede62026a73a0285432fcefd3304f48e98e8e872e7dc867f8e95ef78",
+      "bytes": 737332,
       "aliases": [
-        "engine/assets/battle/P.Defense.png"
+        "engine/assets/battle/P.Defense.webp"
       ]
     },
     {
-      "canonical": "battle/engine/assets/counters/Counter-1.png",
-      "sha256": "0163a05b27ab59f3a94cf379ccd5b61e69e9d0819fb3a56e79fc7e13e31a047a",
-      "bytes": 322454,
+      "canonical": "battle/engine/assets/counters/Counter-1.webp",
+      "sha256": "a744e8326bbc60cc465ae15006308623c08cf32b607c981054ff1c836340173a",
+      "bytes": 223306,
       "aliases": [
-        "engine/assets/counters/Counter-1.png"
+        "engine/assets/counters/Counter-1.webp"
       ]
     },
     {
-      "canonical": "battle/engine/assets/counters/Counter-2.png",
-      "sha256": "ad7f17e7ffe9290df4ed06810b6bd80417133e56a14eaa9a14cf8db3310d6bb4",
-      "bytes": 331027,
+      "canonical": "battle/engine/assets/counters/Counter-2.webp",
+      "sha256": "265b3a809e455f74bc0b025b3e322ce939b0c5a759409cf5fa6a993ce9800ab2",
+      "bytes": 229240,
       "aliases": [
-        "engine/assets/counters/Counter-2.png"
+        "engine/assets/counters/Counter-2.webp"
       ]
     },
     {
-      "canonical": "battle/engine/assets/counters/Counter-3.png",
-      "sha256": "eef0182e7fe1824d0265d9e9419f2ea81ae594a374ba8ed3de56e9c1e90c21e3",
-      "bytes": 325302,
+      "canonical": "battle/engine/assets/counters/Counter-3.webp",
+      "sha256": "c281a76010d936acf1865fab0a3cfa84d9b3a21e5c60da807afa022e3236c15a",
+      "bytes": 226152,
       "aliases": [
-        "engine/assets/counters/Counter-3.png"
+        "engine/assets/counters/Counter-3.webp"
       ]
     },
     {
-      "canonical": "battle/engine/assets/counters/Counter-4.png",
-      "sha256": "0b3169cb24c2b0e50aa72c2883c0dd970467915d5b48d2a74c2bc65a9e450c6a",
-      "bytes": 319404,
+      "canonical": "battle/engine/assets/counters/Counter-4.webp",
+      "sha256": "f3b19f862249b5cd718d34629aece5578d548b6318d149f1d64cb64a8615d9bf",
+      "bytes": 221764,
       "aliases": [
-        "engine/assets/counters/Counter-4.png"
+        "engine/assets/counters/Counter-4.webp"
       ]
     },
     {
-      "canonical": "battle/engine/assets/counters/Counter-5.png",
-      "sha256": "85f314ae9c68b8e05b27c08f89a9e208b12969e6cb113ef45acd2967928266de",
-      "bytes": 329164,
+      "canonical": "battle/engine/assets/counters/Counter-5.webp",
+      "sha256": "8acec725f5edf6239a850e07e7bb05cf9b6211ea07aa419a76c7270351d279e6",
+      "bytes": 230646,
       "aliases": [
-        "engine/assets/counters/Counter-5.png"
+        "engine/assets/counters/Counter-5.webp"
       ]
     },
     {
-      "canonical": "battle/engine/assets/counters/Counter-6.png",
-      "sha256": "9b45066100db47a512cea48d91f277899eff1a1b03a97524a634a7b7a438a4ae",
-      "bytes": 324062,
+      "canonical": "battle/engine/assets/counters/Counter-6.webp",
+      "sha256": "6bd8ac7f587e32d375ea091090f6dfedae623c560c4f15831139761c8ffee00a",
+      "bytes": 224120,
       "aliases": [
-        "engine/assets/counters/Counter-6.png"
+        "engine/assets/counters/Counter-6.webp"
       ]
     },
     {
@@ -618,11 +618,11 @@
       ]
     },
     {
-      "canonical": "battle/engine/assets/lobby/Swap.png",
-      "sha256": "b9e181e1fc207a223f2fb615ed0dc851812ef93acfedb6088a5e5b8714e9034f",
-      "bytes": 1089970,
+      "canonical": "battle/engine/assets/lobby/Swap.webp",
+      "sha256": "0ab68c49f2112daa5758b5c84308132c5287a8b1bc598e770a8b7ecef4f1aa09",
+      "bytes": 711964,
       "aliases": [
-        "engine/assets/lobby/Swap.png"
+        "engine/assets/lobby/Swap.webp"
       ]
     },
     {

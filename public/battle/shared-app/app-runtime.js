@@ -1358,7 +1358,7 @@ function openLobbyHeroProgression(side,rankOneId){
 }
 function deckFormationHtml(side){
   const view=E()?.getLobbyFormationView?.(side)||{rank:1,lanes:{}},parts=[];
-  laneOrder.forEach((lane,index)=>{const row=view.lanes?.[lane]||{},id=row.previewId||row.rankOneId||'',v=cv(id),r1=row.rankOneId||id;parts.push('<article class="gl-lobby-hero"><button type="button" data-lobby-progression-side="'+esc(side)+'" data-lobby-progression="'+esc(r1)+'" aria-label="View '+esc(lane)+' Hero Progression">'+(id?'<img src="'+art(id)+'" alt="'+esc(v?.name||id)+'">':'<span class="gl-lobby-hero-empty">—</span>')+'</button><small>'+(lane.charAt(0)+lane.slice(1).toLowerCase())+'</small></article>');if(index<laneOrder.length-1){const next=laneOrder[index+1];parts.push('<button class="gl-lobby-swap" type="button" data-lobby-swap-side="'+esc(side)+'" data-lobby-swap-left="'+lane+'" data-lobby-swap-right="'+next+'" aria-label="Swap '+lane+' and '+next+'"><img src="/engine/assets/lobby/Swap.png" alt="" aria-hidden="true"></button>')}});
+  laneOrder.forEach((lane,index)=>{const row=view.lanes?.[lane]||{},id=row.previewId||row.rankOneId||'',v=cv(id),r1=row.rankOneId||id;parts.push('<article class="gl-lobby-hero"><button type="button" data-lobby-progression-side="'+esc(side)+'" data-lobby-progression="'+esc(r1)+'" aria-label="View '+esc(lane)+' Hero Progression">'+(id?'<img src="'+art(id)+'" alt="'+esc(v?.name||id)+'">':'<span class="gl-lobby-hero-empty">—</span>')+'</button><small>'+(lane.charAt(0)+lane.slice(1).toLowerCase())+'</small></article>');if(index<laneOrder.length-1){const next=laneOrder[index+1];parts.push('<button class="gl-lobby-swap" type="button" data-lobby-swap-side="'+esc(side)+'" data-lobby-swap-left="'+lane+'" data-lobby-swap-right="'+next+'" aria-label="Swap '+lane+' and '+next+'"><img src="/engine/assets/lobby/Swap.webp" alt="" aria-hidden="true"></button>')}});
   return '<div class="gl-lobby-formation">'+parts.join('')+'</div><div class="gl-lobby-rank-control" data-lobby-rank-side="'+esc(side)+'"><button type="button" data-lobby-rank-delta="-1" data-lobby-rank-side="'+esc(side)+'" aria-label="Previous rank">‹</button><strong>RANK '+['I','II','III'][Math.max(1,Math.min(3,Number(view.rank||1)))-1]+'</strong><button type="button" data-lobby-rank-delta="1" data-lobby-rank-side="'+esc(side)+'" aria-label="Next rank">›</button></div>';
 }
 function renderLobby(){
@@ -1978,7 +1978,7 @@ function playPvpCombatVisualBatch(batch){
   if(!layer){layer=document.createElement('div');layer.id='glBattleFeedbackLayer';
     layer.className='gl-battle-feedback-layer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer);}
   const magic=/magical/i.test(String(batch.attack.damage_type||''));
-  const src=magic?'/engine/assets/battle/M.Attack.png':'/engine/assets/battle/P.Attack.png';
+  const src=magic?'/engine/assets/battle/M.Attack.webp':'/engine/assets/battle/P.Attack.webp';
   const cls=magic?'gl-battle-mattack':'gl-battle-pattack',created=[];
   let hpDamageVisuals=0;
   // No per-Hero stagger: all VFX, shakes, Status icons are appended immediately.
@@ -2122,7 +2122,7 @@ function playPvpHealingVisuals(targets){
     const clip=document.createElement('div');clip.className='gl-battle-vfx-clip';
     clip.style.left=box.left+'px';clip.style.top=box.top+'px';clip.style.width=box.width+'px';clip.style.height=box.height+'px';
     for(const corner of ['left','right']){
-      const image=document.createElement('img');image.src='/engine/assets/battle/Heal.png';image.alt='';image.draggable=false;
+      const image=document.createElement('img');image.src='/engine/assets/battle/Heal.webp';image.alt='';image.draggable=false;
       image.className='gl-battle-vfx gl-battle-heal gl-battle-heal--'+corner;
       image.style.left=corner==='left'?'4%':'50%';image.style.top='34%';
       image.style.width='46%';image.style.height='58%';clip.appendChild(image);
@@ -2170,7 +2170,7 @@ function presentPvpCommittedCardPlay(evt){
       clip.style.width=box.width+'px';clip.style.height=box.height+'px';
       const heroId=String(evt.source_hero_card_id||heroImageId(sideHeroes(st(),side)?.[evt.source_lane])||'');
       const magic=/^S0-(MAG|CLE)-/.test(heroId);
-      const img=document.createElement('img');img.src=magic?'/engine/assets/battle/M.Defense.png':'/engine/assets/battle/P.Defense.png';
+      const img=document.createElement('img');img.src=magic?'/engine/assets/battle/M.Defense.webp':'/engine/assets/battle/P.Defense.webp';
       img.className='gl-battle-vfx '+(magic?'gl-battle-mdef':'gl-battle-pdef');img.draggable=false;
       img.style.left='10%';img.style.top='10%';img.style.width='80%';img.style.height='80%';
       clip.appendChild(img);layer.appendChild(clip);setTimeout(()=>clip.remove(),1000);
@@ -4875,7 +4875,7 @@ function renderSwap(s){
     swapRenderKey=sig;swapLayer.innerHTML='';
     descriptors.forEach((d,i)=>{
       const btn=document.createElement('button');btn.type='button';btn.className='gl-swap-button';btn.setAttribute('aria-label','Swap '+d.a+' with '+d.b);btn.title='Swap '+d.a+' with '+d.b;btn.dataset.swapIndex=String(i);
-      const im=document.createElement('img');im.src='/engine/assets/lobby/Swap.png';im.alt='Swap';btn.appendChild(im);
+      const im=document.createElement('img');im.src='/engine/assets/lobby/Swap.webp';im.alt='Swap';btn.appendChild(im);
       btn.onclick=()=>intent('performManualReposition',[d.a+'|'+d.b]);
       swapLayer.appendChild(btn);
     });

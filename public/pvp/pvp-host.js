@@ -120,7 +120,11 @@ function bridge(){return window.GL_LOCAL_AI_BRIDGE||null}
 function nativeEngine(){return window.GL_GAME_ENGINE||null}
 function presentation(){return window.GL_V6914_PVP_PRESENTATION||null}
 function starters(){return window.GL_ACTIVE_STARTER_DECKS||{}}
-function optionKeys(){return Object.keys(starters())}
+function optionKeys(){
+  const decks=starters();
+  const number=k=>Number(/^Starter\s+(\d+)/i.exec(decks[k]?.label)?.[1]??Infinity);
+  return Object.keys(decks).sort((a,b)=>number(a)-number(b));
+}
 function starterDeck(k){return starters()?.[k]?.deck||null}
 function local(){return state.snapshot?.local||null}
 function match(){return state.snapshot?.match||null}
@@ -170,7 +174,7 @@ function preloadImages(urls){return Promise.allSettled([...new Set((urls||[]).fi
 function deckAssetUrls(deck){const ids=new Set();(deck?.legacy_deck_expanded||[]).filter(x=>String(x.card_type||'').toLowerCase()==='hero').forEach(x=>x?.card_id&&ids.add(String(x.card_id)));return [...ids].map(localCardArt)}
 function visibleBoardAssetUrls(snap){const s=snap?.match?.board?.appState||snap?.appState||null;if(!s)return[];const ids=new Set(),walk=v=>{if(typeof v==='string'){if(/^S0-[A-Z0-9-]+$/i.test(v)&&v!=='__GL_HIDDEN_CARD__')ids.add(v);return}if(Array.isArray(v)){v.forEach(walk);return}if(v&&typeof v==='object')Object.values(v).forEach(walk)};for(const k of ['playerHand','playerDiscard','aiDiscard','playerHeroes','aiHeroes','activeAttachments','presentationEvents'])walk(s[k]);return [...ids].map(localCardArt)}
 function preloadDeckAssets(deck){return preloadImages([...deckAssetUrls(deck),'assets/ui/back-main.webp','assets/ui/back-legacy.webp','assets/ui/back-shard.webp'])}
-const BATTLE_VFX_ASSETS=['/engine/assets/battle/P.Attack.png','/engine/assets/battle/M.Attack.png','/engine/assets/battle/P.Defense.png','/engine/assets/battle/M.Defense.png','/engine/assets/battle/Heal.png','/engine/assets/battle/Blade.png'];
+const BATTLE_VFX_ASSETS=['/engine/assets/battle/P.Attack.webp','/engine/assets/battle/M.Attack.webp','/engine/assets/battle/P.Defense.webp','/engine/assets/battle/M.Defense.webp','/engine/assets/battle/Heal.webp','/engine/assets/battle/Blade.png'];
 // The battlefield is the sole owner of committed sounds.
 function primeBattleAssets(){preloadImages(BATTLE_VFX_ASSETS)}
 function installImageDecodeGuard(){
@@ -536,7 +540,7 @@ function formationHtml(){
   lanes.forEach((lane,i)=>{
     const rankOne=formation[lane]||'',id=heroAtRank(deck,rankOne);
     parts.push('<article class="formation-card"><button type="button" data-pvp-progression="'+esc(rankOne)+'" aria-label="View '+esc(lane)+' Hero Progression"><img draggable="false" decoding="async" data-showcase-card-id="'+esc(id)+'" src="'+esc(cardSrc(id))+'" alt="'+esc(cardName(id))+'"></button><span class="formation-position">'+esc(lane.charAt(0)+lane.slice(1).toLowerCase())+'</span></article>');
-    if(i<lanes.length-1)parts.push('<button class="vsai-v643-swap-button" type="button" data-swap-left="'+i+'" data-swap-right="'+(i+1)+'" aria-label="Swap '+lane+' and '+lanes[i+1]+'"><img src="/engine/assets/lobby/Swap.png" alt="" draggable="false" aria-hidden="true"></button>');
+    if(i<lanes.length-1)parts.push('<button class="vsai-v643-swap-button" type="button" data-swap-left="'+i+'" data-swap-right="'+(i+1)+'" aria-label="Swap '+lane+' and '+lanes[i+1]+'"><img src="/engine/assets/lobby/Swap.webp" alt="" draggable="false" aria-hidden="true"></button>');
   });
   return parts.join('');
 }
