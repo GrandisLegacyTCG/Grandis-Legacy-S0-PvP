@@ -269,7 +269,8 @@
     invincible:'/engine/assets/audio/battle/Invincible.mp3',
     negate:'/engine/assets/audio/battle/Negate.mp3',
     reflect:'/engine/assets/audio/battle/Reflect.mp3',
-    revive:'/engine/assets/audio/battle/ReviveR7.wav'
+    revive:'/engine/assets/audio/battle/ReviveR7.wav',
+    stoneblood:'/engine/assets/audio/battle/Stoneblood.wav'
   };
   function battleFeedbackBusy(){return !!(GL_BATTLE_FEEDBACK_ACTIVE||GL_BATTLE_FEEDBACK_QUEUE.length);}
   function battleAttackVisualKind(cardId){
@@ -539,6 +540,10 @@
     setTimeout(function(){try{anchor.classList.remove(cls);}catch(ignore){}},Math.max(100,Number(ms||650)));return true;
   }
   function battleAudioSources(evt){
+    // Stoneblood previously suppressed the generic Heal sound. The committed
+    // Stoneblood visual cue now owns its dedicated stone SFX, even with the
+    // old server's play_sound:false flag. All other mute flags remain intact.
+    if(evt&&evt.kind==='heal'&&evt.reason==='stoneblood'&&evt.visual_heal_only===true)return [GL_BATTLE_AUDIO.stoneblood];
     if(!evt||evt.play_sound===false||evt.reason==='stoneblood')return [];
     if(evt.kind==='heal'||evt.kind==='cleanse')return [GL_BATTLE_AUDIO.heal];
     if(['invincible','reflect','revive'].includes(evt.kind))return [GL_BATTLE_AUDIO[evt.kind]];
