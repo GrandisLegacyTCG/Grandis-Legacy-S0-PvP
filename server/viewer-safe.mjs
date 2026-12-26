@@ -21,6 +21,9 @@ function safeFeedback(src,depth){
   for(const k of ['hero_id','card_id','legacy_card_id'])if(/^S0-[A-Z0-9]+-[A-Z0-9]+$/.test(String(src[k]||'')))out[k]=src[k];
   if(typeof src.hero_instance==='string'&&/^[A-Za-z0-9:_-]{1,100}$/.test(src.hero_instance))out.hero_instance=src.hero_instance;
   for(const k of ['hp_before','hp_after'])if(Number.isFinite(src[k]))out[k]=Math.max(0,Math.min(10000,src[k]));
+  // Public physical poses only. Never relay Hero snapshots or arbitrary fields.
+  if(src.kind==='revive')for(const k of ['revive_from_exhausted','revive_to_exhausted'])
+    if(typeof src[k]==='boolean')out[k]=src[k];
   for(const k of ['omit_defense','has_damage','play_sound','cleanse','visual_heal_only','sound_only','burn'])if(typeof src[k]==='boolean')out[k]=src[k];
   if(['heal','damage'].includes(src.hp_change))out.hp_change=src.hp_change;
   for(const k of ['attack_kind','defense_kind'])if(['P','M'].includes(src[k]))out[k]=src[k];
@@ -81,6 +84,7 @@ const safeEvent = (event) => {
   if (event.type === 'RANK_UP_COMMITTED') {
     for (const k of ['lane','from_card_id','to_card_id','rank','return_quota','automatic_return'])
       if (Object.hasOwn(event,k)) out[k]=event[k];
+    if(typeof event.exhausted==='boolean')out.exhausted=event.exhausted;
     out.exp_card_ids = Array.isArray(event.exp_card_ids)
       ? event.exp_card_ids.filter(id=>typeof id==='string'&&/^S0-[A-Z0-9-]+$/.test(id)).slice(0,32) : [];
   }
@@ -316,7 +320,19 @@ function ownerOf(p) { return p?.decision_side || p?.response_owner || p?.side ||
 function guardedPending(p) {
   if (!p) return null;
   // Unknown ownership must be treated as private, never implicitly as local.
-  if (ownerOf(p) === 'PLAYER') return p;
+  if (ownerOf(p) === 'PLAYER') {
+    if(p.type==='s0_bard_draw_choice'){
+      const active=p.selection_active===true;
+      const count=[3,5].includes(p.max_count)?p.max_count:3;
+      const revealed=active&&Array.isArray(p.revealed_ids)?p.revealed_ids.filter(publicCardId).slice(0,count):[];
+      const notes=new Set(['S0-ARC-026','S0-CLE-026','S0-CLE-027']);
+      const selected=active&&Array.isArray(p.selected_indices)?[...new Set(p.selected_indices.filter(i=>Number.isInteger(i)&&i>=0&&i<revealed.length&&notes.has(revealed[i])))]:[];
+      const out={type:p.type,side:'PLAYER',decision_side:'PLAYER',source_lane:publicLane(p.source_lane),ability_name:String(p.ability_name||'').slice(0,80),max_count:count,selection_active:active,selected_indices:selected};
+      if(active)out.revealed_ids=revealed;
+      return out;
+    }
+    return p;
+  }
   return {type: p.type, decision_side: ownerOf(p) || 'UNKNOWN', private_masked: true};
 }
 // Variable Attack formula operands are public once the Attack commits.
@@ -630,6 +646,12 @@ export function assertViewerSafeBoard(view) {
   if((st.aiManaPoolCards||[]).some(c=>!/^PVP-OPPONENT-PUBLIC-\d+$/.test(String(c.uid||''))||c.hidden!==false||!['MANA','CLASS'].includes(c.kind)||(c.kind==='MANA'&&c.class_name)))throw new Error('Opponent Mana view invalid or physical UID leaked.');
   for(const k of ['playerManaDeck','aiManaDeck']) if ((st[k]||[]).some(c=>c?.hidden!==true)) throw new Error('Mana Deck order leaked.');
   if(st.pending?.private_masked && Object.keys(st.pending).some(k=>!['type','decision_side','private_masked'].includes(k)))throw new Error('Private pending leaked.');
+  if(st.pending?.type==='s0_bard_draw_choice'&&!st.pending.private_masked){
+    const p=st.pending,allowed=['type','side','decision_side','source_lane','ability_name','max_count','selection_active','selected_indices','revealed_ids'];
+    if(p.decision_side!=='PLAYER'||p.side!=='PLAYER'||Object.keys(p).some(k=>!allowed.includes(k))||
+       ![3,5].includes(p.max_count)||(!p.selection_active&&Object.hasOwn(p,'revealed_ids'))||
+       (p.selection_active&&(!Array.isArray(p.revealed_ids)||p.revealed_ids.length>p.max_count||p.revealed_ids.some(id=>!publicCardId(id)))))throw new Error('Unsafe Bard top-deck choice.');
+  }
   if(st.pending?.type==='opponent_mana_selection'&&!st.pending.private_masked){
     const p=st.pending,allowed=['type','decision_side','target_side','side','title','commit_stage','required_count','requested_count','mode','candidates','selected_indices','pvp_pool_revision'];
     if(p.decision_side!=='PLAYER'||p.target_side!=='PLAYER'||p.side!=='AI'||Object.keys(p).some(k=>!allowed.includes(k))||

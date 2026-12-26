@@ -1,6 +1,6 @@
 {
   "name": "grandis-legacy-pvp-s0",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -24,7 +24,7 @@
   "engines": {
     "node": ">=18"
   },
-  "description": "Grandis Legacy Season 0 PvP v2.0, Main/Legacy/Mana v2.1, DB v2.0, Rulebook v4.0.",
+  "description": "Grandis Legacy Season 0 PvP v2.2, Main/Legacy/Mana v2.2, DB v2.2, Rulebook v2.2.",
   "dependencies": {
     "ws": "8.21.0"
   }

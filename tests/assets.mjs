@@ -50,7 +50,7 @@ assert.ok(existsSync(join(root,'engine/assets/audio/battle/ReviveR7.wav')));
 assert.equal(live.GL_DB166_REVIEW_CARDS['S0-MAG-028'].name,'Intimidate');
 assert.match(live.GL_DB166_REVIEW_CARDS['S0-MAG-026'].text,/MANA BURN 2/);
 assert.equal(live.GL_DB166_REVIEW_CARDS['S0-THF-026'].cost,'4 Mana');
-assert.match(live.GL_DB166_REVIEW_CARDS['S0-WAR-026'].text,/60 PIERCING/);
+assert.match(live.GL_DB166_REVIEW_CARDS['S0-WAR-026'].text,/50 PIERCING/);
 assert.match(live.GL_DB166_REVIEW_CARDS['S0-ARC-024'].rows[0].text,/RANGE/);
 const loaders=docPaths.map(doc=>readFileSync(join(root,doc),'utf8')).concat(readFileSync(join(root,'../server/headless-rc32.mjs'),'utf8')).join('\n');
 assert.doesNotMatch(loaders,/rc44-main-deck-r40-active\.js|rc44-card-review-current\.js|rc41-approved-print-overrides\.js|rc42-main-deck-r398-overlay\.js/);

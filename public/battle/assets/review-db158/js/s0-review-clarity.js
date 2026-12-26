@@ -1,5 +1,5 @@
 if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...kids){this.textContent='';this.append(...kids)};/* Grandis Legacy Season 0 — Card Review: keyword/status explanations from
-   Player Rulebook v4.0 EN, pp. 10, 16–17.
+   Player Rulebook v2.2 EN, pp. 10, 16–17.
    Printed card RULES footer descriptions remain sourced from approved artwork.
    MANA COST +1/+2 are the printed values of the MANA COST +X keyword.
    Display only; no changes to deck legality, card effects, gameplay or OSA. */
@@ -57,7 +57,7 @@ function applyItemPrintedMetric(card,rootNode){
  effectCell.classList.remove('full-span');
 }
  const KEYS=Object.keys(EXPLANATIONS);
- // Player Rulebook v4.0 EN, p.17: rewritten subject-neutral explanations of each Status; no engine changes.
+ // Player Rulebook v2.2 EN, p.17: rewritten subject-neutral explanations of each Status; no engine changes.
  const STATUSES=Object.freeze({
   'Bleed':'Prevents the affected Hero from receiving Healing. Does not deal damage.',
   'Burn':'Increases damage taken by the affected Hero by 10 when hit by an Attack or when taking damage from a Card or Ability.',

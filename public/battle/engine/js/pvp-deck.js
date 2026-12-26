@@ -7,7 +7,7 @@
  const manaClassFromCardCode=id=>({WAR:'Warrior',MAG:'Mage',ARC:'Archer',CLE:'Cleric',THF:'Thief'})[id.split('-')[1]];
  const rankHeroIdFromProgression=(id,n)=>id.slice(0,-3)+String(Number(id.slice(-3))+n-1).padStart(3,'0');
  const secondary={WAR:'Cleric',MAG:'Warrior',CLE:'Archer',THF:'Mage',ARC:'Thief'};
-  // Season 0 file import uses the same parser and identity table as both Builder 2.0 editors.
+  // Season 0 file import uses the same parser and identity table as both Builder 2.2 editors.
   const parseBuilderDeck = (function(){
  const lanes=['LEFT','CENTER','RIGHT'];
  const moves=new Map([
@@ -37,17 +37,17 @@
    check(doc.is_valid!==false,'Deck is marked invalid.');
    check(doc.main_deck_count==null||doc.main_deck_count===50,'Invalid Main Deck count.');
    const tag=String(doc.source_authority||'');
-   const authority=tag.match(/(?:Artwork|Cards?|MainDeck)[- _]*v?(2\.[01])\b/i);
+   const authority=tag.match(/(?:Artwork|Cards?|MainDeck)[- _]*v?(2\.[012])\b/i);
    if(authority)hints.push(authority[1]==='2.0'?'old':'current');
    if(/^R3\.\d+-MainDeck/i.test(tag))hints.push('old');
    for(const val of [doc.cards_version,doc.card_version,doc.card_set_version,doc.artwork_version]){
     if(/^v?2\.0(?:\.\d+)?$/i.test(val))hints.push('old');
-    if(/^v?2\.1(?:\.\d+)?$/i.test(val))hints.push('current');
+    if(/^v?2\.[12](?:\.\d+)?$/i.test(val))hints.push('current');
    }
    const builder=String(doc.builder_version||'').trim().match(/^v?(\d+)\.(\d+)(?:\.\d+)?$/i);
    if(builder){
     if(+builder[1]===1)hints.push(+builder[2]<=73?'old':'current');
-    if(+builder[1]===2&&+builder[2]===0)hints.push('current');
+    if(+builder[1]===2&&+builder[2]<=2)hints.push('current');
    }
   }
   check(new Set(hints).size<=1,'Conflicting deck versions.');return hints[0]||null;
@@ -137,7 +137,11 @@
    check(!doc.season||doc.season==='S0','Only Season 0 decks are supported.');
    if(!internal){
     for(const key of ['mode','format','game_mode','gameMode','match_format','deck_format']){
-     if(doc[key])check(/^3\s*(?:vs?\.?|x|×)\s*3$/i.test(String(doc[key]).trim()),'Only 3v3 decks are supported.');
+     if(doc[key]){
+      const format=String(doc[key]).trim();
+      const approvedExport=key==='format'&&doc.schema_version==='GL-DECK-1.0'&&format==='Grandis Legacy Season 0 / Rulebook S0 v2.2 / exactly 50-card Main Deck';
+      check(approvedExport||/^3\s*(?:vs?\.?|x|×)\s*3$/i.test(format),'Only 3v3 decks are supported.');
+     }
     }
     check(!/tutorial|2\s*(?:vs?\.?|x|×)\s*2/i.test([doc.schema,doc.schema_version].join(' ')),'Only 3v3 decks are supported.');
    }
@@ -208,7 +212,7 @@
    }
    check(!missing.size,'Removed or unavailable cards:\n'+[...missing].join('\n'));
    const draft=prepare(data,state,'file');
-   check(!draft.needsVersion,'Card IDs are ambiguous. Check the source version in Deck Builder v2.0.');
+   check(!draft.needsVersion,'Card IDs are ambiguous. Check the source version in Deck Builder v2.2.');
    check(!draft.removed.length,'Removed cards: '+draft.removed.map(r=>r.name+' ('+r.id+')').join(', '));
    const mana=consistent(manas,'Mana Deck',rows=>byId(rows.map(r=>[r.kind+':'+(r.class_name||''),r.quantity])));
    if(mana)checkResources([{shard_deck:mana}]);
@@ -221,7 +225,7 @@
    const clean={main_deck,legacy_packages,default_formation,racial_tokens:3,racial_token_races};
    if(mana)clean.shard_deck=mana.map(r=>r.kind==='CLASS'?{kind:r.kind,class_name:r.class_name,quantity:r.quantity}:{kind:r.kind,quantity:r.quantity});
    const name=draft.name.replace(/[<>\x00-\x1f\x7f]/g,'').replace(/\s+/g,' ').trim().slice(0,100)||'Imported Deck';
-   return Object.assign(clean,{deck_name:name,name,season:'S0',format:'3v3',builder_version:'2.0',source_authority:'Season 0 Cards v2.1',rulebook:'v4.0'});
+   return Object.assign(clean,{deck_name:name,name,season:'S0',format:'3v3',builder_version:'2.2',source_authority:'Season 0 Cards v2.2',rulebook:'S0 v2.2'});
  };
   })();
 

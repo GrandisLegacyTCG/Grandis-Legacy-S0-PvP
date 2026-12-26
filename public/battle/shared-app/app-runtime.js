@@ -1536,8 +1536,12 @@ function choiceMotionPose(el){
   const pose=pvpMeasuredPose(el);if(!pose)return null;
   return {x:pose.left+pose.width/2,y:pose.top+pose.height/2,width:pose.width,height:pose.height,angle:pose.angle};
 }
-function flyBetween(src,fromEl,toEl,duration=380,onFinish,playSound=true,ghost=false,frontSrc=null){
+function flyBetween(src,fromEl,toEl,duration=380,onFinish,playSound=true,ghost=false,frontSrc=null,rankExhausted=null){
   if(!src||!fromEl||!toEl)return false;const fr=pvpMeasuredPose(fromEl),tr=pvpMeasuredPose(toEl);if(!fr||!tr)return false;
+  // Rank Up overlays the current Hero. In PvP's logical flight space the
+  // body rotation is already removed on mobile; keep this pose from launch
+  // to landing, while leaving ordinary Tribute/EXP/Draw flights unchanged.
+  if(rankExhausted!=null)fr.angle=tr.angle=rankExhausted?-90:0;
   glPresentationActive++;glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+60);
   // Only the local player's DRAW has a front. A separate inner face allows
   // a physical 3D card flip without interrupting the outer flight transform.
@@ -1568,8 +1572,8 @@ function flyBetween(src,fromEl,toEl,duration=380,onFinish,playSound=true,ghost=f
   }
   setTimeout(()=>{flyer.remove();glPresentationActive=Math.max(0,glPresentationActive-1);glPresentationBusyUntil=Math.max(glPresentationBusyUntil,Date.now()+60);if(typeof onFinish==='function')onFinish(true)},duration+20);return true;
 }
-function flyToHeroOrientation(src,fromEl,toEl,side,lane,duration=390,onFinish,playSound=true){
-  return flyBetween(src,fromEl,toEl,duration,onFinish,playSound);
+function flyToHeroOrientation(src,fromEl,toEl,side,lane,duration=390,onFinish,playSound=true,rankExhausted=null){
+  return flyBetween(src,fromEl,toEl,duration,onFinish,playSound,false,null,rankExhausted);
 }
 // The Hand flex fan expands when a Return EXP card is appended. Animate
 // existing cards from their previous positions to the new layout so they do
@@ -2293,7 +2297,7 @@ function buildPresentationPlan(s){
     }
     else if(e.type==='RANK_UP_COMMITTED'&&e.side&&e.lane&&e.to_card_id){
       plan.heroTransitions.push({side:e.side,lane:e.lane,id:e.to_card_id,
-        fromId:e.from_card_id||'',kind:'rank',rankUpId:e.id,
+        fromId:e.from_card_id||'',kind:'rank',rankUpId:e.id,exhausted:typeof e.exhausted==='boolean'?e.exhausted:!!sideHeroes(s,e.side)?.[e.lane]?.exhausted,
         expCardIds:Array.isArray(e.exp_card_ids)?e.exp_card_ids.slice():[]});
     }
   });
@@ -2455,7 +2459,7 @@ function runPresentationPlan(plan,s){
       hero?.classList.remove('gl-presentation-hidden');lane?.classList.remove('gl-rank-transitioning');
       requestAnimationFrame(()=>setTimeout(()=>runRankTransition(index+1),36));
     };
-    const bringRank=()=>{if(!flyToHeroOrientation(art(x.id),legacy?.querySelector('.zoneCard')||legacy,hero,x.side,x.lane,350,reveal,true))reveal()};
+    const bringRank=()=>{if(!flyToHeroOrientation(art(x.id),legacy?.querySelector('.zoneCard')||legacy,hero,x.side,x.lane,350,reveal,true,x.exhausted))reveal()};
     if(!moves.length){bringRank();return;}
     const returning=moves.filter(x=>x.returned).map(x=>x.returned);
     const discarded=moves.filter(x=>!x.returned);
@@ -3461,15 +3465,16 @@ function renderCenterChoiceStage(s){
     });
     otherTarget=heroCardEl(p.target_side||'PLAYER',p.target_lane);
   }else if(mode==='bard'){
-    const ids=s.playerHand||[],chosen=new Set((p.selected_indices||[]).map(Number));
-    const max=Number(p.max_count||1),draw=Number(p.draw_count||1),rank=draw>1?'MAESTRO':'BARD';
-    identity='bard|'+p.source_lane+'|'+rank+'|'+ids.join('|');
+    const ids=p.selection_active?(p.revealed_ids||[]):[],chosen=new Set((p.selected_indices||[]).map(Number));
+    const max=Number(p.max_count||3),rank=max===5?'MAESTRO':'BARD';
+    const notes=new Set(['S0-ARC-026','S0-CLE-026','S0-CLE-027']);
+    identity='bard|'+p.source_lane+'|'+rank+'|'+String(!!p.selection_active)+'|'+ids.join('|');
     sig=identity+'|'+[...chosen].sort().join(',');
-    titleText=String(p.ability_name|| (draw>1?'ORCHESTRAL CRESCENDO':'PROLONGED SYMPHONY')).toUpperCase();
-    helperText='Discard 1 card, then draw '+draw+' card'+(draw===1?'':'s')+'. Or SKIP.';
-    statusText=chosen.size+' / '+max+' SELECTED';
-    cards=ids.map((id,i)=>({key:String(i),idx:i,front:art(id),back:'/pvp/assets/ui/back-main.webp',faceUp:true,selected:chosen.has(i),clickable:true,label:cv(id)?.name||id}));
-    selectedTarget=centerChoiceDestinationForZone('PLAYER','Discard Pile');otherTarget=centerChoiceDestinationForZone('PLAYER','Hand');
+    titleText=String(p.ability_name||(max===5?'ORCHESTRAL CRESCENDO':'PROLONGED SYMPHONY')).toUpperCase();
+    helperText=p.selection_active?'Choose any Zol, Lun or Vae to discard. All remaining cards return to the bottom in original order.':'Look at the top '+max+' cards of your Main Deck?';
+    statusText=p.selection_active?chosen.size+' SELECTED FOR DISCARD':'OPTIONAL CLASS ABILITY';
+    cards=ids.map((id,i)=>({key:String(i),idx:i,card_id:id,front:art(id),back:'/pvp/assets/ui/back-main.webp',faceUp:true,selected:chosen.has(i),clickable:notes.has(id),label:cv(id)?.name||id}));
+    selectedTarget=centerChoiceDestinationForZone('PLAYER','Discard Pile');otherTarget=centerChoiceDestinationForZone('PLAYER','Main Deck');
   }else if(mode==='discard'){
     const response=p.type==='response_payment_choice';
     const legacy=p.type==='legacy_cost_selection';
@@ -3479,11 +3484,11 @@ function renderCenterChoiceStage(s){
     const scouting=p.type==='scouting_exp_selection';
     const available=scouting?(p.exp_choices||[]):expReturn?(p.candidates||[]):legacy?(p.cost_candidates||[]):response?(p.candidates||[]):
       search?(p.candidates||[]):(s.playerHand||[]).map((card_id,hand_index)=>({card_id,hand_index}));
-    const chosen=scouting?(p.selected_exp_choice==null?[]:[Number(p.selected_exp_choice)]):expReturn?(p.selected_indices||[]):legacy?(p.selected_cost_indices||[]):response?pvpResponseDiscardIndices(p,s):
+    const chosen=scouting?(p.selected_exp_choices||[]):expReturn?(p.selected_indices||[]):legacy?(p.selected_cost_indices||[]):response?pvpResponseDiscardIndices(p,s):
       cleanup?(p.selected||[]):(p.multi_select?(p.selected_indices||[]):
       p.selected_index==null?[]:[Number(p.selected_index)]);
     const selected=new Set(chosen.map(Number));
-    const required=scouting?1:expReturn?Math.min(Number(p.quota||0),available.length):legacy?Number(p.required_cost||1):response?Number(p.required_discard_count||1):
+    const required=scouting?Math.min(2,available.length):expReturn?Math.min(Number(p.quota||0),available.length):legacy?Number(p.required_cost||1):response?Number(p.required_discard_count||1):
       cleanup?Number(p.required||1):Number(p.required_count||1);
     const responseCard=response?cv(p.response_option?.card_id):null;
     const sourceCard=legacy?cv(p.card_id):search?cv(p.source_card_id):null;
@@ -3493,7 +3498,7 @@ function renderCenterChoiceStage(s){
     sig=identity+'|'+[...selected].sort((a,b)=>a-b).join(',');
     titleText=scouting?'SCOUTING — DISCARD OPPONENT EXP':expReturn?'RANK '+(Number(p.rank)===2?'II':'III')+' — RETURN EXP':cleanup?'HAND LIMIT — DISCARD':(legacy?'LEGACY COST — '+name.toUpperCase():
       response?name.toUpperCase()+' — DISCARD COST':name.toUpperCase()+' — CHOOSE DISCARD');
-    helperText=scouting?'Select 1 normal Skill EXP Card from opponent '+String(p.target_lane||'')+'. Ultimate EXP cannot be discarded.':
+    helperText=scouting?'Select exactly '+required+' normal Skill EXP Card(s) from opponent '+String(p.target_lane||'')+'. Ultimate EXP cannot be discarded.':
       expReturn?'Select exactly '+required+' normal EXP Skill Card'+(required===1?'':'s')+' to return to Hand. Confirm unlocks only after all required cards are selected. Remaining EXP goes to Discard. Return is NOT Draw.':
       cleanup?'Discard exactly '+required+' card(s) to meet the Hand limit.':
       legacy?'Select '+(Number(p.min_cost||required)===required?'exactly '+required:('1 to '+required))+' eligible Skill card(s) to pay the Legacy Ability cost.':
@@ -3632,19 +3637,16 @@ function renderCenterChoiceStage(s){
       if(!centerChoiceBusy)intent('handleChoiceConfirm',[]);
     });
   }else if(mode==='bard'){
-    cardsHost.querySelectorAll('.gl-center-choice-card').forEach((c,i)=>{const id=cards[i]?.card_id||p.candidates?.[i]?.card_id||s.playerHand?.[i];if(id)bindClassChoiceHoverPreview(c,id)});
-    cardsHost.querySelectorAll('.gl-center-choice-card').forEach(c=>c.onclick=()=>{if(!centerChoiceBusy)intent('toggleS0BardDrawIndex',[Number(c.dataset.choiceIndex)])});
-    makeBtn('SKIP','gl-center-choice-cancel',false,()=>{
-      if(centerChoiceBusy)return;
-      // Skip is allowed even after a tentative selection, without committing it.
-      intent('cancelAndSkipBardDrawChoice',[]);
+    cardsHost.querySelectorAll('.gl-center-choice-card').forEach((c,i)=>{
+      const id=cards[i]?.card_id;if(id)bindClassChoiceHoverPreview(c,id);
+      c.onclick=()=>{if(!centerChoiceBusy&&cards[i]?.clickable)intent('toggleS0BardDrawIndex',[Number(c.dataset.choiceIndex)])};
     });
-    makeBtn('DISCARD & DRAW','gl-center-choice-primary',!(p.selected_indices||[]).length,async()=>{
-      if(centerChoiceBusy)return;
-      const keys=new Set((p.selected_indices||[]).map(String));
-      const committed=intent('commitS0BardDrawChoice',[false]);
-      if(committed?.ok)void animateCenterChoiceExit(keys,selectedTarget,otherTarget).catch(()=>{});
-    });
+    if(!p.selection_active){
+      makeBtn('SKIP','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('cancelAndSkipBardDrawChoice',[])});
+      makeBtn('ACTIVATE','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('activateS0BardDrawChoice',[])});
+    }else{
+      makeBtn('CONFIRM','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('commitS0BardDrawChoice',[false])});
+    }
   }else if(mode==='discard'){
     cardsHost.querySelectorAll('.gl-center-choice-card').forEach((c,i)=>{
       const id=cards[i]?.card_id;if(id)bindClassChoiceHoverPreview(c,id);
@@ -3659,10 +3661,10 @@ function renderCenterChoiceStage(s){
       };
     });
     const legacy=p.type==='legacy_cost_selection',cleanup=p.type==='hand_limit_discard',response=p.type==='response_payment_choice',expReturn=p.type==='trial_rankup_return_exp',scouting=p.type==='scouting_exp_selection';
-    const selectedCount=scouting?(p.selected_exp_choice==null?0:1):expReturn?(p.selected_indices||[]).length:legacy?(p.selected_cost_indices||[]).length:cleanup?(p.selected||[]).length:
+    const selectedCount=scouting?(p.selected_exp_choices||[]).length:expReturn?(p.selected_indices||[]).length:legacy?(p.selected_cost_indices||[]).length:cleanup?(p.selected||[]).length:
       response?pvpResponseDiscardIndices(p,s).length:p.multi_select?(p.selected_indices||[]).length:
       p.selected_index==null?0:1;
-    const need=scouting?1:expReturn?Math.min(Number(p.quota||0),(p.candidates||[]).length):legacy?Number(p.required_cost||1):cleanup?Number(p.required||1):
+    const need=scouting?Math.min(2,(p.exp_choices||[]).length):expReturn?Math.min(Number(p.quota||0),(p.candidates||[]).length):legacy?Number(p.required_cost||1):cleanup?Number(p.required||1):
       response?Number(p.required_discard_count||1):Number(p.required_count||1);
     const canCancel=legacy||response||(p.type==='card_search_choice'&&p.resolve_to==='gods_blessing_precommit');
     if(canCancel)makeBtn('CANCEL','gl-center-choice-cancel',false,()=>{
@@ -3671,7 +3673,7 @@ function renderCenterChoiceStage(s){
       else intent('cancelPendingAction',[]);
     });
     const needsMana=response&&Number(p.mana_cost||0)>0;
-    makeBtn(scouting?'DISCARD '+selectedCount+' / 1 EXP':expReturn?'RETURN '+selectedCount+' / '+need+' EXP':needsMana?'CONTINUE TO MANA':(cleanup?'DISCARD SELECTED':'DISCARD & CONFIRM'),
+    makeBtn(scouting?'DISCARD '+selectedCount+' / '+need+' EXP':expReturn?'RETURN '+selectedCount+' / '+need+' EXP':needsMana?'CONTINUE TO MANA':(cleanup?'DISCARD SELECTED':'DISCARD & CONFIRM'),
       'gl-center-choice-primary',legacy?(selectedCount<Number(p.min_cost||need)||selectedCount>need):selectedCount!==need,async()=>{
         if(centerChoiceBusy)return;
         if(needsMana){
@@ -3938,6 +3940,7 @@ const visualExhaust=new Map();
 function showExhaust(side,h,s){
   if(!h)return false;
   const key=side+'|'+(h.instance_id||h.card_id);
+  if(h._gl_revive_orientation_owned){visualExhaust.set(key,!!h.exhausted);return !!h.exhausted;}
   if(!h.exhausted){visualExhaust.set(key,false);return false}
   if(visualExhaust.get(key)===false&&!s.preGame){
     if(s.responseWindow||s.pending?.incoming_response_window||
@@ -3987,6 +3990,7 @@ function renderHero(side,lane,h,s){
   hc.querySelector(':scope > .hp')?.remove();
   const legacyMode=!!h?.legacy_mode;
   hc.classList.toggle('gl-revive-return-hidden',!!visualHero?._gl_revive_return);
+  pack.classList.toggle('gl-revive-canvas-owned',!!visualHero?._gl_revive_canvas_owned);
   laneEl.classList.toggle('gl-legacy-slot',legacyMode);
   laneEl.querySelector(':scope > .gl-legacy-under-hero')?.remove();
   if(legacyMode&&!holdArtwork){const under=h?.defeated_hero_snapshot?.card_id||h?.original_hero_card_id;if(under){const info=document.createElement('button');info.type='button';info.className='gl-legacy-under-hero';info.textContent='!';info.title='Hover to view Hero under this Legacy';info.setAttribute('aria-label','Hover to view Hero under this Legacy');const showUnder=()=>{img.src=art(under);img.alt=cv(under)?.name||'Hero under Legacy';laneEl.classList.add('gl-legacy-peek')};const restoreLegacy=()=>{img.src=art(id);img.alt=v?.name||'Legacy';laneEl.classList.remove('gl-legacy-peek')};info.addEventListener('mouseenter',showUnder);info.addEventListener('mouseleave',restoreLegacy);info.addEventListener('focus',showUnder);info.addEventListener('blur',restoreLegacy);info.onclick=e=>{e.preventDefault();e.stopPropagation()};laneEl.appendChild(info)}}
@@ -4381,14 +4385,7 @@ function renderHeroActions(laneEl,side,lane,s){
     }else if(p.type==='racial_stoneblood'){
       // The defeated Hero's Stoneblood decision lives exclusively in the center stage.
     }else if(p.type==='s0_bard_draw_choice'){
-      // Only the ability buttons and Hand are spotlighted, not the full Hero lane.
-      if(p.selection_active){
-        items.push({key:'bard:confirm:'+String((p.selected_indices||[]).length),label:'CONFIRM',disabled:!(p.selected_indices||[]).length,fn:()=>intent('commitS0BardDrawChoice',[false])});
-        items.push({key:'bard:cancel',label:'CANCEL',fn:()=>intent('cancelS0BardDrawChoice',[])});
-      }else{
-        items.push({kind:'class',key:'bard:activate',label:p.ability_name||heroClassAbilityName(hero)||'CLASS ABILITY',fn:()=>intent('activateS0BardDrawChoice',[])});
-        items.push({key:'bard:skip',label:'SKIP',fn:()=>intent('cancelAndSkipBardDrawChoice',[])});
-      }
+      // Private top-deck choice is handled only by the center stage.
     }
   }
 
@@ -4708,7 +4705,7 @@ function renderHand(s){
     if(p.type==='legacy_cost_selection')(p.cost_candidates||[]).forEach(x=>discardSet.add(Number(x.hand_index??x.index)));
   }
   const bardSelection=p?.type==='s0_bard_draw_choice'&&pendingOwner(p)==='PLAYER'&&p.selection_active===true;
-  const bardSelected=new Set(bardSelection?(p.selected_indices||[]):[]);
+  const bardSelected=new Set();
   const directChoice=isDirectHandCardSearch(p)&&pendingOwner(p)==='PLAYER';
   const directCandidates=new Map();
   if(directChoice)(p.candidates||[]).forEach((x,i)=>directCandidates.set(Number(x.hand_index),i));
@@ -5352,7 +5349,7 @@ function renderAllowedModal(s){
   const swapSide=isTargetSwap?p.target_side:p.source_side;
   const candidateZone=candidateSourceZone(p),swapHeroSig=swapChoice?
     laneOrder.map(l=>{const h=sideHeroes(s,swapSide)?.[l];return [l,heroImageId(h)||'',Number(h?.hp||0),!!h?.legacy_mode,(h?.statuses||[]).map(x=>[x.name,x.duration])];}):null,
-    modalSig=JSON.stringify({epoch:glPresentationEpoch,round:s.round,turn:s.turn,phase:s.phase,type:p.type,choice_id:p.choice_id||'',commit_token:p.commit_token||'',title:p.title||'',candidates:(p.candidates||[]).map(x=>typeof x==='string'?x:[x.card_id||x.id||'',x.deck_index??x.discard_index??x.hand_index??x.exp_index??null]),selected_index:selectedChoiceIndex(p),selected_indices:p.selected_indices||[],selected_order:p.selected_order||[],exp_choices:(p.exp_choices||[]).map(x=>[x.card_id,x.exp_index]),selected_exp_choice:p.selected_exp_choice??null,required_count:p.required_count||p.required_choices||p.max_count||p.quota||0,multi_select:!!p.multi_select,committing:!!p.committing,confirm_text:p.confirm_text||'',candidate_zone:candidateZone,resolve_to:p.resolve_to||'',swap_lane:(isTargetSwap?p.target_lane:p.source_lane)||'',swap_options:p.swap_options||[],swap_card:p.card_id||'',swap_hero_state:swapHeroSig,swap_identity:swapIdentity,swap_revision:swapRevision,swap_seat:swapSeat});
+    modalSig=JSON.stringify({epoch:glPresentationEpoch,round:s.round,turn:s.turn,phase:s.phase,type:p.type,choice_id:p.choice_id||'',commit_token:p.commit_token||'',title:p.title||'',candidates:(p.candidates||[]).map(x=>typeof x==='string'?x:[x.card_id||x.id||'',x.deck_index??x.discard_index??x.hand_index??x.exp_index??null]),selected_index:selectedChoiceIndex(p),selected_indices:p.selected_indices||[],selected_order:p.selected_order||[],exp_choices:(p.exp_choices||[]).map(x=>[x.card_id,x.exp_index]),selected_exp_choices:p.selected_exp_choices||[],required_count:p.required_count||p.required_choices||p.max_count||p.quota||0,multi_select:!!p.multi_select,committing:!!p.committing,confirm_text:p.confirm_text||'',candidate_zone:candidateZone,resolve_to:p.resolve_to||'',swap_lane:(isTargetSwap?p.target_lane:p.source_lane)||'',swap_options:p.swap_options||[],swap_card:p.card_id||'',swap_hero_state:swapHeroSig,swap_identity:swapIdentity,swap_revision:swapRevision,swap_seat:swapSeat});
   activeModalType=p.type;choiceOverlay.classList.add('open');
   const handSearch=isReturnToHandSearch(p);
   const collection=!handSearch&&!swapChoice&&['card_search_choice','legacy_card_choice','crystal_ball_reorder'].includes(p.type);
@@ -5466,7 +5463,7 @@ function renderAllowedModal(s){
   const listHost=body;
   const instruction=document.createElement('p');instruction.className='choice-instruction';
   if(p.type==='trial_rankup_return_exp')instruction.textContent='Choose exactly '+Math.min(Number(p.quota||0),(p.candidates||[]).length)+' normal EXP Skill Cards to return to Hand. Ultimate EXP and unselected cards remain in Discard. This is NOT a Draw; Mana Regen +1 is already applied.';
-  else if(p.type==='scouting_exp_selection')instruction.textContent='Scouting was paid and committed. Choose exactly 1 normal opponent Skill EXP to discard. Ultimate EXP is excluded.';
+  else if(p.type==='scouting_exp_selection')instruction.textContent='Scouting was paid and committed. Choose exactly '+Math.min(2,(p.exp_choices||[]).length)+' normal opponent Skill EXP Card(s) to discard. Ultimate EXP is excluded.';
   else if(p.type==='legacy_defeat_choice')instruction.textContent=(cv(p.defeated_card_id)?.name||'Hero')+' was defeated. Choose which Legacy card will replace this Hero.';
   else if(p.type==='card_search_choice')instruction.textContent=p.instruction||'Select the required card choice.';
   else if(p.type==='legacy_card_choice')instruction.textContent='Choose exactly '+Number(p.required_choices||1)+' card(s).';
@@ -5478,9 +5475,9 @@ function renderAllowedModal(s){
     (p.candidates||[]).forEach((x,i)=>grid.appendChild(choiceCardTile(x.card_id,i,selected.has(i),()=>intent('trialSelectRankUpReturn',[i]),'contextual')));
     confirm.textContent='Return '+selected.size+' / '+required+' EXP Card'+(selected.size===1?'':'s');confirm.disabled=selected.size!==required;
   }else if(p.type==='scouting_exp_selection'){
-    const selected=p.selected_exp_choice==null?-1:Number(p.selected_exp_choice),choices=p.exp_choices||[];
-    choices.forEach((x,i)=>grid.appendChild(choiceCardTile(x.card_id,i,selected===i,()=>intent('selectScoutingExpChoice',[i]),'contextual')));
-    confirm.textContent='Discard Selected EXP';confirm.disabled=selected<0||!choices[selected];
+    const selected=new Set(p.selected_exp_choices||[]),choices=p.exp_choices||[],need=Math.min(2,choices.length);
+    choices.forEach((x,i)=>grid.appendChild(choiceCardTile(x.card_id,i,selected.has(i),()=>intent('selectScoutingExpChoice',[i]),'contextual')));
+    confirm.textContent='Discard '+selected.size+' / '+need+' EXP';confirm.disabled=!need||selected.size!==need;
   }else if(p.type==='legacy_defeat_choice'){
     (p.candidates||[]).forEach((raw,i)=>{const id=typeof raw==='string'?raw:(raw.card_id||raw.id);grid.appendChild(choiceCardTile(id,i,selectedChoiceIndex(p)===i,()=>intent('selectLegacyDefeatChoice',[i]),'contextual'))});
     const legacySelected=selectedChoiceIndex(p);confirm.textContent=p.committing?'Entering Legacy Mode…':'Enter Legacy Mode';confirm.disabled=!!p.committing||legacySelected==null||!(p.candidates||[])[legacySelected];

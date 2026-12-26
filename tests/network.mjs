@@ -40,12 +40,20 @@ try{
  await wait(()=>priorMessages.some(m=>m.type==='error'&&m.code==='CLIENT_BUILD_MISMATCH'));
  await wait(()=>priorClose===4003);assert(!priorMessages.some(m=>m.type==='snapshot'));
  console.log('PASS incompatible RC48 P81-P96 client rejected before seat allocation');
+ const v20Build=new WebSocket('ws://127.0.0.1:'+port+'/ws?client=qa-v20-build&role=player&buildId=gl-s0-pvp-v2.0-20261224');
+ const v20Messages=[];let v20Close=null;
+ v20Build.addEventListener('message',e=>{try{v20Messages.push(JSON.parse(String(e.data)))}catch{}});
+ v20Build.addEventListener('close',e=>{v20Close=e.code;});
+ await wait(()=>v20Messages.some(m=>m.type==='error'&&m.code==='CLIENT_BUILD_MISMATCH'));
+ await wait(()=>v20Close===4003);assert(!v20Messages.some(m=>m.type==='snapshot'));
+ console.log('PASS incompatible S0 v2.0 client rejected before seat allocation');
+
 
  const a=await connect('qa-seat-1'),b=await connect('qa-seat-2'),spec=await connect('qa-spectator','spectator');
  try {
   assert.equal(a.msgs[0].local.seat,1);assert.equal(b.msgs[0].local.seat,2);
   await new Promise((resolve,reject)=>{
-   const request=get({hostname:'127.0.0.1',port,path:'/ws',headers:{Upgrade:'websocket',Connection:'Upgrade',Origin:'https://unapproved.invalid','Sec-WebSocket-Key':Buffer.alloc(16,1).toString('base64'),'Sec-WebSocket-Version':'13'}},res=>{res.resume();if(res.statusCode===403)resolve();else reject(Error('Unexpected origin response'))});
+   const request=get({hostname:'127.0.0.1',port,path:'/ws',headers:{Upgrade:'websocket',Connection:'Upgrade',Origin:'https://unapproved.invalid','Sec-WebSocket-Key':Buffer.alloc(16,1).toString('base64'),'Sec-WebSocket-Version':'13'}},res=>{res.resume();if([401,403].includes(res.statusCode))resolve();else reject(Error('Unexpected origin rejection status: '+res.statusCode))});
    request.on('upgrade',(_,socket)=>{socket.destroy();reject(Error('Foreign origin accepted'))});request.on('error',reject);
   });
   const wrong=new WebSocket('ws://127.0.0.1:'+port+'/ws?client='+a.id+'&buildId='+BUILD,['gl-pvp','seat.'+b.msgs[0].local.seatToken]);

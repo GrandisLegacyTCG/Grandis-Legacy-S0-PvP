@@ -39,6 +39,9 @@
 /* Exact v6.90.9 behavior: rotate the physical Hero + EXP package as one unit. */
 .gl-hero-physical-stack.is-exhausted{transform:translate(-50%,-50%) rotate(-90deg)!important}
 .gl-hero-physical-stack.is-exhausted>.hero-card{transform:none!important;filter:saturate(.72) brightness(.84)!important}
+/* Revive owns the complete visible pose; align the backing stack hidden. */
+.gl-hero-physical-stack.gl-revive-canvas-owned{transition:none!important}
+.gl-hero-physical-stack.gl-revive-canvas-owned>.hero-card{visibility:hidden!important;transition:none!important}
 .hero-card.gl-selectable,.hero-card.gl-selected{filter:none!important;box-shadow:none!important;outline:0!important}
 /* VS AI v5.18 full-slot legality treatment. */
 .hero-lane.gl-selectable{cursor:pointer!important;background:rgba(35,116,77,.07)!important;box-shadow:inset 0 0 18px rgba(92,255,151,.54),inset 0 0 52px rgba(92,255,151,.24)!important;border-radius:14px!important}

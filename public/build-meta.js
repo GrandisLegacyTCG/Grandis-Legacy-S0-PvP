@@ -1,1 +1,1 @@
-window.GL_PVP_BUILD_META=Object.freeze({"version":"2.0","versionLabel":"Grandis Legacy PvP v2.0 · Season 0 · Main/Legacy/Mana v2.1 · DB v2.0 · Rulebook v4.0 · Network RC6","buildId":"gl-s0-pvp-v2.0-20261224"});
+window.GL_PVP_BUILD_META=Object.freeze({"version":"2.2","versionLabel":"Grandis Legacy PvP v2.2 · Season 0 · Main/Legacy/Mana v2.2 · DB v2.2 · Rulebook v2.2 · Network RC6","buildId":"gl-s0-pvp-v2.2-20261227"});

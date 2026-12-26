@@ -63,12 +63,12 @@ export function applyExactLocalChoiceDraft({bridge, readPending, payload}) {
     return run('handleChoiceConfirm', []);
   }
   if (kind === 'scouting_exp_selection') {
+    const choices=p.exp_choices||[],need=Math.min(2,choices.length);
     if (!p.committed || p.commit_stage !== 'post_commit' ||
-        p.selected_exp_choice != null || !index(payload.index, (p.exp_choices || []).length)) {
+        !unchanged('selected_exp_choices') || need<1 || !exact(selected,need,choices.length))
       throw new Error('Invalid Scouting EXP draft.');
-    }
-    run('selectScoutingExpChoice', [payload.index]);
-    if (readPending()?.selected_exp_choice !== payload.index)
+    for(const idx of selected) run('selectScoutingExpChoice',[idx]);
+    if(!exact(readPending()?.selected_exp_choices,need,choices.length))
       throw new Error('Scouting EXP draft was not applied.');
     return run('handleChoiceConfirm', []);
   }
@@ -84,19 +84,16 @@ export function applyExactLocalChoiceDraft({bridge, readPending, payload}) {
     return run('handleChoiceConfirm', []);
   }
   if (kind === 's0_bard_draw_choice') {
-    const hand = bridge.getCanonicalSnapshot(1)?.appState?.playerHand || [];
-    const max = Math.min(Number(p.max_count || 0), hand.length);
-    if (!unchanged('selected_indices') || max < 1 || max > 50 ||
-        !Array.isArray(selected) || selected.length < 1 || selected.length > max ||
-        !exact(selected, selected.length, hand.length)) {
-      throw new Error('Invalid Bard Draw draft.');
-    }
-    if (!p.selection_active) run('activateS0BardDrawChoice', []);
-    if (!readPending()?.selection_active) throw new Error('Bard Draw selection was not activated.');
-    for (const idx of selected) run('toggleS0BardDrawIndex', [idx]);
-    if (!exact(readPending()?.selected_indices, selected.length, hand.length))
-      throw new Error('Bard Draw selection did not match the draft.');
-    return run('commitS0BardDrawChoice', [false]);
+    const revealed=p.revealed_ids||[], max=Number(p.max_count||0);
+    const notes=new Set(['S0-ARC-026','S0-CLE-026','S0-CLE-027']);
+    if (!p.selection_active || !unchanged('selected_indices') || ![3,5].includes(max) ||
+        revealed.length<1 || revealed.length>max || !Array.isArray(selected) ||
+        !exact(selected,selected.length,revealed.length) ||
+        selected.some(i=>!notes.has(revealed[i]))) throw new Error('Invalid Bard top-deck draft.');
+    for (const idx of selected) run('toggleS0BardDrawIndex',[idx]);
+    if (!exact(readPending()?.selected_indices,selected.length,revealed.length))
+      throw new Error('Bard top-deck selection did not match the draft.');
+    return run('commitS0BardDrawChoice',[false]);
   }
   if (kind === 'legacy_cost_selection') {
     const candidates=p.cost_candidates||[],need=Number(p.required_cost||1),
@@ -273,7 +270,7 @@ export function applyOptimizedPvpIntent({bridge, readPending, name, args}) {
     const p=readPending();
     if (!p || p.type !== 's0_bard_draw_choice' || p.decision_side !== 'PLAYER')
       throw new Error('Bard Draw choice is unavailable.');
-    if (p.selection_active) run('cancelS0BardDrawChoice',[]);
+    if (p.selection_active) throw new Error('Revealed Bard cards must resolve; Skip is no longer allowed.');
     return run('commitS0BardDrawChoice',[true]);
   }
   // Season 1 style single-shot Response payment: the browser drafts additional
@@ -502,7 +499,7 @@ export class Season0HeadlessAuthority {
       throw new Error('RC32 canonical PvP bridge contract is incomplete.');
     }
     const meta = ctx.GL_ACTIVE_STARTER_SET_META;
-    if (meta?.current_main_deck !== 'v2.1' || meta?.current_rulebook !== 'v4.0' ||
+    if (meta?.current_main_deck !== 'v2.2' || meta?.current_rulebook !== 'S0 v2.2' ||
         meta.active_starter_count !== 5 || !Array.isArray(meta.ids) ||
         !meta.ids.every(id => STARTERS.has(id))) {
       throw new Error('Season 0 starter authority mismatch.');

@@ -25,9 +25,9 @@ const BASE=path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC=path.join(BASE,'public');
 const PORT=Number(process.env.PORT||3000);
 const HOST=String(process.env.HOST||'0.0.0.0').trim()||'0.0.0.0';
-const VERSION='2.0';
-const BUILD_ID='gl-s0-pvp-v2.0-20261224';
-const BUILD_LABEL=`Grandis Legacy PvP v2.0 · Season 0 · Main/Legacy/Mana v2.1 · DB v2.0 · Rulebook v4.0 · Network RC6`;
+const VERSION='2.2';
+const BUILD_ID='gl-s0-pvp-v2.2-20261227';
+const BUILD_LABEL=`Grandis Legacy PvP v2.2 · Season 0 · Main/Legacy/Mana v2.2 · DB v2.2 · Rulebook v2.2 · Network RC6`;
 const AUTHORITY_BUNDLE_SHA256=createHash('sha256').update(readFileSync(path.join(PUBLIC,'battle/engine/shared-app/app.bundle.js'))).digest('hex');
 // Parse the approved Season 0 RC42 engine BEFORE the server accepts players. This
 // removes script reads + JS compilation from the synchronous START MATCH path.
@@ -123,7 +123,7 @@ function setupStarters(){return season0StarterCatalog}
 
 function normalizeIncomingSeason0Deck(raw){
   try{return parseSeason0Deck(raw)}
-  catch{throw Object.assign(new Error('Invalid deck. Check the card IDs, quantities and Hero packages in Deck Builder v2.0.'),{code:'DECK_INVALID'})}
+  catch{throw Object.assign(new Error('Invalid deck. Check the card IDs, quantities and Hero packages in Deck Builder v2.2.'),{code:'DECK_INVALID'})}
 }
 function setDeckFast(client,msg){
   if(room.match.status!=='setup')throw new Error('Deck selection is locked after match start.');

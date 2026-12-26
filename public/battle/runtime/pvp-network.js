@@ -54,8 +54,6 @@ const LOCAL_CHOICE_ACTIONS=new Map([
   ['selectScoutingExpChoice','scouting_exp_selection'],
   ['toggleDiscardIndex','hand_limit_discard'],
   ['toggleS0BardDrawIndex','s0_bard_draw_choice'],
-  ['activateS0BardDrawChoice','s0_bard_draw_choice'],
-  ['cancelS0BardDrawChoice','s0_bard_draw_choice'],
   ['moveCrystalBallOrder','crystal_ball_reorder'],
   ['selectLegacyCardChoice','legacy_card_choice'],
   ['selectLegacyDefeatChoice','legacy_defeat_choice'],
@@ -315,7 +313,7 @@ function toAtomicLocalChoice(name,args){
     name==='handleChoiceConfirm';
   if(!isConfirm)return {name,args};
   const payload={kind:d.type};
-  if(d.type==='scouting_exp_selection')payload.index=p.selected_exp_choice;
+  if(d.type==='scouting_exp_selection')payload.selected=[...(p.selected_exp_choices||[])];
   else if(d.type==='legacy_defeat_choice'){payload.index=p.selected_index;payload.choiceId=String(p.choice_id||'');}
   else if(d.type==='crystal_ball_reorder')payload.permutation=[...(d.permutation||[])];
   else if(d.type==='opponent_hand_choice')payload.index=p.selected_index;
