@@ -26,6 +26,6 @@
   },
   "description": "Grandis Legacy Season 0 PvP v2.2, Main/Legacy/Mana v2.2, DB v2.2, Rulebook v2.2.",
   "dependencies": {
-    "ws": "8.21.0"
+    "ws": "8.23.4"
   }
 }

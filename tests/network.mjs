@@ -52,6 +52,34 @@ try{
  const a=await connect('qa-seat-1'),b=await connect('qa-seat-2'),spec=await connect('qa-spectator','spectator');
  try {
   assert.equal(a.msgs[0].local.seat,1);assert.equal(b.msgs[0].local.seat,2);
+  // Spectators do not own a reserved seat: closing a socket frees capacity.
+  // At capacity, role changes cannot steal a slot or release a player seat.
+  const spectators=[];
+  const latestSpectators=()=>a.msgs.findLast(m=>m.type==='snapshot')?.spectators||[];
+  const closeSpectator=async ch=>{ch.ws.close();await wait(()=>ch.ws.readyState===WebSocket.CLOSED&&!latestSpectators().some(x=>x.clientId===ch.id));};
+  try{
+   for(let i=1;i<=3;i++)spectators.push(await connect('qa-extra-spectator-'+i,'spectator'));
+   await wait(()=>latestSpectators().length===4);
+   const rejectedSpec=new WebSocket('ws://127.0.0.1:'+port+'/ws?client=qa-excess-spectator&role=spectator&buildId='+BUILD);
+   const rejectedMessages=[];rejectedSpec.addEventListener('message',e=>rejectedMessages.push(JSON.parse(String(e.data))));
+   await wait(()=>rejectedSpec.readyState===WebSocket.CLOSED);
+   assert(rejectedMessages.some(x=>x.type==='error'&&/Spectator capacity reached/.test(x.message)));
+   assert(!rejectedMessages.some(x=>x.type==='snapshot'));
+   a.send('switch-role',{role:'spectator'});
+   const deniedSwitch=await a.until(m=>m.type==='error'&&/Spectator capacity reached/.test(m.message));
+   assert.equal(deniedSwitch.snapshot.local.role,'player');assert.equal(deniedSwitch.snapshot.local.seat,1);
+   console.log('PASS spectator capacity enforced for join and role switch without losing a player seat');
+   const previous=spectators[0], replacement=await connect(previous.id,'spectator');spectators[0]=replacement;
+   await wait(()=>previous.ws.readyState===WebSocket.CLOSED);
+   assert(latestSpectators().some(x=>x.clientId===replacement.id&&x.connected));
+   assert.equal(latestSpectators().length,4);
+   console.log('PASS replaced spectator socket cannot delete its active successor');
+   await closeSpectator(replacement);
+   const newSpec=await connect('qa-freed-slot','spectator');spectators[0]=newSpec;
+   assert.equal(newSpec.msgs[0].spectators.length,4);
+   console.log('PASS disconnect frees spectator slot and a new observer can join');
+  }finally{for(const ch of spectators)if(ch.ws.readyState!==WebSocket.CLOSED)await closeSpectator(ch);}
+  await wait(()=>latestSpectators().length===1);
   await new Promise((resolve,reject)=>{
    const request=get({hostname:'127.0.0.1',port,path:'/ws',headers:{Upgrade:'websocket',Connection:'Upgrade',Origin:'https://unapproved.invalid','Sec-WebSocket-Key':Buffer.alloc(16,1).toString('base64'),'Sec-WebSocket-Version':'13'}},res=>{res.resume();if([401,403].includes(res.statusCode))resolve();else reject(Error('Unexpected origin rejection status: '+res.statusCode))});
    request.on('upgrade',(_,socket)=>{socket.destroy();reject(Error('Foreign origin accepted'))});request.on('error',reject);

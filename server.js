@@ -383,7 +383,7 @@ function handle(client,msg){
     case 'rename': client.lastActivityAt=Date.now(); if(room.match.status!=='setup')throw new Error('Name is locked after match start.'); client.name=safeText(msg.name,25)||client.name;client.ready=false;break;
     case 'switch-role':{
       if(room.match.status!=='setup')throw new Error('Role is locked after match start.');const role=safeRole(msg.role);if(role===client.role)break;
-      if(role==='spectator'){if(client.role==='player')room.players.delete(client.clientId);client.role='spectator';delete client.seat;client.ready=false;
+      if(role==='spectator'){if(room.spectators.size>=MAX_SPECTATORS)throw new Error('Spectator capacity reached.');if(client.role==='player')room.players.delete(client.clientId);client.role='spectator';delete client.seat;client.ready=false;
         client.seatToken='';client.seatTokenHash='';client.customDeck=null;client.deckKey=null;client.deckName=null;client.formation=null;room.spectators.set(client.clientId,client)}
       else{if(room.kickedClients.has(client.clientId))throw new Error('Player 2 was removed from this setup.');const seat=chooseSeat();if(!seat)throw new Error('Both player seats are occupied.');room.spectators.delete(client.clientId);client.role='player';client.seat=seat;client.ready=false;client.customDeck=null;client.deckKey=null;client.deckName=null;client.formation=null;client.seatToken=token();client.seatTokenHash=tokenHash(client.seatToken);room.players.set(client.clientId,client)}
       break;
@@ -408,7 +408,15 @@ function handle(client,msg){
 
 function moveIdleLobbyPlayerToSpectator(p){
   if(!p||p.role!=='player')return false;
-  room.players.delete(p.clientId);p.role='spectator';delete p.seat;p.ready=false;p.seatToken='';p.seatTokenHash='';p.customDeck=null;p.deckKey=null;p.deckName=null;p.formation=null;room.spectators.set(p.clientId,p);
+  room.players.delete(p.clientId);p.role='spectator';delete p.seat;p.ready=false;p.seatToken='';p.seatTokenHash='';p.customDeck=null;p.deckKey=null;p.deckName=null;p.formation=null;
+  // Release idle seats even when the spectator pool is full. Disconnected
+  // clients need no spectator slot; connected players may rejoin later.
+  if(!p.connected)return true;
+  if(room.spectators.size>=MAX_SPECTATORS){
+    send(p.ws,{type:'idle-timeout',scope:'lobby',message:'Player seat released after 1 minute of inactivity. Spectator capacity reached.',serverTime:now()});
+    closeClientSocket(p,4001,'Spectator capacity reached');p.connected=false;return true;
+  }
+  room.spectators.set(p.clientId,p);
   send(p.ws,{type:'idle-timeout',scope:'lobby',message:'Moved to Spectator after 1 minute of inactivity.',serverTime:now()});
   return true;
 }
@@ -600,7 +608,11 @@ wss.on('connection',(ws,req)=>{
       if(isGameplay)intentResult(client,{clientActionId:actionId,ok:false,code,message:String(err?.message||err),appliedRevision:room.authority?.revision||0});
       else fail(client,err?.message||err,code);
     }});
-    ws.on('close',()=>{if(client&&client.ws===ws){client.connected=false;client.disconnectedAt=Date.now();client.ws=null;broadcast()}});
+    ws.on('close',()=>{if(client&&client.ws===ws){client.connected=false;client.disconnectedAt=Date.now();client.ws=null;
+      // Observers have no reserved seat or private state. Only the current
+      // socket may release its map entry, so tab replacement remains safe.
+      if(client.role==='spectator'&&room.spectators.get(client.clientId)===client)room.spectators.delete(client.clientId);
+      broadcast()}});
     ws.on('error',()=>{});
   }catch(err){const code=err?.code||'CONNECT_REJECTED';send(ws,{type:'error',code,message:String(err?.message||err)});const closeCode=code==='CLIENT_BUILD_MISMATCH'?4003:code==='SEAT_TOKEN_MISMATCH'?4004:4001;const reason=code==='CLIENT_BUILD_MISMATCH'?'Client build mismatch':code==='SEAT_TOKEN_MISMATCH'?'Seat token mismatch':'Connection rejected';try{ws.close(closeCode,reason)}catch{}}
 });

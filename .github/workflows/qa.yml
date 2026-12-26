@@ -22,6 +22,8 @@ jobs:
           node-version: '22'
       - name: Install production Node dependencies (PvP native ws transport)
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Audit production dependencies for high or critical vulnerabilities
+        run: npm audit --omit=dev --audit-level=high
       - name: Build deterministic static compression
         run: npm run build:precompress
       - name: Run public smoke and integrity checks
