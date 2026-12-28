@@ -287,8 +287,6 @@ html[data-ui-scale] .battlefield .rail-pair .zone :is(img,.zoneCard){width:var(-
 html[data-ui-scale] .battlefield .rail-pair .zone.empty:before{width:var(--gl-deck-face-w)!important;height:var(--gl-deck-face-h)!important;}
 html[data-ui-scale] .battlefield .player-field>.rail-pair{top:calc(-1 * var(--gl-deck-grow))!important;}
 html[data-ui-scale] .battlefield .opponent-field>.rail-pair{top:var(--gl-deck-grow)!important;}
-html[data-ui-scale] .battlefield .racial-row{width:var(--gl-deck-zone-w)!important;gap:calc(5 * var(--gl-field-unit))!important;}
-html[data-ui-scale] .battlefield .racial-token{width:var(--gl-token-size)!important;height:var(--gl-token-size)!important;flex:0 0 var(--gl-token-size)!important;}
 html[data-ui-scale] .battlefield .mana-pool{height:var(--mana-pool-h)!important;padding:calc(3 * var(--gl-field-unit)) calc(6 * var(--gl-field-unit))!important;}
 html[data-ui-scale] .battlefield .player-mana-pool{top:auto!important;bottom:calc(var(--player-identity-edge) - var(--gl-hand-strip-h))!important;}
 html[data-ui-scale] .battlefield .opponent-mana-pool{bottom:auto!important;top:calc(var(--opponent-identity-edge) - var(--gl-hand-strip-h))!important;}
@@ -387,9 +385,7 @@ html[data-gl-platform="mobile"] .battlefield .zone:is([data-zone-type="Main Deck
 html[data-gl-platform] .battlefield .zone[data-zone-type="Shard Deck"]>.gl-regen-counter{min-width:calc(26 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;font-size:calc(13 * var(--gl-field-unit))!important;}
 
 
-/* RC46: three-token rail and Draw-phase Mana Debt; preserve field sizing. */
-html[data-ui-scale] .battlefield .racial-row{--gl-rc46-token-fit:min(var(--gl-token-size),calc((var(--gl-deck-zone-w) - 10 * var(--gl-field-unit)) / 3));}
-html[data-ui-scale] .battlefield .racial-row .racial-token{width:var(--gl-rc46-token-fit)!important;height:var(--gl-rc46-token-fit)!important;flex:0 0 var(--gl-rc46-token-fit)!important;box-sizing:border-box;}
+/* Draw-phase Mana Debt; preserve field sizing. */
 .zone[data-zone-type="Shard Deck"] > .gl-mana-debt{position:absolute;z-index:36;bottom:calc(4 * var(--gl-field-unit));left:calc(4 * var(--gl-field-unit));padding:calc(2 * var(--gl-field-unit)) calc(4 * var(--gl-field-unit));border:1px solid #e0a96a;border-radius:3px;background:#291b19;color:#ffcf92;font-size:calc(11 * var(--gl-field-unit));font-weight:800;line-height:1.1;pointer-events:none;}
 .zone[data-zone-side="AI"][data-zone-type="Shard Deck"] > .gl-mana-debt{bottom:auto;left:auto;top:calc(4 * var(--gl-field-unit));right:calc(4 * var(--gl-field-unit));}
 
@@ -449,3 +445,9 @@ html[data-gl-platform="mobile"] .gl-touch-response-content:has(>img:not([hidden]
   gap:var(--gl-notice-gap);max-width:100%;
 }
 html[data-gl-platform="mobile"] .gl-touch-response-content:has(>img:not([hidden]))::after{content:"";width:var(--gl-notice-art-w);height:1px;}
+
+/* S0 v2.2 UI parity: typography only; preserves phase controls and rules. */
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay .battlefield .turn{font-size:16px!important;}
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay .battlefield .turn small{font-size:12px!important;}
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay .battlefield .phase-actions .phase-action{font-size:10.88px!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .battlefield .phase-actions .phase-action{font-size:13px!important;}

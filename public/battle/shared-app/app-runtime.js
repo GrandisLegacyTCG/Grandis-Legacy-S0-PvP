@@ -2190,42 +2190,11 @@ function presentPvpCommittedCardPlay(evt){
   }
   // Active Card and Card Played already show the committed opponent action.
   // Do not queue a duplicate OPPONENT PLAYED overlay.
-  // Actual Heal sound/VFX is triggered by the committed healing result, not
-  // prematurely when a potion/Support card is merely declared.
-  if(label==='DEF'){
-    // Defense is also an animated played card, not just a sidebar entry.
-    // The public source lane is the Defense Hero, not the attacking Hero.
-    const defended=heroCardEl(side,evt.source_lane),box=uiRect(defended);
-    let layer=document.getElementById('glBattleFeedbackLayer');
-    if(box&&box.width>0&&box.height>0){
-      if(!layer){layer=document.createElement('div');layer.id='glBattleFeedbackLayer';
-        layer.className='gl-battle-feedback-layer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer);}
-      const clip=document.createElement('div');clip.className='gl-battle-vfx-clip';
-      clip.style.left=box.left+'px';clip.style.top=box.top+'px';
-      clip.style.width=box.width+'px';clip.style.height=box.height+'px';
-      const heroId=String(evt.source_hero_card_id||heroImageId(sideHeroes(st(),side)?.[evt.source_lane])||'');
-      const magic=/^S0-(MAG|CLE)-/.test(heroId);
-      const img=document.createElement('img');img.src=magic?'/engine/assets/battle/M.Defense.webp':'/engine/assets/battle/P.Defense.webp';
-      img.className='gl-battle-vfx '+(magic?'gl-battle-mdef':'gl-battle-pdef');img.draggable=false;
-      img.style.left='10%';img.style.top='10%';img.style.width='80%';img.style.height='80%';
-      clip.appendChild(img);layer.appendChild(clip);setTimeout(()=>clip.remove(),1000);
-    }
-    const outcome=(evt.result_lines||[]).join(' ');
-    const kind=String(evt.response_kind||'').toLowerCase();
-    const dodged=kind==='dodge'||kind==='second_chance'||/\bdodg(?:e|es|ed|ing)\b/i.test(outcome);
-    if(dodged){
-      const defendedLane=uiLaneElement(side,evt.source_lane);
-      if(defendedLane){defendedLane.classList.remove('gl-battle-dodge-card');void defendedLane.offsetWidth;
-        defendedLane.classList.add('gl-battle-dodge-card');setTimeout(()=>defendedLane.classList.remove('gl-battle-dodge-card'),730);}
-      playPvpBattleSound('Dodge.mp3',.62);
-    }else{
-      const heroId=String(evt.source_hero_card_id||heroImageId(sideHeroes(st(),side)?.[evt.source_lane])||'');
-      const magic=/^S0-(MAG|CLE)-/.test(heroId);
-      playPvpBattleSound(magic?'M.Def.mp3':'P.Def.mp3',.6);
-    }
-  }
-  // BLOCK/DODGE is communicated via the committed visual/sound, not text.
-  // Counter/Negation continues to have its separate, server-confirmed notice.
+  // The played-card journal is not a resolved Defense result. Keep the
+  // card flight above; resolved Block, Dodge, Invincible, Reflect, and
+  // Negate visuals/audio come exclusively from the existing committed
+  // pvpRc44FeedbackEvents queue. Redirect and canceled Defense must not
+  // produce an extra shield or early/duplicate sound here.
 }
 function presentPvpOpponentDiscard(evt){
   if(window.GL_APP_MODE!=='PVP'||evt?.type!=='PVP_OPPONENT_DISCARD'||evt.side!=='PLAYER')return;
