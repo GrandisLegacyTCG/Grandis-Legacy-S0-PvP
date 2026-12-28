@@ -1280,6 +1280,10 @@ function showAppliedStatus(hero,n){
     if(!w||path.d<10||!source||!target)return 0;
     var profile=evt.motion_profile||(evt.attack_kind==='M'?'magic':'contact');
     var contact=profile==='contact',magic=profile==='magic',hammer=profile==='hammer',arrow=profile==='arrow';
+    const tornado=magic&&evt.card_id==='S0-MAG-008';
+    if(tornado&&evt.outcome==='negate')return 0;
+    // The Dodge-only pull is shown only when that Hero really receives committed follow-up HP damage.
+    const tornadoCaught=tornado&&evt.outcome==='dodge'&&evt.hp_change==='damage'&&Number(evt.hp_before)>Number(evt.hp_after);
     const magicSlashAsset=magic?magicSlashArtwork(evt):null,magicSlash=!!magicSlashAsset;
     const magicHammerAsset=magic?magicHammerArtwork(evt):null,magicHammer=!!magicHammerAsset;
     const thrown=hammer||profile==='kunai',sword=hammer&&evt.weapon==='aurex';
@@ -1288,7 +1292,7 @@ function showAppliedStatus(hero,n){
     var layer=battleFeedbackLayer(),nodes=[],originals=[],epoch=GL_BATTLE_FEEDBACK_EPOCH;
     const speed=strikeSpeed(evt);
     var slam=evt.area&&contact;
-    var lead=slam?529:contact?375:thrown?622:arrow?592:602,angle=Math.atan2(v,u);
+    var lead=tornado?(tornadoCaught?945:720):slam?529:contact?375:thrown?622:arrow?592:602,angle=Math.atan2(v,u);
     var started=performance.now(),finished=false,timer,raf;
     function image(src,width,height,z){
       var img=document.createElement('img');
@@ -1319,6 +1323,81 @@ function showAppliedStatus(hero,n){
       activeStrikeCleanups.delete(cleanup);
       evt.returned=true;
       if(epoch===GL_BATTLE_FEEDBACK_EPOCH)refreshBattlePresentation();
+    }
+    if(tornado){
+      const defender=lift(target,b);if(!defender)return 0;
+      // The wind is anchored on the original target lane. This never translates or exhausts a real Hero.
+      const wind=image(magicProjectileArtwork('wind'),w,w,11846);
+      const back=fxCanvas(bx,by,w*2.25,w*2.25,w/158,11847,'tornado-back');
+      const front=fxCanvas(bx,by,w*2.25,w*2.25,w/158,11854,'tornado-front');
+      nodes.push(back.canvas,front.canvas);
+      const shield=(block||reflecting)?image(evt.defense_kind==='M'?GL_BATTLE_VFX.mDefense:GL_BATTLE_VFX.pDefense,w*1.06,w*1.06,11855):null;
+      const ward=reflecting?image(GL_BATTLE_VFX.reflect,w*1.03,w*1.03,11856):null;
+      const baseAngle=b.width>b.height?-Math.PI/2:0;
+      const drift=(evt.lane==='RIGHT'?-1:1)*w*.75;
+      const spinAllowed=(!miss&&evt.outcome!=='invincible')||tornadoCaught;
+      const spinStart=miss?375:60,spinEnd=lead;
+      const bound=x=>Math.max(0,Math.min(1,x));
+      const ease=x=>{x=bound(x);return x*x*(3-2*x);};
+      const out=x=>1-Math.pow(1-bound(x),3);
+      function ribbons(fx,radius,theta,alpha,foreground){
+        fx.clear();
+        if(alpha<=.001)return;
+        const g=fx.g;g.save();g.lineCap='round';g.lineJoin='round';g.shadowColor='#86b8e0';g.shadowBlur=5;
+        for(let j=0;j<6;j++){
+          if((j%2===0)===foreground)continue;
+          let prev=null;
+          for(let n=0;n<=64;n++){
+            const p=n/64,angle=theta+j*Math.PI/3+p*Math.PI*1.3,r=radius*(.05+.92*p);
+            const xy=[Math.cos(angle)*r,Math.sin(angle)*r*.77];
+            if(prev){
+              const taper=Math.max(0,Math.sin(Math.PI*p));
+              g.strokeStyle='rgba(211,236,249,'+(alpha*.87*Math.pow(taper,.65))+')';
+              g.lineWidth=(4*Math.pow(taper,.6)+.7)*Math.pow(Math.max(.1,radius/140),.6);
+              g.beginPath();g.moveTo(prev[0],prev[1]);g.lineTo(xy[0],xy[1]);g.stroke();
+            }
+            prev=xy;
+          }
+        }
+        g.restore();
+      }
+      let dodgeSoundPlayed=false;
+      function tornadoFrame(now){
+        const elapsed=(now-started)*speed,t=elapsed-lead;
+        if(finished||epoch!==GL_BATTLE_FEEDBACK_EPOCH||t>=560){cleanup();return;}
+        let dx=0;
+        if(miss){
+          if(elapsed<300)dx=drift*ease(elapsed/300);
+          else if(elapsed<375)dx=drift;
+          else if(tornadoCaught)dx=drift*(1-Math.pow(bound((elapsed-375)/(lead-375)),1.65));
+          else dx=drift*(1-ease((elapsed-375)/(lead-375)));
+          // Natural audio overlap: Dodge at displacement, Magical impact at the committed damage stage.
+          if(!dodgeSoundPlayed&&elapsed>=250){
+            dodgeSoundPlayed=true;
+            if(evt.play_sound!==false){
+              playBattleAudioStage(GL_BATTLE_AUDIO.dodge,evt);
+              evt.stage_sounds=tornadoCaught?[GL_BATTLE_AUDIO.mAttack]:[];
+            }
+          }
+        }
+        const spin=spinAllowed?2*Math.PI*ease((elapsed-spinStart)/(spinEnd-spinStart)):0;
+        place(defender,bx+dx,by,1,baseAngle+spin,1);
+        const birth=miss?150:0,progress=out((elapsed-birth)/405);
+        const alpha=ease((elapsed-birth)/135)*(1-ease((t-75)/450));
+        const radius=14+139*progress,theta=elapsed*.010;
+        place(wind,bx,by,2*radius/158,-theta,alpha*.28);
+        ribbons(back,radius,theta,alpha,false);ribbons(front,radius,theta,alpha*.9,true);
+        const g=out((t+162)/195);
+        place(shield,bx+dx,by,.62+.39*g-.065*Math.exp(-Math.pow((t-46)/43,2)),-.2*(1-g),ease((t+162)/115)*(1-ease((t-270)/260)));
+        if(ward){
+          const m=ease(t/100),p=bound((t-105)/365),q=p*p*(2.3-1.3*p);
+          if(shield)shield.style.opacity=String((1-m)*ease((t+162)/115));
+          place(ward,bx+(ax-bx)*q+.145*w*Math.sin(Math.PI*q),by+(ay-by)*q,1-.16*Math.sin(Math.PI*q),.28*Math.sin(Math.PI*q),m*(1-ease((t-470)/90)));
+        }
+        raf=requestAnimationFrame(tornadoFrame);
+      }
+      activeStrikeCleanups.add(cleanup);timer=setTimeout(cleanup,(lead+600)/speed);
+      evt.strike_motion=true;tornadoFrame(started);return lead/speed;
     }
     var attacker=!magicSlash&&!magicHammer&&!(magic&&evt.area)&&!sources.has(source)?lift(source,a):null;
     if(attacker)sources.add(source);
