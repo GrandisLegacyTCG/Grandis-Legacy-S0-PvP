@@ -9528,7 +9528,7 @@ function showAppliedStatus(hero,n){
       var e=cycle.effects.shift(),src=pvpCycleLocate(state,e.source),dst=pvpCycleLocate(state,e.target),row=cycle.results.find(function(r){return r.index===e.target_index;});
       if(e.kind==='flash_swap'){pvpResolveDeferredFlashSwitch(state,e);continue;}
       if(e.kind==='response_status'){if(dst){var statusBefore=pvpCycleStatusSnapshot(state),lines=applyResponseSideEffects(card(e.card_id),src&&src.hero,dst.hero);pvpCycleStatusFeedback(state,cycle,statusBefore);pvpCycleAppend(state,dst.side,e.event_id,lines);}continue;}
-      if(e.kind==='response_draw'){var drawn=drawOne(state,e.side,false);pvpCycleAppend(state,e.side,e.event_id,[drawn?'Elusive Escape draws 1 card after successful DODGE.':'Elusive Escape draws 0 cards (empty Deck).']);continue;}
+      if(e.kind==='response_draw'){var drawn=drawOne(state,e.side,false);pvpCycleAppend(state,e.side,e.event_id,[drawn?'Dodge Instinct draws 1 card after successful DODGE.':'Dodge Instinct draws 0 cards (empty Deck).']);continue;}
       if(e.kind==='response_search'){var found=addPrintedNamedCardFromDeck(state,e.side,card(e.card_id),'S0-CLE-027');pvpCycleAppend(state,e.side,e.event_id,[found?'Swift Movement adds 1 Vae to Hand after DODGE.':'Swift Movement searched for Vae; none remains.']);continue;}
       if(e.kind==='response_heal'){if(dst)healAllAlliedHeroes(state,dst.side,20,card(e.card_id),dst.hero,'Crusader branch');continue;}
       if(e.kind==='target'&&src&&dst&&row){
@@ -10053,9 +10053,9 @@ function showAppliedStatus(hero,n){
         if(attackCycle){if((rc.effect||[]).some(function(e){return e.kind==='self_status'||(e.kind==='inflict_status'&&e.target==='attacking_hero');})||['S0-MAG-011','S0-MAG-012'].includes(rc.card_id))cycleResponseEffects.push({kind:'response_status',card_id:rc.card_id,source:pvpCycleHeroRef(rw.source_side,rw.source_lane,source),target:pvpCycleHeroRef(rw.target_side,rw.target_lane,target)});}
         else sideEffects=applyResponseSideEffects(rc,source,target);
       }
-      if(rc&&rc.card_id==='S0-THF-012'&&kind==='dodge'&&dodged){
+      if(rc&&rc.card_id==='S0-THF-027'&&kind==='dodge'&&dodged){
         if(attackCycle)cycleResponseEffects.push({kind:'response_draw',card_id:rc.card_id,side:rw.target_side});
-        else{var drawn=drawOne(appState,rw.target_side,false);sideEffects.push(drawn?'Elusive Escape draws 1 card after successful DODGE':'Elusive Escape draws 0 cards (empty Deck)');}
+        else{var drawn=drawOne(appState,rw.target_side,false);sideEffects.push(drawn?'Dodge Instinct draws 1 card after successful DODGE':'Dodge Instinct draws 0 cards (empty Deck)');}
       }
       if(rc&&rc.card_id==='S0-ARC-028'&&kind==='dodge'&&dodged){if(attackCycle)cycleResponseEffects.push({kind:'response_search',card_id:rc.card_id,side:rw.target_side});else{var vae=addPrintedNamedCardFromDeck(appState,rw.target_side,rc,'S0-CLE-027');sideEffects.push(vae?'Swift Movement adds 1 Vae to Hand after DODGE':'Swift Movement searches for Vae; none remains in deck');}}
       // REFLECT is applied below, after the Attack has been resolved and a
