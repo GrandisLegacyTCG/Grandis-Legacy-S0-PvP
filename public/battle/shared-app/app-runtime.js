@@ -2881,7 +2881,7 @@ function layoutManaPoolCards(host){
   const isPlayer=host===playerManaHost||host.id==='manaCards';
   cards.forEach((c,i)=>{
     // Resize card's box, keeping click hitbox within Pool when needed.
-    c.style.width=cw+'px';c.style.height=(cw/ratio)+'px';c.style.setProperty('--gl-pvp-mana-lift',Math.max(0,Math.min(5*unit,(hostHeight-cw/ratio)/2))+'px');
+    c.style.width=cw+'px';c.style.height=(cw/ratio)+'px';
     c.style.left=(isPlayer?(start+i*step):(Math.max(start,hostWidth-cw-start-i*step)))+'px';
     // Player: farther right = in front. Opponent: leftmost (latest visually added) = in front.
     // A selected/lifted Shard changes only Y; it must not jump above a Shard that is already
@@ -3799,26 +3799,8 @@ function renderExpStack(pack,h,exhaustedVisual){
     wrap.appendChild(slot);
   }
   pack.appendChild(wrap);
-  // Exact v6.90.9 EXP geometry, with production gl-* class naming only.
-  const heroEl=pack.querySelector(':scope > .hero-card');
-  if(heroEl){
-    const visibleW=Number(heroEl.offsetWidth||0),visibleH=Number(heroEl.offsetHeight||0);
-    if(visibleW>0&&visibleH>0){
-      wrap.style.setProperty('--gl-exp-stack-height',visibleH+'px');
-      // The Hero container uses --hero-ratio: .68, whereas Season 0 Hero art
-      // is 320x448 (5:7). object-fit:contain leaves small top/bottom gutters.
-      // Measure the VISIBLE card art, not the taller container, so Ready EXP
-      // edges can sit exactly 1 CSS px inside its upper and lower boundaries.
-      // Keep the old dimensions for the Exhausted, rotated stack unchanged.
-      const art=heroEl.querySelector('img');
-      const naturalRatio=(art&&art.naturalWidth>0&&art.naturalHeight>0)
-        ?art.naturalHeight/art.naturalWidth:7/5;
-      const visibleArtH=Math.min(visibleH,visibleW*naturalRatio);
-      wrap.style.setProperty('--gl-exp-ready-art-height',visibleArtH.toFixed(3)+'px');
-      wrap.style.setProperty('--gl-exp-exhausted-stack-width',visibleH+'px');
-      wrap.style.setProperty('--gl-exp-exhausted-half-height',(visibleW/2)+'px');
-    }
-  }
+  // CSS continuously tracks the same 5:7 artwork for Ready and Exhausted.
+  // No stored pixel measurement can become stale on resize or rotation.
 }
 // EXP is public under a Hero, but the raised Player Hand can overlap the
 // small lower-left counter. The counter is a real disabled button while ANY

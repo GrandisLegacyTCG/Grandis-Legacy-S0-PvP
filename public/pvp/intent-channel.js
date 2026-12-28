@@ -8,14 +8,15 @@
   - no silent client-side action queue;
   - the server completes an action with one `intent-result` that contains the
     viewer-safe authoritative snapshot produced after that action;
-  - a timeout releases the gate and requests a fresh snapshot so one lost
-    result can never deadlock the rest of the match.
+  - a timeout keeps the gate locked while an optional receipt is queried
+    over resync; reconnect if necessary, never automatically rerun the action.
 */
 function create(opts={}){
   const now=typeof opts.now==='function'?opts.now:()=>Date.now();
   const setT=typeof opts.setTimeout==='function'?opts.setTimeout:setTimeout;
   const clearT=typeof opts.clearTimeout==='function'?opts.clearTimeout:clearTimeout;
   const timeoutMs=Math.max(1000,Number(opts.timeoutMs||6000));
+  const recoveryMs=Math.max(1000,Number(opts.recoveryMs||5000));
   let active=null,timer=null,sequence=0;
   const actionNonce=(globalThis.crypto?.randomUUID?.()||now().toString(36)+'-'+Math.random().toString(36).slice(2));
 
@@ -31,17 +32,42 @@ function create(opts={}){
     if(error&&typeof opts.onError==='function')opts.onError(error,{reason,action:prev});
     return prev;
   }
+  function recover(){
+    if(!active)return;
+    clearTimer();
+    active.recovery='resync';
+    if(opts.send?.('resync',{recoverActionId:active.id,matchId:active.matchId})!==true){
+      transportLost();opts.onReconnect?.();return;
+    }
+    try{opts.onTimeout?.(active)}catch{}
+    timer=setT(()=>{
+      if(!active||active.recovery!=='resync')return;
+      transportLost();opts.onReconnect?.();
+    },recoveryMs);
+  }
+  function transportLost(){
+    clearTimer();
+    if(active)active.recovery='reconnect';
+  }
   function arm(){
     clearTimer();
-    timer=setT(()=>{
-      if(!active)return;
-      const stuck=finish('timeout','Server response timed out. Reconnecting…');
-      try{opts.onTimeout?.(stuck)}catch{}
-    },timeoutMs);
+    timer=setT(()=>{if(active)recover();},timeoutMs);
+  }
+  function handleSnapshot(snap){
+    if(!active?.recovery||!snap?.forceImport)return false;
+    if(snap.match?.matchId!==active.matchId||snap.local?.role!=='player'){
+      finish('match-changed');return true;
+    }
+    if(active.recovery==='reconnect'){recover();return false;}
+    const receipt=snap.actionRecovery;
+    if(receipt&&receipt.clientActionId!==active.id)return false;
+    // A prior server can return the ordered authoritative snapshot without
+    // the optional receipt; that is still safe because no mutation is retried.
+    finish('reconciled');return true;
   }
   function dispatch(kind,name,argsOrSteps){
     if(active){
-      const error='Waiting for the server to finish '+String(active.name||'the previous action')+'.';
+      const error='Waiting…';
       try{opts.onBusy?.(error,active)}catch{}
       return{ok:false,pending:true,busy:true,error};
     }
@@ -52,25 +78,25 @@ function create(opts={}){
       ?{type:'runtime-intent-batch',...payload,steps:Array.isArray(argsOrSteps)?argsOrSteps:[]}
       :{type:'runtime-intent',...payload,intent:String(name||''),args:Array.isArray(argsOrSteps)?argsOrSteps:[]};
     const ok=opts.send?.(packet.type,packet)===true;
-    if(!ok)return{ok:false,error:'WebSocket unavailable.'};
-    active={id,kind,name:String(name||''),base,sentAt:now()};arm();
+    if(!ok)return{ok:false,error:'Reconnecting…'};
+    active={id,kind,name:String(name||''),base,matchId:match.matchId,sentAt:now(),recovery:null};arm();
     return{ok:true,pending:true,clientActionId:id,baseRevision:base};
   }
   function sendIntent(name,args=[]){return dispatch('single',name,args)}
   function sendBatch(steps=[]){
     const rows=(Array.isArray(steps)?steps:[]).filter(x=>x?.name).map(x=>({name:String(x.name),args:Array.isArray(x.args)?x.args:[]}));
-    if(!rows.length)return{ok:false,error:'Intent batch is empty.'};
+    if(!rows.length)return{ok:false,error:'That action is unavailable.'};
     return dispatch('batch','batch',rows);
   }
   function handleResult(msg){
     const id=String(msg?.clientActionId||'');
     if(!active||id!==String(active.id||''))return{matched:false,active:active?{...active}:null};
-    const done=finish(msg?.ok===false?'rejected':'accepted',msg?.ok===false?String(msg?.message||'Authoritative PvP request failed.'):'');
+    const done=finish(msg?.ok===false?'rejected':'accepted',msg?.ok===false?String(msg?.code||'REQUEST_REJECTED'):'');
     return{matched:true,ok:msg?.ok!==false,action:done};
   }
   function reset(error=''){return finish('reset',error)}
   function getState(){return{inFlight:!!active,active:active?{...active}:null}}
-  return{sendIntent,sendBatch,handleResult,reset,getState};
+  return{sendIntent,sendBatch,handleResult,handleSnapshot,transportLost,reset,getState};
 }
 
 if(typeof window!=='undefined')window.GL_CREATE_PVP_INTENT_CHANNEL=create;

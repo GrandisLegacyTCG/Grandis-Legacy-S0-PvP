@@ -290,9 +290,12 @@ html[data-ui-scale] .battlefield .opponent-field>.rail-pair{top:var(--gl-deck-gr
 html[data-ui-scale] .battlefield .mana-pool{height:var(--mana-pool-h)!important;padding:calc(3 * var(--gl-field-unit)) calc(6 * var(--gl-field-unit))!important;}
 html[data-ui-scale] .battlefield .player-mana-pool{top:auto!important;bottom:calc(var(--player-identity-edge) - var(--gl-hand-strip-h))!important;}
 html[data-ui-scale] .battlefield .opponent-mana-pool{bottom:auto!important;top:calc(var(--opponent-identity-edge) - var(--gl-hand-strip-h))!important;}
-html[data-ui-scale] .battlefield .mana-cards{overflow:hidden!important;}
+html[data-ui-scale] .battlefield .mana-cards{overflow:visible!important;}
 html[data-ui-scale] .battlefield .mana-card{--gl-mana-original-width:var(--mana-card-w);max-width:none!important;max-height:none!important;}
-html[data-ui-scale] .battlefield .mana-card:is(.selected,.is-selected,.gl-selected){transform:translateY(calc(-50% - var(--gl-pvp-mana-lift,0px)))!important;}
+html[data-ui-scale] .battlefield .mana-pool .mana-card:is(.selected,.is-selected,.gl-selected){
+  transform:translateY(calc(-50% - max(0px,min(14px,calc((var(--mana-pool-h) - var(--mana-card-h))/2 - 1px)))))!important;
+}
+html[data-ui-scale] .battlefield .mana-pool .mana-card:is(.selected,.is-selected,.gl-selected)>img{border-color:#f4d35e;}
 html[data-ui-scale] .battlefield .phase-label{font-size:9.4px!important;}
 html[data-ui-scale] .battlefield .phase-actions .phase-action{box-sizing:border-box!important;height:26px!important;min-height:26px!important;max-height:26px!important;border-width:1px!important;border-style:solid!important;}
 html[data-ui-scale] .gl-center-choice-stage .gl-center-choice-actions button{border:0!important;}

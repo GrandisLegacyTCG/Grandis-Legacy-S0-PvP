@@ -10,7 +10,7 @@ const STORE_PREV={name:'grandis_legacy_pvp_v380_name',deck:null};
 // on the same origin without sharing one localStorage client id / seat token and kicking
 // each other into an endless reconnect loop. sessionStorage survives reload in one tab.
 const SESSION={client:'grandis_legacy_pvp_v3801_tab_client_id',seat:'grandis_legacy_pvp_v3801_tab_seat_token',role:'grandis_legacy_pvp_v3801_tab_role',preparedDeck:'grandis_legacy_pvp_rc44_prepared_deck'};
-const state={ws:null,connected:false,snapshot:null,name:'',role:'player',deckKey:'',customDeck:null,customDeckName:'',formation:null,rank:1,clientId:'',seatToken:'',reconnectDelay:1200,reconnectTimer:null,connectionError:'',sessionInvalid:false,intentSeq:0,lastImportedRevision:-1,lastImportedStatus:'',lastCoinChoiceKey:'',lastOpeningKey:'',openingAssetKey:'',openingAssetPromise:null,fatalBuildMismatch:false,listeners:new Set(),pingTimer:null,pingSentAt:0,rttMs:null,peerConnections:new Map(),idleNotice:''};
+const state={ws:null,connected:false,snapshot:null,name:'',role:'player',deckKey:'',customDeck:null,customDeckName:'',formation:null,rank:1,clientId:'',seatToken:'',reconnectDelay:1200,reconnectTimer:null,connectionError:'',sessionInvalid:false,intentSeq:0,lastImportedRevision:-1,lastImportedStatus:'',lastCoinChoiceKey:'',lastOpeningKey:'',openingAssetKey:'',openingAssetPromise:null,fatalBuildMismatch:false,listeners:new Set(),pingTimer:null,pingSentAt:0,lastServerPacketAt:0,lastWatchdogAt:0,rttMs:null,peerConnections:new Map(),idleNotice:''};
 const INTENT_BATCH_LIMIT=2;
 
 // Stage 2: keep the lobby-owned WebSocket alive throughout coin, opening,
@@ -90,6 +90,10 @@ window.addEventListener('message',event=>{
     if(startupPerf.startClickAt)reportStartupPerf('START click to battlefield ready',perfNow()-startupPerf.startClickAt);
     setBattleTransportOnline(state.connected);
     if(state.snapshot)toBattle({...state.snapshot,type:'snapshot',forceImport:true});
+  }else if(packet.kind==='reconnect'){
+    // Only the current, same-origin, active battlefield can request recovery.
+    // Reuse the authenticated seat on the lobby-owned socket.
+    if(battleReady&&!battleFrameWarm&&!state.fatalBuildMismatch&&!state.sessionInvalid)reconnectForRecovery();
   }else if(packet.kind==='send'){
     const msg=packet.message;
     if(!msg||typeof msg!=='object'||Array.isArray(msg)||!BATTLE_PACKET_TYPES.has(msg.type)||msg.clientBuildId!==BUILD_ID)return;
@@ -188,13 +192,33 @@ function deckTitle(d){const label=state.customDeckName||starters()?.[state.deckK
 function deckStats(d){const s={heroes:0,legacies:0,skills:0,items:0,events:0,main:0};(d?.legacy_deck_expanded||[]).forEach(x=>{const t=String(x.card_type||'').toLowerCase();if(t==='hero')s.heroes++;if(t==='legacy')s.legacies++});(d?.main_deck||[]).forEach(x=>{const q=Math.max(0,Number(x.quantity||1)),c=cardDef(x.card_id),f=String(c?.family||c?.card_type||'').toLowerCase();s.main+=q;if(f==='item')s.items+=q;else if(f==='event')s.events+=q;else s.skills+=q});return s}
 function wsBase(){if(CFG.wsBase)return String(CFG.wsBase).replace(/\/$/,'');const proto=location.protocol==='https:'?'wss:':'ws:';return proto+'//'+location.host}
 function wsUrl(){const q=new URLSearchParams({client:state.clientId,name:state.name||'Player',role:state.role,buildId:BUILD_ID});return wsBase()+(CFG.wsPath||'/ws')+'?'+q}
-function send(type,payload={}){const ws=state.ws;if(!ws||ws.readyState!==WebSocket.OPEN)return false;ws.send(JSON.stringify({type,clientBuildId:BUILD_ID,matchId:match()?.matchId,...payload}));return true}
+function send(type,payload={}){const ws=state.ws;if(!ws||ws.readyState!==WebSocket.OPEN)return false;try{ws.send(JSON.stringify({type,clientBuildId:BUILD_ID,matchId:match()?.matchId,...payload}));return true}catch{return false}}
 function notify(){for(const fn of state.listeners){try{fn(state.snapshot)}catch(e){console.error(e)}}window.dispatchEvent(new CustomEvent('gl-pvp-snapshot',{detail:state.snapshot}))}
 function identity(){const me=local(),op=opponent(),opConn=op?.seat?state.peerConnections.get(Number(op.seat)):null;return{localName:me?.name||'PLAYER',opponentName:op?.name||'OPPONENT',localDeck:me?.deckName||'',opponentDeck:op?.deckName||'',seat:me?.seat||null,role:me?.role||state.role,localConnected:!!state.connected,localRttMs:Number.isFinite(Number(state.rttMs))?Number(state.rttMs):null,opponentConnected:!!op?.connected,opponentRttMs:Number.isFinite(Number(opConn?.rttMs??op?.rttMs))?Number(opConn?.rttMs??op?.rttMs):null}}
 
 function clearHeartbeat(){if(state.pingTimer){clearInterval(state.pingTimer);state.pingTimer=null}}
 function publishConnection(){window.dispatchEvent(new CustomEvent('gl-pvp-connection',{detail:identity()}))}
-function sendPing(){if(!state.ws||state.ws.readyState!==WebSocket.OPEN)return false;state.pingSentAt=Date.now();return send('ping',{clientTime:state.pingSentAt,reportedRtt:Number.isFinite(Number(state.rttMs))?Math.round(Number(state.rttMs)):null})}
+function reconnectForRecovery(){
+  if(state.fatalBuildMismatch||state.sessionInvalid)return;
+  clearHeartbeat();state.connected=false;state.connectionError='Reconnecting…';
+  setBattleTransportOnline(false);intentChannel?.transportLost?.();
+  publishConnection();
+  // Keep reconnect backoff and avoid forking an existing authenticated seat.
+  const old=state.ws;state.ws=null;
+  try{old?.close(4000,'rejoin')}catch{}
+  if(!battleFrame)renderLobby();
+  scheduleReconnect();
+}
+function sendPing(){
+  if(!state.ws||state.ws.readyState!==WebSocket.OPEN)return false;
+  const t=Date.now(),gap=t-state.lastWatchdogAt;state.lastWatchdogAt=t;
+  // Background suspension or a throttled JS timer is not a network failure.
+  if(document.visibilityState==='hidden'||gap>18000)state.lastServerPacketAt=t;
+  if(state.lastServerPacketAt&&t-state.lastServerPacketAt>20000){
+    debugNetwork('HEARTBEAT_TIMEOUT');reconnectForRecovery();return false;
+  }
+  state.pingSentAt=t;return send('ping',{clientTime:t,reportedRtt:Number.isFinite(Number(state.rttMs))?Math.round(Number(state.rttMs)):null});
+}
 function startHeartbeat(){clearHeartbeat();sendPing();state.pingTimer=setInterval(sendPing,4000)}
 let lastActivitySentAt=0;
 function reportUserActivity(){const now=Date.now();if(now-lastActivitySentAt<4000)return;lastActivitySentAt=now;send('activity',{at:now})}
@@ -308,7 +332,7 @@ function commitImportedDeckFromFile(raw,fileName){
     cancelPendingDeckImport();state.customDeck=clone(raw);state.customDeckName=name;state.deckKey='';state.rank=1;state.formation=officialFormation;savePreparedDeck();
     reportDeckImportStatus('success','DECK PREPARED — join as player to register it.');renderLobby();return true;
   }
-  if(!state.connected||!state.ws||state.ws.readyState!==WebSocket.OPEN){reportDeckImportStatus('error','Import not applied: connect to the PvP server and retry.');return false;}
+  if(!state.connected||!state.ws||state.ws.readyState!==WebSocket.OPEN){reportDeckImportStatus('error','Reconnect and try importing again.');return false;}
   clearPreparedDeck();
   return submitDeckRegistration({customDeck:raw,deckName:name,formation:officialFormation});
 }
@@ -317,10 +341,10 @@ function submitDeckRegistration(payload){
   const raw=payload.customDeck,name=payload.deckName;
   const job={payloadKey:importDeckSignature(raw),name,formation:payload.formation,deckKey:payload.deckKey||null,timer:null};
   pendingDeckImport=job;
-  reportDeckImportStatus('pending','IMPORTING — waiting for server confirmation…');
+  reportDeckImportStatus('pending','IMPORTING — Waiting…');
   if(!send('set-deck',payload)){
     pendingDeckImport=null;
-    reportDeckImportStatus('error','Import failed: WebSocket is unavailable.');renderLobby();return false;
+    reportDeckImportStatus('error','Reconnect and try importing again.');renderLobby();return false;
   }
   // If an intermediary loses a snapshot, request a fresh server view. Do not
   // claim success or alter the saved deck without the authoritative response.
@@ -331,7 +355,7 @@ function submitDeckRegistration(payload){
     job.timer=setTimeout(()=>{
       if(pendingDeckImport!==job)return;
       pendingDeckImport=null;
-      reportDeckImportStatus('error','Server did not confirm the import. Reconnect and try again.');renderLobby();
+      reportDeckImportStatus('error','Reconnect and try importing again.');renderLobby();
     },9000);
   },4500);
   return true;
@@ -351,10 +375,11 @@ function syncSetupSelection(){
   if(state.deckKey)send('set-deck',{deckKey:state.deckKey,formation:currentFormation()});
 }
 
-function intentError(message){
-  const text=String(message||'Authoritative PvP request failed.');
-  window.dispatchEvent(new CustomEvent('gl-pvp-intent-error',{detail:{message:text}}));
-  console.warn('[PvP intent]',text);
+function debugNetwork(code){if(new URLSearchParams(location.search).has('pvpPerf'))console.debug('[GL PvP]',String(code||'REQUEST_REJECTED'));}
+function intentError(code){
+  debugNetwork(code);
+  const message=code==='CLIENT_BUILD_MISMATCH'?'Refresh the page to play.':code==='STALE_REVISION'||code==='MATCH_MISMATCH'?'Waiting…':'That action is unavailable.';
+  window.dispatchEvent(new CustomEvent('gl-pvp-intent-error',{detail:{message}}));
 }
 function ensureIntentChannel(){
   if(intentChannel)return intentChannel;
@@ -365,13 +390,14 @@ function ensureIntentChannel(){
     send:(type,payload)=>send(type,payload),
     timeoutMs:6000,
     onError:message=>intentError(message),
-    onBusy:message=>console.warn('[PvP intent]',message),
-    onTimeout:()=>{send('resync');window.GL_GAME_UI?.render?.()}
+    onBusy:()=>{},
+    onTimeout:()=>{window.GL_GAME_UI?.render?.()},
+    onReconnect:()=>reconnectForRecovery()
   });
   return intentChannel;
 }
 function sendIntent(name,args=[]){return ensureIntentChannel().sendIntent(String(name||''),Array.isArray(args)?clone(args):[])}
-function sendIntentBatch(steps=[]){const rows=(Array.isArray(steps)?steps:[]).slice(0,INTENT_BATCH_LIMIT).filter(x=>x?.name).map(x=>({name:String(x.name),args:Array.isArray(x.args)?clone(x.args):[]}));if(!rows.length)return{ok:false,error:'Intent batch is empty.'};return ensureIntentChannel().sendBatch(rows)}
+function sendIntentBatch(steps=[]){const rows=(Array.isArray(steps)?steps:[]).slice(0,INTENT_BATCH_LIMIT).filter(x=>x?.name).map(x=>({name:String(x.name),args:Array.isArray(x.args)?clone(x.args):[]}));if(!rows.length)return{ok:false,error:'That action is unavailable.'};return ensureIntentChannel().sendBatch(rows)}
 function clearIntent(error=''){if(intentChannel)intentChannel.reset(error)}
 
 function importBoard(snap,opts={}){const b=snap?.match?.board;if(!b||!bridge()?.importSnapshot)return false;const rev=Number(snap.match.revision||0),status=String(snap.match.status||'');if(!opts.force&&rev===state.lastImportedRevision&&status===state.lastImportedStatus)return false;/* Accepted/rejected intent results and explicit resync may force-import the server snapshot even at the same revision, so stale browser-only state can never survive authority recovery. */bridge().importSnapshot(b,{notice:'',skipImportAnimations:true});state.lastImportedRevision=rev;state.lastImportedStatus=status;if(opts.render!==false)window.GL_GAME_UI?.render?.();return true}
@@ -426,7 +452,7 @@ function onSnapshot(msg,opts={}){
   if(!presentation()&&msg.match?.status!=='setup')setTimeout(()=>syncPresentation(prevStatus),80);
 }
 function recoverBuildMismatch(){
-  if(state.fatalBuildMismatch)return;state.fatalBuildMismatch=true;state.connected=false;state.connectionError='PvP Website and backend build IDs differ. Verify deployment of the matching PvP backend and refresh.';clearIntent('PvP Website/backend build mismatch.');
+  if(state.fatalBuildMismatch)return;state.fatalBuildMismatch=true;state.connected=false;state.connectionError='Refresh the page to play.';clearIntent('CLIENT_BUILD_MISMATCH');debugNetwork('CLIENT_BUILD_MISMATCH');
   try{const k='grandis_legacy_pvp_build_reload',seen=sessionStorage.getItem(k);if(seen!==BUILD_ID){sessionStorage.setItem(k,BUILD_ID);const u=new URL(location.href);u.searchParams.set('_glbuild',Date.now().toString(36));location.replace(u.toString());return}}catch{}
   renderLobby();
 }
@@ -437,32 +463,34 @@ function connect(force=false){
   if(state.sessionInvalid&&!force)return;
   if(state.ws&&!force&&(state.ws.readyState===WebSocket.OPEN||state.ws.readyState===WebSocket.CONNECTING))return;
   clearReconnectTimer();
-  if(state.ws)try{state.ws.close(4000,'rejoin')}catch{}
+  if(force&&state.ws){clearHeartbeat();setBattleTransportOnline(false);state.connected=false;}
+  if(state.ws){if(force)intentChannel?.transportLost?.();try{state.ws.close(4000,'rejoin')}catch{}}
   let ws;try{ws=new WebSocket(wsUrl(),state.seatToken?['gl-pvp','seat.'+state.seatToken]:['gl-pvp'])}catch{scheduleReconnect();return}state.ws=ws;
-  ws.onopen=()=>{if(state.ws!==ws)return;state.connected=true;setBattleTransportOnline(true);state.connectionError='';state.sessionInvalid=false;state.reconnectDelay=1200;startHeartbeat();if(!battleFrame||battleFrameWarm)renderLobby();publishConnection()};
-  ws.onclose=ev=>{if(state.ws!==ws)return;setBattleTransportOnline(false);clearHeartbeat();state.connected=false;state.rttMs=null;if(battleFrameWarm)removeBattleFrame();publishConnection();clearIntent('Connection closed before the authoritative action completed.');const code=Number(ev?.code||0);
+  ws.onopen=()=>{if(state.ws!==ws)return;state.connected=true;setBattleTransportOnline(true);state.connectionError='';state.sessionInvalid=false;state.reconnectDelay=1200;state.lastServerPacketAt=Date.now();state.lastWatchdogAt=Date.now();startHeartbeat();if(!battleFrame||battleFrameWarm)renderLobby();publishConnection()};
+  ws.onclose=ev=>{if(state.ws!==ws)return;setBattleTransportOnline(false);clearHeartbeat();state.connected=false;state.rttMs=null;if(battleFrameWarm)removeBattleFrame();publishConnection();intentChannel?.transportLost?.();const code=Number(ev?.code||0);
     if(code===4003){recoverBuildMismatch();return}
-    if(code===4002){state.role='spectator';state.seatToken='';persistSession('role','spectator');persistSession('seat','');renderLobby();scheduleReconnect(250);return}
-    if(code===4006){/* Another tab/page took over this exact seat session. Fork this tab into a fresh player identity instead of fighting for the same socket forever. */forkConnectionIdentity();state.role='player';persistSession('role','player');state.connectionError='';renderLobby();scheduleReconnect(250);return}
-    if(code===4004){/* This tab does not own the stored seat token. Treat it as a new tab/player session, never as a retry of the protected seat. */forkConnectionIdentity();state.role='player';persistSession('role','player');state.connectionError='';renderLobby();scheduleReconnect(250);return}
-    if(code===4001){state.sessionInvalid=true;state.connectionError='Connection was rejected. Reconnect to retry with a fresh tab session.';renderLobby();return}
-    state.connectionError='Cannot connect to the PvP service via WebSocket. Verify backend /health, active WSS hostname, and matching build ID.';
+    if(code===4002){clearIntent();state.role='spectator';state.seatToken='';persistSession('role','spectator');persistSession('seat','');renderLobby();scheduleReconnect(250);return}
+    if(code===4006){clearIntent();/* Another tab/page took over this exact seat session. Fork this tab into a fresh player identity instead of fighting for the same socket forever. */forkConnectionIdentity();state.role='player';persistSession('role','player');state.connectionError='';renderLobby();scheduleReconnect(250);return}
+    if(code===4004){clearIntent();/* This tab does not own the stored seat token. Treat it as a new tab/player session, never as a retry of the protected seat. */forkConnectionIdentity();state.role='player';persistSession('role','player');state.connectionError='';renderLobby();scheduleReconnect(250);return}
+    if(code===4001){clearIntent();state.sessionInvalid=true;state.connectionError='Select Reconnect to join again.';renderLobby();return}
+    state.connectionError='Reconnecting…';debugNetwork('SOCKET_CLOSED');
     if(!battleFrame)renderLobby();scheduleReconnect();
   };
   ws.onerror=()=>{if(state.ws!==ws)return;state.connected=false;publishConnection();if(battleFrameWarm)removeBattleFrame();if(!battleFrame)renderLobby()};
   ws.onmessage=ev=>{if(state.ws!==ws)return;let m;try{m=JSON.parse(ev.data)}catch{return}
-    if(m.type==='snapshot')onSnapshot(m,{force:!!m.forceImport});
+    state.lastServerPacketAt=Date.now();
+    if(m.type==='snapshot'){onSnapshot(m,{force:!!m.forceImport});intentChannel?.handleSnapshot?.(m);}
     else if(m.type==='intent-result'){
       if(battleFrame&&!battleFrameWarm){if(m.snapshot){state.snapshot=m.snapshot;syncPvpTabTitle(m.snapshot)}toBattle(m);return}
       const result=ensureIntentChannel().handleResult(m);
       if(m.snapshot)onSnapshot(m.snapshot,{force:true});
-      if(!result.matched&&m.ok===false)intentError(m.message||'Authoritative PvP request failed.');
+      if(!result.matched&&m.ok===false)intentError(m.code||'REQUEST_REJECTED');
     }
     else if(m.type==='intent-ack'){/* Legacy rolling-deploy compatibility only. v3.80.16 completes actions with intent-result + snapshot. */}
-    else if(m.type==='error'){if(pendingDeckImport&&['REQUEST_REJECTED','DECK_INVALID','CLIENT_BUILD_MISMATCH'].includes(String(m.code||''))){cancelPendingDeckImport();reportDeckImportStatus('error','Import rejected by server: '+String(m.message||'Unknown error'));}if(battleFrame&&!battleFrameWarm){if(m.snapshot){state.snapshot=m.snapshot;syncPvpTabTitle(m.snapshot)}toBattle(m);return}const message=String(m.message||'Authoritative PvP request failed.');if(m.code==='CLIENT_BUILD_MISMATCH'||/CLIENT_BUILD_MISMATCH/.test(message)){recoverBuildMismatch();return}if(m.code==='SEAT_TOKEN_MISMATCH'){/* close code 4004 will fork this tab into a fresh session */state.connectionError='Seat session changed. Opening a fresh tab session…'}clearIntent(message);console.warn('[PvP]',m.code,message);if(m.snapshot)onSnapshot(m.snapshot,{force:true});else{renderLobby();window.GL_GAME_UI?.render?.()}}
-    else if(m.type==='idle-timeout'){if(battleFrame)toBattle(m);state.idleNotice=String(m.message||'');if(m.scope==='lobby'){state.role='spectator';state.seatToken='';persistSession('role','spectator');persistSession('seat','')}renderLobby();}
+    else if(m.type==='error'){if(pendingDeckImport&&['REQUEST_REJECTED','DECK_INVALID','CLIENT_BUILD_MISMATCH'].includes(String(m.code||''))){cancelPendingDeckImport();reportDeckImportStatus('error','Import failed. Check your deck in Deck Builder and try again.');}if(battleFrame&&!battleFrameWarm){if(m.snapshot){state.snapshot=m.snapshot;syncPvpTabTitle(m.snapshot)}toBattle(m);return}const code=String(m.code||'REQUEST_REJECTED');if(code==='CLIENT_BUILD_MISMATCH'){recoverBuildMismatch();return}if(code==='SEAT_TOKEN_MISMATCH'){/* close code 4004 will fork this tab into a fresh session */state.connectionError='Reconnecting…'}debugNetwork(code);intentError(code);if(m.snapshot)onSnapshot(m.snapshot,{force:true});else{renderLobby();window.GL_GAME_UI?.render?.()}}
+    else if(m.type==='idle-timeout'){if(battleFrame)toBattle(m);state.idleNotice=m.scope==='lobby'?'Your seat has been released. Join again when ready.':'The match has ended.';if(m.scope==='lobby'){state.role='spectator';state.seatToken='';persistSession('role','spectator');persistSession('seat','')}renderLobby();}
     else if(m.type==='pong'){if(battleFrame)toBattle(m);const sent=Number(m.clientTime||state.pingSentAt||0);if(sent>0){const rtt=Math.max(0,Date.now()-sent);state.rttMs=state.rttMs==null?rtt:Math.round(state.rttMs*.65+rtt*.35)}state.peerConnections.clear();for(const row of (m.connections||[])){if(Number.isFinite(Number(row?.seat)))state.peerConnections.set(Number(row.seat),{connected:!!row.connected,rttMs:Number.isFinite(Number(row.rttMs))?Number(row.rttMs):null})}publishConnection()}
-    else console.warn('[PvP] Unknown server message',m)
+    else debugNetwork('UNKNOWN_SERVER_MESSAGE')
   };
 }
 
@@ -475,8 +503,8 @@ function startMatch(){
   try{sessionStorage.setItem('gl_pvp_net_rc6_start_click_at',String(Date.now()))}catch{}
   return send('start-match');
 }
-function surrender(){const m=match();return send('surrender-match',{baseRevision:Number(m?.revision||0),clientActionId:state.clientId+'.surrender.'+ACTION_NONCE+'.'+(++state.intentSeq)})?{ok:true,pending:true}:{ok:false,error:'WebSocket unavailable.'}}
-function returnToLobby(){return send('return-to-lobby')?{ok:true,pending:true}:{ok:false,error:'WebSocket unavailable.'}}
+function surrender(){const m=match();return send('surrender-match',{baseRevision:Number(m?.revision||0),clientActionId:state.clientId+'.surrender.'+ACTION_NONCE+'.'+(++state.intentSeq)})?{ok:true,pending:true}:{ok:false,error:'Reconnecting…'}}
+function returnToLobby(){return send('return-to-lobby')?{ok:true,pending:true}:{ok:false,error:'Reconnecting…'}}
 
 // Lobby-only boundary: never load or execute a Season 1/0 gameplay engine in the
 // room. The authoritative RC34 battle is loaded only after /battle/ navigation.
@@ -663,10 +691,11 @@ function renderLobby(){
     $('pvpRankLabel').textContent='RANK '+['I','II','III'][state.rank-1];
     $('pvpDeckStats').innerHTML='<div><dt>Heroes</dt><dd>'+stats.heroes+'</dd></div><div><dt>Legacies</dt><dd>'+stats.legacies+'</dd></div><div class="total legacy-total"><dt>Legacy Deck</dt><dd>'+(d?.legacy_deck_expanded?.length||0)+'</dd></div><div class="deck-section-start"><dt>Skills</dt><dd>'+stats.skills+'</dd></div><div><dt>Items</dt><dd>'+stats.items+'</dd></div><div><dt>Events</dt><dd>'+stats.events+'</dd></div><div class="total main-total"><dt>Main Deck</dt><dd>'+stats.main+'</dd></div>';
   }
-  $('pvpSetupPeople').innerHTML=seatHtml(1)+seatHtml(2);if(document.activeElement!==$('pvpSetupName'))$('pvpSetupName').value=state.name||'';window.GL_PVP_LOBBY_CONTROLS.syncName(state.name);const me=local(),spec=me?.role==='spectator';prefetchBattlefieldWhenReady();scheduleWarmBattleFrame();$('pvpSetupReadyButton').textContent=me?.ready?'UNREADY':'READY';$('pvpSetupReadyButton').disabled=!state.connected||spec||!!preparedDeck||!!pendingDeckImport||!me?.hasDeck;$('pvpSetupSpectatorButton').textContent=spec?'JOIN AS PLAYER':'SPECTATE';$('pvpSetupStartButton').disabled=!!preparedDeck||!!pendingDeckImport||!(me?.seat===1&&(state.snapshot?.players||[]).length===2&&(state.snapshot?.players||[]).every(p=>p.connected&&p.ready&&p.hasDeck));$('pvpSetupReconnectButton').textContent=state.sessionInvalid?'NEW SESSION':'RECONNECT';$('pvpSetupHint').textContent=state.idleNotice||(state.fatalBuildMismatch?'PvP Website/backend build mismatch. Deploy matching backend, then refresh.':state.connectionError||(!state.connected?'Connecting to PvP service…':spec?'Spectator mode is read-only. Both Hands remain hidden.':me?.seat===1?'Waiting for both players to be ready.':'Ready up when your deck is selected.'));const ic=$('pvpNameStateIcon');ic.className='pvp-v260-name-icon'+(spec?' spectate':me?.ready?' ready':'');
+  $('pvpSetupPeople').innerHTML=seatHtml(1)+seatHtml(2);if(document.activeElement!==$('pvpSetupName'))$('pvpSetupName').value=state.name||'';window.GL_PVP_LOBBY_CONTROLS.syncName(state.name);const me=local(),spec=me?.role==='spectator';prefetchBattlefieldWhenReady();scheduleWarmBattleFrame();$('pvpSetupReadyButton').textContent=me?.ready?'UNREADY':'READY';$('pvpSetupReadyButton').disabled=!state.connected||spec||!!preparedDeck||!!pendingDeckImport||!me?.hasDeck;$('pvpSetupSpectatorButton').textContent=spec?'JOIN AS PLAYER':'SPECTATE';$('pvpSetupStartButton').disabled=!!preparedDeck||!!pendingDeckImport||!(me?.seat===1&&(state.snapshot?.players||[]).length===2&&(state.snapshot?.players||[]).every(p=>p.connected&&p.ready&&p.hasDeck));$('pvpSetupReconnectButton').textContent=state.sessionInvalid?'NEW SESSION':'RECONNECT';$('pvpSetupHint').textContent=state.idleNotice||(state.fatalBuildMismatch?'Refresh the page to play.':state.connectionError||(!state.connected?'Waiting…':spec?'Spectator mode.':me?.seat===1?'Waiting for both players to be ready.':'Ready up when your deck is selected.'));const ic=$('pvpNameStateIcon');ic.className='pvp-v260-name-icon'+(spec?' spectate':me?.ready?' ready':'');
 }
 function boot(){
   document.addEventListener?.('visibilitychange',()=>{
+    if(document.visibilityState==='visible'){state.lastServerPacketAt=Date.now();state.lastWatchdogAt=Date.now();}
     if(document.visibilityState==='hidden'&&battleFrameWarm)removeBattleFrame();
     else if(document.visibilityState==='visible'&&!battleFrame)scheduleWarmBattleFrame();
   },{passive:true});

@@ -11,7 +11,7 @@ const bridge=window.GL_LOCAL_AI_BRIDGE,engine=window.GL_GAME_ENGINE,registry=win
 if(!bridge||!engine||!registry)throw Error('Season 0 RC34 game runtime is unavailable.');
 const native=Object.create(engine);
 const SESSION={client:'grandis_legacy_pvp_v3801_tab_client_id',seat:'grandis_legacy_pvp_v3801_tab_seat_token',role:'grandis_legacy_pvp_v3801_tab_role'};
-const state={ws:null,snapshot:null,seat:null,role:'player',status:'connecting',revision:0,inflight:false,inflightActionId:null,queue:[],seq:0,connected:false,rttMs:null,lastPingAt:0,lastActivityPingAt:0,lastResponsePaintMs:null,lastBoardImportMs:null,pendingTimeout:null,reconnectTimer:null,disconnects:0,clientId:'',name:'',lastCoinChoiceKey:''};
+const state={ws:null,snapshot:null,seat:null,role:'player',status:'connecting',revision:0,inflight:false,inflightActionId:null,queue:[],seq:0,connected:false,rttMs:null,lastPingAt:0,lastActivityPingAt:0,lastResponsePaintMs:null,lastBoardImportMs:null,pendingTimeout:null,reconnectTimer:null,disconnects:0,clientId:'',name:'',lastCoinChoiceKey:'',awaitingSnapshot:true,recovery:null,lastServerPacketAt:0,lastWatchdogAt:0};
 const meta=window.GL_PVP_BUILD_META||{};
 const BUILD_ID=String(meta.buildId||'');
 // Inform the attacker only while the other player owns an active Response
@@ -29,7 +29,7 @@ function updateOpponentResponseNotice(board){
     notice=document.createElement('div');notice.id='glPvpOpponentResponseNotice';
     notice.className='gl-pvp-opponent-response-notice';
     notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
-    notice.textContent='WAITING FOR OPPONENT RESPONSE...';
+    notice.textContent='WAITING…';
     notice.hidden=true;field.appendChild(notice);
   }
   if(notice)notice.hidden=!waiting;
@@ -106,16 +106,30 @@ function actionToast(message,{error=false,duration=3200}={}){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true},duration);
 }
 let lastBusyNoticeAt=0;
+// Player-facing messages are intentionally a small allowlist. Never put a
+// raw server/engine exception, transport internals or packet contents in UI.
+function playerNotice(message,code=''){
+  const text=String(message||'');
+  if(code==='CLIENT_BUILD_MISMATCH')return 'Refresh the page to play.';
+  if(code==='SEAT_TOKEN_MISMATCH')return 'Return to the lobby and join again.';
+  if(code==='STALE_REVISION'||code==='MATCH_MISMATCH'||/wait(?:ing)?|opponent turn|opponent (?:decision|response) pending|opening animation|no authoritative state change|stale revision|state mismatch/i.test(text))return 'Waiting…';
+  if(/connection|websocket|reconnect|timed out/i.test(text))return 'Reconnecting…';
+  if(/match has finished/i.test(text))return 'The match has finished.';
+  if(/^(?:Choose exactly \d+ Mana Shard\(s\)\.|Select the required number of cards before confirming\.|Selection changed\. Please choose again\.|Mana selection expired\. Please choose again\.)$/.test(text))return text;
+  return 'That action is unavailable. Please choose again.';
+}
+function debugNetwork(code){if(perfEnabled)console.debug('[GL PvP]',String(code||'REQUEST_REJECTED'));}
 function reportRejectedAction(r){
   const message=String(r?.error||'Action rejected.');
   // Never silently discard a tap while the authoritative server owns an action.
   // Do not queue a stale-revision choice automatically: wait for its ACK.
   if(r?.busy||/waiting for (?:the )?(?:server|previous server|pending server)|wait for (?:the )?(?:server|pending server)/i.test(message)){
-    const now=Date.now();if(now-lastBusyNoticeAt>1100){lastBusyNoticeAt=now;actionToast('Processing previous action. Please wait for the server.',{duration:1750});}
-    return r;
+    const now=Date.now();if(now-lastBusyNoticeAt>1100){lastBusyNoticeAt=now;actionToast('Waiting…',{duration:1750});}
+    return {...r,error:'Waiting…'};
   }
-  pvpIntentError(message);actionToast(message,{error:true,duration:4200});
-  return r;
+  const notice=playerNotice(message,r?.code);debugNetwork(r?.code||'LOCAL_ACTION_REJECTED');
+  pvpIntentError(notice);actionToast(notice,{error:true,duration:4200});
+  return {...r,error:notice};
 }
 function recordActionLatency(id,ack){
   const timing=state.actionTiming;
@@ -339,21 +353,74 @@ function showError(message){
   banner.textContent=message;banner.hidden=false;
 }
 function clearError(){const e=document.getElementById('pvpS0ConnectionNotice');if(e)e.hidden=true}
-function send(type,data={}){if(state.ws?.readyState!==WebSocket.OPEN)return false;state.ws.send(JSON.stringify({type,clientBuildId:BUILD_ID,matchId:state.matchId,...data}));return true}
-function clearInFlight(){clearTimeout(state.pendingTimeout);clearTimeout(slowActionTimer);state.pendingTimeout=null;state.inflight=false;state.inflightActionId=null;state.actionTiming=null;}
+function send(type,data={}){if(state.ws?.readyState!==WebSocket.OPEN)return false;try{state.ws.send(JSON.stringify({type,clientBuildId:BUILD_ID,matchId:state.matchId,...data}));return true}catch{return false}}
+function clearInFlight(){clearTimeout(state.pendingTimeout);clearTimeout(slowActionTimer);state.pendingTimeout=null;state.inflight=false;state.inflightActionId=null;state.actionTiming=null;state.recovery=null;}
+function requestReconnect(){
+  state.awaitingSnapshot=true;state.connected=false;
+  clearTimeout(state.pendingTimeout);state.pendingTimeout=null;
+  localChoiceDraft=null;cardSearchDraft=null;state.queue.length=0;
+  if(state.inflightActionId&&!state.recovery)state.recovery={id:state.inflightActionId,matchId:state.matchId,stage:'reconnect'};
+  if(state.recovery)state.recovery.stage='reconnect';
+  updateOpponentResponseNotice(null);showError('Reconnecting…');
+  if(EMBEDDED){
+    // Same-origin, current iframe only; lobby remains the single socket owner.
+    window.parent.postMessage({channel:BATTLE_CHANNEL,kind:'reconnect'},location.origin);
+  }else{
+    clearTimeout(state.reconnectTimer);
+    const old=state.ws;state.ws=null;try{old?.close(4000,'rejoin')}catch{}
+    state.reconnectTimer=setTimeout(connect,600);
+  }
+}
+function requestRecoveryView(){
+  const recovery=state.recovery;if(!recovery)return;
+  recovery.stage='resync';
+  const sent=send('resync',{recoverActionId:recovery.id,matchId:recovery.matchId});
+  if(!sent){requestReconnect();return;}
+  showError('Waiting…');
+  clearTimeout(state.pendingTimeout);
+  state.pendingTimeout=setTimeout(()=>{
+    if(state.recovery!==recovery)return;
+    debugNetwork('RESYNC_TIMEOUT');requestReconnect();
+  },5000);
+}
 function armTimeout(actionId){
   clearTimeout(state.pendingTimeout);
   state.pendingTimeout=setTimeout(()=>{
-    if(state.inflightActionId!==actionId)return; // stale timer must not release another action
-    clearInFlight();state.queue.length=0;localChoiceDraft=null;cardSearchDraft=null;
-    pvpIntentError('Server action timed out.');
-    send('resync');showError('Server did not respond. Trying to reconnect…');
+    if(state.inflightActionId!==actionId)return;
+    state.queue.length=0;localChoiceDraft=null;cardSearchDraft=null;
+    state.recovery={id:actionId,matchId:state.matchId,stage:'resync'};
+    debugNetwork('ACK_TIMEOUT');
+    // Never unlock or retransmit an unknown mutating action. Query the
+    // existing idempotency ledger and import an authenticated fresh board.
+    requestRecoveryView();
   },9000);
+}
+function settleRecoverySnapshot(msg){
+  const recovery=state.recovery;if(!recovery||!msg.forceImport)return;
+  if(state.status==='started'||state.status==='finished'){
+    if(state.lastImportedRevision!==state.revision)return;
+  }
+  if(msg.match?.matchId!==recovery.matchId||state.role!=='player'){
+    clearInFlight();return;
+  }
+  if(recovery.stage==='reconnect'){
+    requestRecoveryView();return;
+  }
+  if(recovery.stage!=='resync')return;
+  const receipt=msg.actionRecovery;
+  if(receipt&&receipt.clientActionId!==recovery.id)return;
+  // Rolling-deploy compatibility: old servers ignore recoverActionId but
+  // respond with an authoritative forced view on the same ordered socket.
+  // We never replay a mutation even in that case.
+  debugNetwork(receipt?.status==='committed'?'RECOVERED_COMMITTED':receipt?'RECOVERED_NO_RECEIPT':'RECOVERED_VIEW_ONLY');
+  clearInFlight();clearError();
+  window.GL_GAME_UI?.render?.();
 }
 function tryAction(name,args=[]){
  if(!['started','finished'].includes(state.status)||state.role==='spectator')return {ok:false,error:'Not permitted to act.'};
  if(state.status==='finished'&&name!=='executeConfirmedSurrender')return {ok:false,error:'The match has finished.'};
- if(!state.connected)return {ok:false,error:'Connection unavailable.'};
+ if(!state.connected||state.awaitingSnapshot)return {ok:false,error:'Reconnecting…'};
+ if(state.recovery)return {ok:false,pending:true,busy:true,error:'Waiting…'};
  if(name!=='executeConfirmedSurrender'&&window.GL_GAME_UI?.openingBusy?.())return {ok:false,error:'Opening animation is still in progress.'};
  if(LOCAL_MANA_ACTIONS.has(name))return updateLocalManaDraft(name,args);
  if(name==='selectOpponentManaChoice')return updateLocalBlindManaDraft(args);
@@ -465,7 +532,7 @@ function update(snap,{force=false,receivedAt=null,skipFeedbackHistory=false}={})
  const board=m.board;
  if(board){
    const recipient=state.role==='player'?Number(state.seat):1;
-   if(!board.pvpPrivateStateMasked||Number(board.pvpRecipientSeat)!==recipient){showError('Refusing unsafe battle snapshot.');return}
+   if(!board.pvpPrivateStateMasked||Number(board.pvpRecipientSeat)!==recipient){debugNetwork('UNSAFE_BATTLE_VIEW');showError('Reconnecting…');requestReconnect();return}
    if(Number(m.revision)<state.revision)return;
    if(!force&&Number(m.revision)===state.revision&&state.snapshot){updateOpponentResponseNotice(board);return;}
    const previousResponse=state.snapshot?.appState?.responseWindow;
@@ -493,7 +560,7 @@ function update(snap,{force=false,receivedAt=null,skipFeedbackHistory=false}={})
          ['mana_shard_payment_choice','response_payment_choice'].includes(board.appState.pending.type)){
        window.GL_GAME_UI?.renderManaDraft?.();
      }
-     window.GL_GAME_UI?.render?.();clearError();
+     window.GL_GAME_UI?.render?.();if(!state.recovery)clearError();
      if(responseJustOpened&&typeof globalThis.requestAnimationFrame==='function'){
        const revision=state.revision,packetAt=Number(receivedAt??renderStarted);
        requestAnimationFrame(()=>requestAnimationFrame(()=>{
@@ -531,27 +598,37 @@ function update(snap,{force=false,receivedAt=null,skipFeedbackHistory=false}={})
        window.GL_GAME_UI?.playPvPOpening?.();
      }
    }
-   catch(e){showError('Battlefield update failed: '+String(e.message||e))}
+   catch(e){debugNetwork('BATTLE_VIEW_IMPORT_FAILED');showError('Reconnecting…');requestReconnect()}
  }
  if(!board)updateOpponentResponseNotice(null);
  if(state.role==='spectator'){
-   showError('Spectator mode — both players’ private cards are hidden; actions are disabled.');
+   showError('Spectator mode.');
  }
 
 }
 function onServerMessage(ev){
 const receivedAt=clock();let msg;try{msg=JSON.parse(ev.data)}catch{return}
-   if(msg.type==='snapshot'){recordFirstGamePacket();update(msg,{force:!!msg.forceImport,receivedAt,skipFeedbackHistory:!!msg.forceImport})}
+   state.lastServerPacketAt=Date.now();
+   if(msg.type==='snapshot'){
+     recordFirstGamePacket();update(msg,{force:!!msg.forceImport,receivedAt,skipFeedbackHistory:!!msg.forceImport});
+     if(!['started','finished'].includes(state.status)||state.lastImportedRevision===state.revision)state.awaitingSnapshot=false;
+     settleRecoverySnapshot(msg);
+   }
    else if(msg.type==='intent-result'){
      // Delayed/duplicated ACKs never own the currently pending request.
      if(!state.inflightActionId||String(msg.clientActionId)!==state.inflightActionId){
-       if(Number(msg.snapshot?.match?.revision||0)>state.revision)send('resync');
+       if(!state.recovery&&Number(msg.snapshot?.match?.revision||0)>state.revision)send('resync');
        return;
      }
      recordActionLatency(state.inflightActionId,msg);
+     const wasRecovering=!!state.recovery;
      clearInFlight();
-     if(msg.snapshot)update(msg.snapshot,{force:!msg.ok});
-     if(!msg.ok){state.queue.length=0;pvpIntentError(msg.message);showError(msg.message||'Action rejected.');window.GL_PVP_MANA_DRAFT?.clear?.()}
+     if(msg.snapshot)update(msg.snapshot,{force:!msg.ok||wasRecovering});
+     if(state.lastImportedRevision===state.revision)state.awaitingSnapshot=false;
+     if(!msg.ok){
+       state.queue.length=0;const notice=playerNotice(msg.message,msg.code);debugNetwork(msg.code);
+       pvpIntentError(notice);actionToast(notice,{error:true});window.GL_PVP_MANA_DRAFT?.clear?.();
+     }
      // Optional UI continuation: never runs on duplicate, unrelated or rejected ACK.
      const choiceReady=!!(msg.ok && msg.snapshot?.match?.board && Number(msg.appliedRevision)===state.revision &&
         Number(msg.snapshot.match.revision)===state.revision && state.lastImportedRevision===state.revision);
@@ -562,8 +639,8 @@ const receivedAt=clock();let msg;try{msg=JSON.parse(ev.data)}catch{return}
    }else if(msg.type==='error'){
      // Non-intent errors have no action ID. Never release an unrelated intent.
      if(msg.snapshot)update(msg.snapshot,{force:true});
-     pvpIntentError(msg.message);showError(msg.message||'Server rejected action.');
-   }else if(msg.type==='idle-timeout'||msg.type==='pregame-recovered')showError(msg.message||'Timed out.');
+     const notice=playerNotice(msg.message,msg.code);debugNetwork(msg.code);pvpIntentError(notice);actionToast(notice,{error:true});
+   }else if(msg.type==='idle-timeout'||msg.type==='pregame-recovered')showError(msg.scope==='match'?'The match has ended.':msg.scope==='lobby'?'Your seat has been released.':'Match canceled. Return to the lobby.');
  }
 
 function connectEmbedded(){
@@ -582,10 +659,18 @@ function connectEmbedded(){
     if(message.type==='bridge-transport'){
       state.connected=!!message.connected;
       proxy.readyState=state.connected?WebSocket.OPEN:0;
-      if(!state.connected){state.lastImportedRevision=null;try{window.dispatchEvent(new CustomEvent('gl-pvp-local-choice-reset',{detail:null}))}catch{}localChoiceDraft=null;cardSearchDraft=null;updateOpponentResponseNotice(null);clearInFlight();state.queue.length=0;showError('Connection interrupted. Reconnecting through lobby...')}
+      if(!state.connected){
+        state.awaitingSnapshot=true;state.lastImportedRevision=null;
+        try{window.dispatchEvent(new CustomEvent('gl-pvp-local-choice-reset',{detail:null}))}catch{}
+        localChoiceDraft=null;cardSearchDraft=null;updateOpponentResponseNotice(null);
+        clearTimeout(state.pendingTimeout);state.pendingTimeout=null;
+        if(state.inflightActionId&&!state.recovery)state.recovery={id:state.inflightActionId,matchId:state.matchId,stage:'reconnect'};
+        if(state.recovery)state.recovery.stage='reconnect';
+        state.queue.length=0;showError('Reconnecting…');
+      }
       return;
     }
-    if(message.type==='snapshot')state.connected=true;
+    if(message.type==='snapshot'){state.connected=true;proxy.readyState=WebSocket.OPEN;}
     onServerMessage({data:JSON.stringify(message)});
   };
   window.addEventListener('message',onParent);
@@ -603,15 +688,18 @@ function connect(){
  const wsBase=String(cfg.wsBase||((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host)).replace(/\/$/,'');
  const wsPath=String(cfg.wsPath||'/ws');
  const ws=new WebSocket(wsBase+wsPath+'?'+qs,seatToken?['gl-pvp','seat.'+seatToken]:['gl-pvp']);
- state.ws=ws;
+ state.ws=ws;state.awaitingSnapshot=true;
  // Server immediately supplies one forceImport snapshot on every handshake.
  // Do not ask for a redundant second full state on a healthy connection.
- ws.onopen=()=>{if(ws!==state.ws)return;state.connected=true;state.disconnects=0};
+ ws.onopen=()=>{if(ws!==state.ws)return;state.connected=true;state.disconnects=0;state.lastServerPacketAt=Date.now();state.lastWatchdogAt=Date.now()};
  ws.onmessage=ev=>{if(ws!==state.ws)return;onServerMessage(ev)};
- ws.onclose=ev=>{if(ws!==state.ws)return;pvpIntentError('Connection lost.');state.connected=false;state.lastImportedRevision=null;localChoiceDraft=null;cardSearchDraft=null;updateOpponentResponseNotice(null);clearInFlight();state.queue.length=0;
-   if(ev.code===4003){showError('Server/client version mismatch. Refresh the app.');return}
-   if(ev.code===4004||ev.code===4006){showError('Your seat session was replaced. Return to lobby to reconnect.');return}
-   showError('Connection lost. Reconnecting…');const delay=Math.min(10000,800*Math.pow(1.5,Math.min(5,++state.disconnects)));
+ ws.onclose=ev=>{if(ws!==state.ws)return;pvpIntentError('Reconnecting…');state.connected=false;state.awaitingSnapshot=true;state.lastImportedRevision=null;localChoiceDraft=null;cardSearchDraft=null;updateOpponentResponseNotice(null);
+   clearTimeout(state.pendingTimeout);state.pendingTimeout=null;
+   if(state.inflightActionId&&!state.recovery)state.recovery={id:state.inflightActionId,matchId:state.matchId,stage:'reconnect'};
+   if(state.recovery)state.recovery.stage='reconnect';state.queue.length=0;
+   if(ev.code===4003){clearInFlight();showError('Refresh the page to play.');return}
+   if(ev.code===4004||ev.code===4006){clearInFlight();showError('Return to the lobby and join again.');return}
+   showError('Reconnecting…');const delay=Math.min(10000,800*Math.pow(1.5,Math.min(5,++state.disconnects)));
    clearTimeout(state.reconnectTimer);state.reconnectTimer=setTimeout(connect,delay);
  };
  ws.onerror=()=>{};
@@ -624,11 +712,14 @@ function reportActivity(){
   if(state.connected)send('activity');
 }
 for(const type of ['pointerdown','keydown','touchstart'])document.addEventListener(type,reportActivity,{passive:true});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reportActivity()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){state.lastServerPacketAt=Date.now();state.lastWatchdogAt=Date.now();reportActivity()}});
 if(!EMBEDDED)setInterval(()=>{if(state.connected){
   // Low-frequency lightweight RTT sample, as in S1. Keep input/activity
   // tracking separate so a transport pong never counts as gameplay activity.
-  const current=Date.now();
+  const current=Date.now(),gap=current-state.lastWatchdogAt;
+  state.lastWatchdogAt=current;
+  if(document.visibilityState==='hidden'||gap>24000)state.lastServerPacketAt=current;
+  if(state.lastServerPacketAt&&current-state.lastServerPacketAt>24000){debugNetwork('HEARTBEAT_TIMEOUT');requestReconnect();return;}
   state.lastPingAt=current;
   send('ping',{clientTime:current,reportedRtt:state.rttMs});
   if(document.visibilityState!=='hidden'&&current-state.lastActivityPingAt>=24000){

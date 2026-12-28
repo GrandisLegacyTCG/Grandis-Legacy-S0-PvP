@@ -49,22 +49,23 @@
 .hero-lane.gl-invalid{filter:saturate(.86) brightness(.88)!important}
 
 /* HP/state overlay stays upright; it is deliberately outside the physical package. */
-.gl-hp-overlay{position:absolute!important;left:calc(50% + (var(--hero-w) / 2) + 1px)!important;top:calc(var(--hero-layout-h) * .05 + 10px)!important;transform:translateX(-100%)!important;z-index:230!important;width:46px!important;height:21px!important;padding:0!important;border-radius:6px!important;background:rgba(2,8,12,.94)!important;color:#fff!important;white-space:nowrap!important;pointer-events:none!important;overflow:visible!important}
-.gl-hp-text{position:absolute!important;z-index:2!important;inset:0 0 auto 0!important;width:46px!important;height:14px!important;display:grid!important;place-items:center!important;padding:0 2px!important;color:#fff!important;font-size:9px!important;font-weight:950!important;line-height:14px!important;letter-spacing:-.2px!important;text-shadow:0 1px 2px #000!important}
-.gl-hp-track{position:absolute!important;left:6px!important;bottom:2px!important;width:34px!important;height:5px!important;border-radius:999px!important;background:rgba(0,0,0,.76)!important;overflow:hidden!important}
+.gl-hp-overlay{position:absolute!important;left:calc(50% + var(--hero-w)/2 + var(--gl-field-unit))!important;top:calc(50% - var(--hero-h)/2 - 4 * var(--gl-field-unit))!important;transform:translateX(-100%)!important;z-index:230!important;width:calc(46 * var(--gl-field-unit))!important;height:calc(21 * var(--gl-field-unit))!important;padding:0!important;border-radius:calc(6 * var(--gl-field-unit))!important;background:rgba(2,8,12,.94)!important;color:#fff!important;white-space:nowrap!important;pointer-events:none!important;overflow:visible!important}
+html:not(.gl-adaptive-stage) .hero-lane:has(.gl-hero-physical-stack.is-exhausted) .gl-hp-overlay{left:calc(50% + var(--hero-h)/2 + var(--gl-field-unit))!important;top:calc(50% - var(--hero-w)/2 - 4 * var(--gl-field-unit))!important;}
+.gl-hp-text{position:absolute!important;z-index:2!important;inset:0 0 auto 0!important;width:calc(46 * var(--gl-field-unit))!important;height:calc(14 * var(--gl-field-unit))!important;display:grid!important;place-items:center!important;padding:0 2px!important;color:#fff!important;font-size:calc(9 * var(--gl-field-unit))!important;font-weight:950!important;line-height:calc(14 * var(--gl-field-unit))!important;letter-spacing:-.2px!important;text-shadow:0 1px 2px #000!important}
+.gl-hp-track{position:absolute!important;left:calc(6 * var(--gl-field-unit))!important;bottom:calc(2 * var(--gl-field-unit))!important;width:calc(34 * var(--gl-field-unit))!important;height:calc(5 * var(--gl-field-unit))!important;border-radius:999px!important;background:rgba(0,0,0,.76)!important;overflow:hidden!important}
 .gl-hp-fill{display:block!important;width:100%!important;height:100%!important;border-radius:999px!important;background:#38d889!important;transform:scaleX(var(--hp-ratio,1))!important;transform-origin:left center!important}
 .gl-hp-overlay.is-warning .gl-hp-fill{background:#e9c34d!important}
 .gl-hp-overlay.is-low .gl-hp-fill{background:#e15b66!important}
 
 /* VS AI hero micro-UI placement: status/info upper-left, class/racial/legacy actions upper-right. */
-.gl-status-stack{position:absolute!important;left:6px!important;right:auto!important;top:6px!important;bottom:auto!important;z-index:220!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;gap:3px!important;width:18px!important;max-width:18px!important;overflow:visible!important;pointer-events:auto!important}
+.gl-status-stack{position:absolute!important;left:calc(6 * var(--gl-field-unit))!important;right:auto!important;top:calc(6 * var(--gl-field-unit))!important;bottom:auto!important;z-index:220!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;gap:calc(3 * var(--gl-field-unit))!important;width:calc(18 * var(--gl-field-unit))!important;max-width:calc(18 * var(--gl-field-unit))!important;overflow:visible!important;pointer-events:auto!important}
 .gl-status-stack:empty{display:none!important}
-.gl-info-indicator,.gl-negative-status{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;position:relative!important;overflow:visible!important}
-.gl-info-indicator>button{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;padding:0!important;border-radius:50%!important;border:1px solid rgba(236,201,91,.78)!important;background:#182334!important;color:#f2ce5b!important;font-size:11px!important;font-weight:900!important;line-height:16px!important;display:grid!important;place-items:center!important;cursor:help!important}
-.gl-negative-status>.gl-status{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;display:grid!important;place-items:center!important}
-.gl-negative-status>.gl-status img{width:18px!important;height:18px!important;object-fit:contain!important;border:0!important;border-radius:0!important}
+.gl-info-indicator,.gl-negative-status{width:calc(18 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;min-width:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;position:relative!important;overflow:visible!important}
+.gl-info-indicator>button{width:calc(18 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;min-width:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;padding:0!important;border-radius:50%!important;border:1px solid rgba(236,201,91,.78)!important;background:#182334!important;color:#f2ce5b!important;font-size:calc(11 * var(--gl-field-unit))!important;font-weight:900!important;line-height:calc(16 * var(--gl-field-unit))!important;display:grid!important;place-items:center!important;cursor:help!important}
+.gl-negative-status>.gl-status{width:calc(18 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;min-width:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;display:grid!important;place-items:center!important}
+.gl-negative-status>.gl-status img{width:calc(18 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;object-fit:contain!important;border:0!important;border-radius:0!important}
 .gl-negative-status>.gl-status.gl-clickable{cursor:pointer!important;box-shadow:0 0 0 1px rgba(244,211,94,.82)!important}
-.gl-negative-status>.gl-status small{position:absolute!important;right:-4px!important;bottom:-4px!important;min-width:10px!important;height:10px!important;border-radius:50%!important;background:#07111c!important;border:1px solid #d8bc55!important;color:#fff!important;font-size:6px!important;font-weight:950!important}
+.gl-negative-status>.gl-status small{position:absolute!important;right:-4px!important;bottom:-4px!important;min-width:calc(10 * var(--gl-field-unit))!important;height:calc(10 * var(--gl-field-unit))!important;border-radius:50%!important;background:#07111c!important;border:1px solid #d8bc55!important;color:#fff!important;font-size:calc(6 * var(--gl-field-unit))!important;font-weight:950!important}
 .gl-indicator-tooltip{position:absolute;z-index:9999;left:23px;top:50%;transform:translateY(-50%);display:none;width:max-content;min-width:132px;max-width:260px;padding:8px 10px;border:1px solid #6a5514;border-radius:9px;background:#08131d;color:#dce8f5;box-shadow:0 14px 36px rgba(0,0,0,.78);pointer-events:none;white-space:pre-line;text-align:left}
 .gl-indicator-tooltip strong{display:block;margin-bottom:4px;color:#f4ca52;font-size:10px;text-transform:uppercase}
 .gl-indicator-tooltip span{display:block;font-size:9px;line-height:1.35}
@@ -79,26 +80,22 @@
    beside the Hero. Keep the existing four-slot rail, Ready/Exhausted rotation,
    card accounting, and other presentation/interaction semantics unchanged. */
 .gl-hero-physical-stack>.hero-card{z-index:60!important}
-.gl-hero-physical-stack>.gl-exp-stack{position:absolute!important;left:100%!important;top:50%!important;transform:translateY(-50%)!important;margin:0!important;padding:0!important;gap:0!important;overflow:visible!important;pointer-events:none!important;z-index:20!important;display:grid!important;grid-template-columns:repeat(4,7px)!important;grid-template-rows:1fr!important;width:28px!important;min-width:28px!important;max-width:28px!important;height:var(--gl-exp-stack-height,var(--hero-h))!important}
-.gl-exp-slot{position:relative!important;display:block!important;width:7px!important;min-width:7px!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important;background:none!important}
-/* Designer EXP art: 144x1400 per type; each card has extra art hidden
-   BEHIND its Hero. Display the same fixed 7px EXP tab at every Hero size.
-   The 7px rail step is unchanged; only the Ready artwork's measured height
-   and horizontal anchoring are adjusted. Hero always remains above EXP. */
+.gl-hero-physical-stack>.gl-exp-stack{position:absolute!important;left:100%!important;top:50%!important;transform:translateY(-50%)!important;margin:0!important;padding:0!important;gap:0!important;overflow:visible!important;pointer-events:none!important;z-index:20!important;display:grid!important;grid-template-columns:repeat(4,calc(7 * var(--gl-field-unit)))!important;grid-template-rows:1fr!important;width:calc(28 * var(--gl-field-unit))!important;min-width:calc(28 * var(--gl-field-unit))!important;max-width:calc(28 * var(--gl-field-unit))!important;height:var(--hero-h)!important}
+.gl-exp-slot{position:relative!important;display:block!important;width:calc(7 * var(--gl-field-unit))!important;min-width:calc(7 * var(--gl-field-unit))!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important;background:none!important}
+/* Designer EXP art: 144x1400 per type. Keep a proportional exposed tab
+   behind the Hero in both physical poses. Hero always remains above EXP. */
 .gl-exp-slot:nth-child(1){z-index:4!important}
 .gl-exp-slot:nth-child(2){z-index:3!important}
 .gl-exp-slot:nth-child(3){z-index:2!important}
 .gl-exp-slot:nth-child(4){z-index:1!important}
-.gl-exp-slot:before{content:""!important;position:absolute!important;left:0!important;top:50%!important;width:calc(var(--gl-exp-stack-height,var(--hero-h)) * 0.1028571429)!important;height:var(--gl-exp-stack-height,var(--hero-h))!important;transform:translate(-67%,-50%)!important;transform-origin:center center!important;background-color:transparent!important;background-image:url("/engine/assets/exp/Stack 100-200EXP.png")!important;background-repeat:no-repeat!important;background-size:200% 100%!important;background-position:left center!important}
-/* In both Ready and Exhausted the EXP art is 1px SHORTER than the
-   VISIBLE Hero art at BOTH ends and exposes the same 7px strip. The exhausted
-   physical package is already rotated -90deg as a unit; separate, old EXP
-   artwork dimensions caused a visibly oversized protrusion. */
+.gl-exp-slot:before{content:""!important;position:absolute!important;left:0!important;top:50%!important;width:calc(var(--hero-h) * 0.1028571429)!important;height:var(--hero-h)!important;transform:translate(-67%,-50%)!important;transform-origin:center center!important;background-color:transparent!important;background-image:url("/engine/assets/exp/Stack 100-200EXP.png")!important;background-repeat:no-repeat!important;background-size:200% 100%!important;background-position:left center!important}
+/* In either pose, inset the EXP edge from the 5:7 face by one scaled unit.
+   The complete physical package rotates as one unit. */
 .gl-hero-physical-stack:is(.is-ready,.is-exhausted) .gl-exp-slot:before{
   top:50%!important;
-  height:calc(var(--gl-exp-ready-art-height,var(--hero-h)) - 2px)!important;
-  width:calc((var(--gl-exp-ready-art-height,var(--hero-h)) - 2px) * 0.1028571429)!important;
-  transform:translate(calc(-100% + 7px),-50%)!important;
+  height:calc(var(--hero-h) - 2 * var(--gl-field-unit))!important;
+  width:calc((var(--hero-h) - 2 * var(--gl-field-unit)) * 0.1028571429)!important;
+  transform:translate(calc(-100% + 7 * var(--gl-field-unit)),-50%)!important;
 }
 .gl-exp-slot[data-exp-value="200"]:before{background-position:right center!important}
 .gl-exp-slot.is-empty{visibility:hidden!important}
@@ -115,11 +112,11 @@
 @keyframes glVsaiAttackLinePulse{0%,100%{opacity:.72}50%{opacity:1}}
 /* ---------- phase/context action ---------- */
 /* Keep the phase tracker clear of the Deck/Pile count badges on both side rails. */
-.phase{position:relative!important;top:4px!important;z-index:110!important;height:32px!important;padding-top:2px!important;padding-bottom:2px!important}
+.phase{position:relative!important;top:3px!important;z-index:110!important;height:34px!important;padding-top:2px!important;padding-bottom:2px!important}
 .phase:before{top:4px!important;bottom:4px!important}
 .phase-track{min-width:0!important}
 .phase-actions{flex:0 0 auto!important}
-.phase-action{height:24px!important}
+.phase-action{height:26px!important}
 .phase-action.gl-pass{border-color:#96751f;background:#33280d;color:#ffe071}
 .phase-action.gl-cancel{border-color:#8b4249;background:#321016;color:#ffc0c6}
 .phase-action.gl-hidden{visibility:hidden!important}
@@ -2101,20 +2098,23 @@ body.gl-center-purify .gl-center-choice-card.is-selected{border-color:#fce383;bo
 .gl-counter-banner.is-damage strong{color:#ffbbb1}
 .gl-counter-banner small{overflow-wrap:anywhere;max-width:100%}
 
-/* The thumbnail's only badge identifies its actor; the Result belongs in
-   the clickable Card Played Detail instead of a RESOLVED/AI diagnostic label. */
+/* Match VS AI's two-row Card Played spacing and below-card ownership
+   badges. Keep the PvP owner label (including spectator perspective). */
+.played .played-card,.history-grid .played-card{margin-bottom:12px}
+:root{--gl-owner-you:#1d5ba9;--gl-owner-opponent:#a52c37}
 .gl-played-result-badge.gl-played-owner-badge{
-  left:3px;right:3px;bottom:3px;top:auto;
-  display:block;box-sizing:border-box;text-align:center;
-  padding:3px 3px;border-radius:4px;letter-spacing:.035em;
-  font:900 8px/1.2 Noto,Arial,sans-serif;
+  left:0;right:auto;bottom:-12px;top:auto;transform:none;
+  display:grid;place-items:center;box-sizing:border-box;text-align:center;
+  width:100%;min-width:0;min-height:17px;padding:3px 2px;
+  border-radius:4px;font:900 8px/1.2 Noto,Arial,sans-serif;
   border:0;text-shadow:0 1px 2px rgba(0,0,0,.6);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .gl-played-result-badge.gl-played-owner-badge.is-you{
-  background:rgba(14,72,132,.97);color:#e3f4ff;
+  background:var(--gl-owner-you);color:#f5fbff;
 }
 .gl-played-result-badge.gl-played-owner-badge.is-opponent{
-  background:rgba(128,30,40,.97);color:#ffede9;
+  background:var(--gl-owner-opponent);color:#fff;
 }
 /* Semantic PvP Card Played Detail; intentionally no runtime status section. */
 .gl-played-gameplay-copy{display:flex;flex-direction:column;gap:8px;min-width:0}

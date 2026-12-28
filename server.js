@@ -37,6 +37,10 @@ const MAX_SPECTATORS=4;
 const MAX_WS_PAYLOAD=320*1024;
 const MAX_WS_BUFFERED_BYTES=2*1024*1024;
 const ROOM_NETWORK_STATS={slowClientDisconnects:0};
+// Transport liveness is independent of gameplay activity and its existing idle/grace policy.
+const WS_HEARTBEAT_INTERVAL_MS=Math.max(200,Number(process.env.WS_HEARTBEAT_INTERVAL_MS)||15000);
+const WS_HEARTBEAT_TIMEOUT_MS=Math.max(200,Number(process.env.WS_HEARTBEAT_TIMEOUT_MS)||30000);
+const socketProbes=new WeakMap();
 const LOBBY_IDLE_MS=60*1000;
 // The owner of the active decision is the only person subject to a match
 // idle deadline. A waiting opponent is never silently surrendered.
@@ -107,6 +111,18 @@ function send(ws,payload){
   try{ws.send(JSON.stringify(payload));return true}catch{return false}
 }
 function broadcast(exceptClient=null){for(const p of [...room.players.values(),...room.spectators.values()])if(p!==exceptClient&&p.connected&&p.ws)send(p.ws,viewFor(p))}
+function sendResync(client,msg){
+  // Optional recovery lookup on the existing resync packet. It never
+  // executes an intent and never reveals another client's receipt.
+  const snapshot={...viewFor(client),forceImport:true};
+  const id=msg.recoverActionId;
+  if(typeof id==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/.test(id)){
+    const receipt=client.role==='player'&&msg.matchId===room.match.matchId?room.ledger.get(id):null;
+    const owned=receipt?.clientId===client.clientId;
+    snapshot.actionRecovery={clientActionId:id,status:owned?'committed':'not-found',appliedRevision:owned?Number(receipt.revision):null};
+  }
+  send(client.ws,snapshot);
+}
 function fail(client,message,code='REQUEST_REJECTED'){send(client?.ws,{type:'error',code,message:String(message||'Request rejected.'),serverTime:now(),snapshot:viewFor(client)})}
 function intentResult(client,{clientActionId='',ok=true,code=null,message='',appliedRevision=null,serverActionMs=null}={}){
   send(client?.ws,{type:'intent-result',clientActionId:String(clientActionId||''),ok:!!ok,code:code||null,message:String(message||''),revision:Number(room.authority?.revision||0),appliedRevision:appliedRevision==null?Number(room.authority?.revision||0):Number(appliedRevision),serverActionMs:Number.isFinite(serverActionMs)?Math.round(serverActionMs*10)/10:null,serverTime:now(),snapshot:viewFor(client)});
@@ -325,7 +341,7 @@ function applyIntent(client,msg,batch=false){
     const prior=room.ledger.get(actionId);
     if(prior?.clientId!==client.clientId)throw Object.assign(new Error('Action ID belongs to another client.'),{code:'DUPLICATE_ACTION_ID'});
     if(prior?.fingerprint!==fingerprint)throw Object.assign(new Error('Action ID reused with different payload.'),{code:'ACTION_ID_CONFLICT'});
-    intentResult(client,{clientActionId:actionId,ok:true,appliedRevision:Number(prior.revision)});return;
+    intentResult(client,{clientActionId:actionId,ok:true,appliedRevision:Number(prior.revision)});return false;
   }
   // A lost ACK can be retried even after the match moved to FINISHED.
   // Newly submitted actions must still be rejected outside STARTED.
@@ -351,6 +367,7 @@ function applyIntent(client,msg,batch=false){
     // the opponent/spectators, but the sender never has to correlate a separate ACK and snapshot.
     intentResult(client,{clientActionId:actionId,ok:true,appliedRevision:room.authority.revision,serverActionMs:Number(process.hrtime.bigint()-actionStartedAt)/1e6});
   }
+  return true;
 }
 function resetRoom(client){
   if(client.role!=='player'||client.seat!==1)throw new Error('Only Player 1 can reset the room.');
@@ -379,7 +396,7 @@ function handle(client,msg){
   switch(msg.type){
     case 'activity': client.lastActivityAt=Date.now(); return false;
     case 'ping': {const reported=Number(msg.reportedRtt);if(msg.reportedRtt!=null&&Number.isFinite(reported)&&reported>=0&&reported<=60000)client.rttMs=Math.round(reported);client.lastSeenAt=Date.now();send(client.ws,{type:'pong',serverTime:now(),clientTime:Number(msg.clientTime)||0,connections:connectionRows()}); return false;}
-    case 'resync': send(client.ws,{...viewFor(client),forceImport:true}); return false;
+    case 'resync': sendResync(client,msg); return false;
     case 'rename': client.lastActivityAt=Date.now(); if(room.match.status!=='setup')throw new Error('Name is locked after match start.'); client.name=safeText(msg.name,25)||client.name;client.ready=false;break;
     case 'switch-role':{
       if(room.match.status!=='setup')throw new Error('Role is locked after match start.');const role=safeRole(msg.role);if(role===client.role)break;
@@ -395,9 +412,9 @@ function handle(client,msg){
     case 'choose-turn-order': chooseTurnOrder(client,msg);break;
     case 'coin-presented': coinPresented(client);break;
     case 'confirm-coin-flip': confirmCoin(client);break;
-    case 'runtime-intent': applyIntent(client,msg,false);break;
-    case 'runtime-intent-batch': applyIntent(client,msg,true);break;
-    case 'surrender-match': applyIntent(client,{...msg,intent:'executeConfirmedSurrender',args:[]},false);break;
+    case 'runtime-intent': return applyIntent(client,msg,false);
+    case 'runtime-intent-batch': return applyIntent(client,msg,true);
+    case 'surrender-match': return applyIntent(client,{...msg,intent:'executeConfirmedSurrender',args:[]},false);
     case 'kick-seat-2': kickSeat2(client);break;
     case 'reset-room': resetRoom(client);break;
     case 'return-to-lobby': returnToLobby(client);break;
@@ -576,6 +593,23 @@ function reconnectProof(req){
 }
 const wss=new WebSocketServer({server,path:'/ws',maxPayload:MAX_WS_PAYLOAD,perMessageDeflate:false,
   verifyClient:({req})=>allowedWsOrigin(req)});
+// RFC6455 control pong is automatic even when a mobile/background browser
+// throttles JavaScript timers. A missed response closes only that socket;
+// existing seat reservation and disconnect grace continue unchanged.
+const heartbeatSweep=setInterval(()=>{
+  const t=Date.now();
+  for(const client of [...room.players.values(),...room.spectators.values()]){
+    const ws=client.ws,probe=ws&&socketProbes.get(ws);
+    if(!client.connected||!probe||ws.readyState!==WebSocket.OPEN)continue;
+    if(probe.sentAt!==null){
+      if(t-probe.sentAt>=WS_HEARTBEAT_TIMEOUT_MS)try{ws.terminate()}catch{}
+      continue;
+    }
+    probe.sentAt=t;probe.nonce=randomBytes(8);
+    try{ws.ping(probe.nonce)}catch{try{ws.terminate()}catch{}}
+  }
+},WS_HEARTBEAT_INTERVAL_MS);
+heartbeatSweep.unref?.();
 wss.on('connection',(ws,req)=>{
   let client=null;
   try{
@@ -593,6 +627,12 @@ wss.on('connection',(ws,req)=>{
     }else{
       if(room.spectators.size>=MAX_SPECTATORS)throw new Error('Spectator capacity reached.');client={clientId,name,role:'spectator',ready:false,connected:true,ws,lastActivityAt:Date.now()};room.spectators.set(clientId,client);
     }
+    const probe={sentAt:null,nonce:null};socketProbes.set(ws,probe);
+    ws.on('pong',payload=>{
+      if(client.ws===ws&&probe.nonce&&Buffer.from(payload||[]).equals(probe.nonce)){
+        probe.sentAt=null;probe.nonce=null;
+      }
+    });
     send(ws,{...viewFor(client),forceImport:true});broadcast(client);
     const general={},heavy={};let closing=false;
     ws.on('message',raw=>{if(closing||!client||client.ws!==ws)return;let msg=null;try{
@@ -608,7 +648,7 @@ wss.on('connection',(ws,req)=>{
       if(isGameplay)intentResult(client,{clientActionId:actionId,ok:false,code,message:String(err?.message||err),appliedRevision:room.authority?.revision||0});
       else fail(client,err?.message||err,code);
     }});
-    ws.on('close',()=>{if(client&&client.ws===ws){client.connected=false;client.disconnectedAt=Date.now();client.ws=null;
+    ws.on('close',()=>{socketProbes.delete(ws);if(client&&client.ws===ws){client.connected=false;client.disconnectedAt=Date.now();client.ws=null;
       // Observers have no reserved seat or private state. Only the current
       // socket may release its map entry, so tab replacement remains safe.
       if(client.role==='spectator'&&room.spectators.get(client.clientId)===client)room.spectators.delete(client.clientId);
