@@ -127,7 +127,7 @@ function starters(){return window.GL_ACTIVE_STARTER_DECKS||{}}
 function optionKeys(){
   const decks=starters();
   const number=k=>Number(/^Starter\s+(\d+)/i.exec(decks[k]?.label)?.[1]??Infinity);
-  return Object.keys(decks).sort((a,b)=>number(a)-number(b));
+  return Object.keys(decks).filter(k=>k!=='s0_starter_05_white_green').sort((a,b)=>number(a)-number(b));
 }
 function starterDeck(k){return starters()?.[k]?.deck||null}
 function local(){return state.snapshot?.local||null}
@@ -235,7 +235,7 @@ function savePreparedDeck(){
 function clearPreparedDeck(){preparedDeck=null;preparedDeckAttempted=false;persistSession('preparedDeck','');}
 function restorePreparedDeck(){
   try{const draft=JSON.parse(sessionStored('preparedDeck')||'null');if(!draft)return;
-    const d=draft.customDeck?validateImportedSeason0Deck(draft.customDeck):starterDeck(draft.deckKey);
+    const d=draft.customDeck?validateImportedSeason0Deck(draft.customDeck):(optionKeys().includes(draft.deckKey)?starterDeck(draft.deckKey):null);
     if(!d||!formationValid(d,draft.formation))throw Error('Invalid local preparation');
     preparedDeck=draft;state.customDeck=draft.customDeck;state.customDeckName=draft.deckName||'';state.deckKey=draft.deckKey||'';state.formation=clone(draft.formation);
   }catch{clearPreparedDeck();}
@@ -508,7 +508,7 @@ function returnToLobby(){return send('return-to-lobby')?{ok:true,pending:true}:{
 
 // Lobby-only boundary: never load or execute a Season 1/0 gameplay engine in the
 // room. The authoritative RC34 battle is loaded only after /battle/ navigation.
-function setDeck(key){if(!starterDeck(key))return;cancelPendingDeckImport();reportDeckImportStatus('', '');state.customDeck=null;state.customDeckName='';state.deckKey=key;state.rank=1;state.formation=baseFormation(starterDeck(key));if(local()?.role!=='player'){savePreparedDeck();renderLobby();return;}clearPreparedDeck();persist('deck',key);persist('custom','');persist('customName','');if(state.connected)send('set-deck',{deckKey:key,formation:currentFormation()});renderLobby()}
+function setDeck(key){if(!optionKeys().includes(key)||!starterDeck(key))return;cancelPendingDeckImport();reportDeckImportStatus('', '');state.customDeck=null;state.customDeckName='';state.deckKey=key;state.rank=1;state.formation=baseFormation(starterDeck(key));if(local()?.role!=='player'){savePreparedDeck();renderLobby();return;}clearPreparedDeck();persist('deck',key);persist('custom','');persist('customName','');if(state.connected)send('set-deck',{deckKey:key,formation:currentFormation()});renderLobby()}
 // VS AI RC36 Deck Builder v1.58 Card Review, including HERO LINEAGES footer.
 // The lobby uses a read-only 55-card source-authoritative catalog: no AI/game engine.
 let lobbyReviewProgressionIds=[];
@@ -671,7 +671,7 @@ function renderLobby(){
   const pickerKey=[state.deckKey,state.customDeckName,serverCustom?meNow?.deckName:'',!!state.customDeck].join('|');
   if(lobbyLastDeckPickerKey!==pickerKey){
     lobbyLastDeckPickerKey=pickerKey;
-    sel.innerHTML=keys.map(k=>'<option value="'+esc(k)+'" '+(k===state.deckKey?'selected':'')+'>'+esc(starters()[k]?.label||k)+'</option>').join('')+((state.customDeck||serverCustom)?'<option selected value="">'+esc(state.customDeckName||meNow?.deckName||'Imported Deck')+'</option>':'');
+    sel.innerHTML=((state.deckKey&&starters()[state.deckKey]&&!keys.includes(state.deckKey))?'<option selected disabled hidden value="'+esc(state.deckKey)+'">Previously selected deck</option>':'')+keys.map(k=>'<option value="'+esc(k)+'" '+(k===state.deckKey?'selected':'')+'>'+esc(starters()[k]?.label||k)+'</option>').join('')+((state.customDeck||serverCustom)?'<option selected value="">'+esc(state.customDeckName||meNow?.deckName||'Imported Deck')+'</option>':'');
   }
   window.GL_PVP_LOBBY_CONTROLS.syncDeck();
   const d=currentDeck(),formation=currentFormation();
@@ -699,7 +699,7 @@ function boot(){
     if(document.visibilityState==='hidden'&&battleFrameWarm)removeBattleFrame();
     else if(document.visibilityState==='visible'&&!battleFrame)scheduleWarmBattleFrame();
   },{passive:true});
-  state.clientId=makeClientId();try{const u=new URL(location.href),explicitDeck=u.searchParams.get('deck')||'';state.name=safeName(u.searchParams.get('name')||stored('name')||'Player');state.role=(u.searchParams.get('role')||sessionStored('role')||'player')==='spectator'?'spectator':'player';state.seatToken=sessionStored('seat')||'';const rawCustom=localStorage.getItem(STORE.custom)||'';if(rawCustom&&!explicitDeck){try{state.customDeck=JSON.parse(rawCustom);state.customDeckName=localStorage.getItem(STORE.customName)||state.customDeck?.display_name||state.customDeck?.deck_name||'Imported Deck';state.formation=baseFormation(state.customDeck)}catch{persist('custom','');persist('customName','')}}state.deckKey=explicitDeck||(!state.customDeck?stored('deck'):'')||'';if(!explicitDeck)restorePreparedDeck();else clearPreparedDeck()}catch{}persist('name',state.name);persistSession('role',state.role);window.GL_PVP_LOCAL_ROLE=state.role;installImageDecodeGuard();installActivityTracking();ensureLobby();renderLobby();window.addEventListener('resize',syncLobbyScale,{passive:true});connect(false)}
+  state.clientId=makeClientId();try{const u=new URL(location.href),explicitDeck=u.searchParams.get('deck')||'';state.name=safeName(u.searchParams.get('name')||stored('name')||'Player');state.role=(u.searchParams.get('role')||sessionStored('role')||'player')==='spectator'?'spectator':'player';state.seatToken=sessionStored('seat')||'';const rawCustom=localStorage.getItem(STORE.custom)||'';if(rawCustom&&!explicitDeck){try{state.customDeck=JSON.parse(rawCustom);state.customDeckName=localStorage.getItem(STORE.customName)||state.customDeck?.display_name||state.customDeck?.deck_name||'Imported Deck';state.formation=baseFormation(state.customDeck)}catch{persist('custom','');persist('customName','')}}state.deckKey=explicitDeck||(!state.customDeck?stored('deck'):'')||'';if(state.deckKey&&!optionKeys().includes(state.deckKey))state.deckKey='';if(!explicitDeck)restorePreparedDeck();else clearPreparedDeck()}catch{}persist('name',state.name);persistSession('role',state.role);window.GL_PVP_LOCAL_ROLE=state.role;installImageDecodeGuard();installActivityTracking();ensureLobby();renderLobby();window.addEventListener('resize',syncLobbyScale,{passive:true});connect(false)}
 
 window.GL_PVP_HOST={version:VERSION,buildId:BUILD_ID,getSnapshot:()=>state.snapshot,subscribe(fn){state.listeners.add(fn);return()=>state.listeners.delete(fn)},sendIntent,sendIntentBatch,startMatch,chooseCoin,chooseTurnOrder:order=>send('choose-turn-order',{order}),coinPresented,confirmCoin,matchClock,surrender,returnToLobby,identity,reconnect:()=>connect(true),getConnection:()=>({connected:state.connected,buildMismatch:state.fatalBuildMismatch,rttMs:Number.isFinite(Number(state.rttMs))?Number(state.rttMs):null,peers:[...state.peerConnections.entries()].map(([seat,v])=>({seat,...v}))})};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
