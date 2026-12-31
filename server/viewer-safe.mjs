@@ -484,6 +484,101 @@ export function hideDeckMetadata(st, prefix){
     }
   }
 }
+// The Battle Log uses committed, whitelisted facts rather than raw pushLog
+// diagnostics. All lines are generated from already-public action metadata,
+// resource counts and the same safe feedback records used for animation.
+function publicBattleLog(st,played,seat) {
+  const playerName=side=>side==='PLAYER'?`Player ${seat===2?2:1}`:side==='AI'?`Player ${seat===2?1:2}`:null;
+  const count=(v,max=1000)=>Number.isInteger(v)&&v>=0&&v<=max?v:null;
+  const plural=(n,unit)=>`${n} ${unit}${n===1?'':'s'}`;
+  const rows=[];
+  const add=(event,line,sub=0)=>{
+    if(!line)return;
+    rows.push({order:Math.max(0,Number(event?.public_log_order)||0),time:Math.max(0,Number(event?.timestamp)||0),idx:rows.length,sub,line:publicScalar(line,420)});
+  };
+  const fmtLane=(side,lane)=>playerName(side)&&publicLane(lane)?`${playerName(side)} ${lane[0]}${lane.slice(1).toLowerCase()}`:null;
+  const resources=(Array.isArray(st.pvpPublicResourceJournal)?st.pvpPublicResourceJournal:[]).slice(-160);
+  for(const row of resources){
+    if(!row||typeof row!=='object')continue;
+    const who=playerName(row.side),n=count(row.count);if(!who||n===null)continue;
+    if(row.kind==='DRAW'||row.kind==='OPENING')add(row,`${who} draws ${plural(n,'card')}${row.kind==='OPENING'?' (Opening Hand)':''}.`);
+    else if(row.kind==='REGEN'||row.kind==='GAIN'){
+      const shortage=count(row.shortage);if(shortage!==null)add(row,`${who} draws ${plural(n,'Mana Shard')} (${row.kind==='REGEN'?'Mana Regen':'Mana Gain'}${shortage?`; ${shortage} unavailable`:''}).`);
+    }else if(row.kind==='DEBT_PAID'){
+      const remaining=count(row.remaining);if(remaining!==null)add(row,`${who} pays ${n} Mana Debt; ${remaining} remaining.`);
+    }else if(row.kind==='BURN'||row.kind==='STEAL'){
+      const target=playerName(row.target_side),gain=count(row.gain),debt=count(row.debt),shortage=count(row.shortage);
+      if(!target||target===who||gain===null||debt===null||shortage===null)continue;
+      add(row,`${who} uses Mana ${row.kind==='STEAL'?'Steal':'Burn'}: ${target} returns ${plural(n,'Mana Shard')}${row.kind==='STEAL'?`; ${who} gains ${plural(gain,'Mana Shard')}${shortage?` (${shortage} unavailable)`:''}`:''}${debt?`; ${target} gains ${debt} Mana Debt`:''}.`);
+    }
+  }
+  // Use only safePlayedAction output (never raw result_lines/detail_lines).
+  // The raw journal is consulted solely for the ordering number on a matching ID.
+  const metadata=new Map(['PLAYER','AI'].flatMap(side=>(st.pvpActionEventsBySide?.[side]||[]).map(e=>[e.id,e])));
+  const allActions=[...(played.PLAYER||[]),...(played.AI||[])];
+  for(const side of ['PLAYER','AI']){
+    for(const e of (played[side]||[]).slice().reverse()){
+      const event=metadata.get(e.id)||e, who=playerName(side), target=fmtLane(e.target_side,e.target_lane),source=fmtLane(side,e.source_lane);
+      const title=publicScalar(e.title||'Card',120),label=e.label;
+      if(!who||!title)continue;
+      let action;
+      if(label==='TRIBUTE')action=`${who} tributes ${title}${target?' to '+target:''}${Number.isFinite(e.exp_gained)?` (+${e.exp_gained} EXP)`:''}.`;
+      else if(label==='RANK UP'){
+        const rank=(st.presentationEvents||[]).find(x=>x?.type==='RANK_UP_COMMITTED'&&x.side===side&&x.to_card_id===e.card_id&&publicLane(x.lane));
+        const n=count(rank?.rank,3);action=`${target||source||who} Hero ranks up${n?' to Rank '+n:''}.`;
+      } else if(label==='CAST')action=`${who}: ${title}${source?' ('+source+')':''}.`;
+      else if(label==='DEF')action=`${who} responds with ${title}${target?' for '+target:''}.`;
+      else if(label==='REACTION')action=`${who} reacts with ${title}.`;
+      else if(label==='ATK')action=`${source||who} attacks with ${title}${target?' → '+target:''}.`;
+      else if(label==='ABILITY'||label==='RACIAL'||label==='LEGACY')action=`${source||who} uses ${title}${target?' → '+target:''}.`;
+      else if(e.card_movement_only)action=`${who} discards ${title}.`;
+      else action=`${who} plays ${title}${target?' → '+target:''}.`;
+      if(/^(?:NEGATED|CANCELED|CANCELLED)$/i.test(e.resolution_state||'')||e.casting_stage==='CANCELED')action=action.replace(/\.$/,'')+' (canceled).';
+      add(event,action);
+      const responseMeta=allActions.filter(x=>x.response_to_event_id===e.id).map(x=>metadata.get(x.id)||x);
+      const lastResponse=responseMeta.sort((a,b)=>Number(b.public_log_order||0)-Number(a.public_log_order||0)||Number(b.timestamp||0)-Number(a.timestamp||0))[0];
+      const resolved={public_log_order:Number(event.public_log_resolved_order)||Math.max(Number(event.public_log_order||0),Number(lastResponse?.public_log_order||0))+.25,timestamp:Number(event.public_log_resolved_timestamp)||Math.max(Number(event.timestamp||0),Number(lastResponse?.timestamp||0))};
+      if(e.damage_by_hero?.length){for(const [i,d] of e.damage_by_hero.entries()){
+        const name=fmtLane(d.side,d.lane);const damage=count(d.summary?.actual_hp_damage,100000);
+        if(name&&damage!==null){const before=count(d.summary?.target_hp_before,100000),after=count(d.summary?.target_hp_after,100000);add(resolved,`${name} takes ${damage} damage${before!==null&&after!==null?` (HP ${before} → ${after})`:''}.`,i+1);}
+      }}else if(e.damage_summary&&target){const damage=count(e.damage_summary.actual_hp_damage,100000);if(damage!==null)add(resolved,`${target} takes ${damage} damage.`,1);}
+      for(const [i,h] of (e.healing_by_hero||[]).entries()){const name=fmtLane(h.side,h.lane),n=count(h.healed,100000);if(name&&n!==null&&n>0)add(resolved,`${name} heals ${n} HP.`,40+i);}
+      for(const [i,h] of (e.status_by_hero||[]).entries()){const name=fmtLane(h.side,h.lane);if(name&&h.before!==h.after)add(resolved,`${name}: ${h.status} ${h.before} → ${h.after} turns.`,60+i);}
+    }
+  }
+  // Racial Coin spend is committed/public even where no Card Played action
+  // exists. Do not forward a card drawn/revealed by the ability.
+  for(const e of st.presentationEvents||[]){
+    if(e?.type!=='RACIAL_TOKEN_USED'||!playerName(e.side)||count(e.token_cost,3)===null)continue;
+    const name=publicScalar(e.ability_name||'Racial Trait',80);add(e,`${playerName(e.side)} uses ${name} (${plural(e.token_cost,'Racial Coin')}).`);
+  }
+  // Position, Legacy and Revive events already feed public animations. HP
+  // and status ticks here cover effects outside a normal Card Played entry.
+  for(const e of st.pvpRc44FeedbackEvents||[]){
+    if(e?.await_cleanse)continue;
+    const f=safeFeedback(e?.feedback,0);if(!f)continue;
+    const who=fmtLane(f.side,f.lane);
+    if(f.kind==='swap'&&who)add(e,`${playerName(f.side)} swaps ${f.lane} ↔ ${f.to_lane}.`);
+    else if(f.kind==='legacy'&&who)add(e,`${who} Hero is defeated; Legacy enters the field.`);
+    else if(f.kind==='revive'&&who)add(e,`${who} Hero is revived.`);
+    else if(f.kind==='cleanse'&&who)add(e,`${who} is cleansed.`);
+    else if(f.kind==='status'&&who&&f.status){
+      if(f.hp_change==='damage'&&Number.isFinite(f.hp_before)&&Number.isFinite(f.hp_after)&&f.hp_before>f.hp_after)add(e,`${who} takes ${f.hp_before-f.hp_after} ${f.status} damage (HP ${f.hp_before} → ${f.hp_after}).`);
+      else if(f.status_before!==f.status_after&&Number.isInteger(f.status_after))add(e,`${who}: ${f.status} ${f.status_before??0} → ${f.status_after} turns.`);
+    }
+  }
+  // All new engine records have the same monotonic public ordering counter.
+  // Timestamp fallback preserves old/reconnecting match snapshots; no raw
+  // IDs, diagnostics or opponent card identities are sent to the browser.
+  const ordered=rows.sort((a,b)=>(a.order&&b.order?a.order-b.order:a.time-b.time)||a.sub-b.sub||a.idx-b.idx);
+  const lastStatus=new Map();
+  return ordered.filter(r=>{
+    if(!/^(?:Player [12] (?:Left|Center|Right)): (?:Poison|Burn|Bleed|Freeze|Stun) \d+ → \d+ turns\.$/.test(r.line))return true;
+    const previous=lastStatus.get(r.line);lastStatus.set(r.line,r);
+    return !previous||!(r.order&&previous.order&&r.order-previous.order<=6&&r.time-previous.time>=0&&r.time-previous.time<2000);
+  }).slice(-300).reverse().map(r=>r.line);
+}
+
 export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   if (!raw?.appState) throw new Error('No canonical board.');
   if (![1,2].includes(seat)) throw new Error('Invalid projection seat.');
@@ -533,6 +628,7 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   // Do not delete public played cards: that removed DEF/DODGE, broken clickable
   // details and opponent audio/VFX from authoritative PvP projections.
   const played=publicPlayedJournal(st);
+  st.log=publicBattleLog(st,played,seat);
   for(const key of ['lastActualDrawEvent','lastOpponentAction','lastPlayerAction',
     'drawPresentationPending','opponentPlayedEvents','playerPlayedEvents','aiPlayedEvents',
     'pvpActionEventsBySide','pvpBattleFeedbackEvents'])delete st[key];
@@ -553,28 +649,7 @@ export function viewerSafeBoard(raw, {revision, secret, seat} = {}) {
   delete st.pvpRc44FeedbackSeq;delete st.s0_intimidate_direct_attacks;
   if(!Number.isFinite(st.pvpRc44IncomingDamage))delete st.pvpRc44IncomingDamage;
   delete st.pvpAttackCycle;delete st.pvpAttackCycleSequence;delete st.pvpCompletedAttackCycle;delete st.pendingSaintPurifyQueue;
-  // Render only whitelisted numeric public facts, in the fixed seat naming.
-  // Never forward raw engine diagnostics, even to the acting recipient.
-  const playerName=side=>side==='PLAYER'?`Player ${seat===2?2:1}`:side==='AI'?`Player ${seat===2?1:2}`:null;
-  const count=(v,max=1000)=>Number.isInteger(v)&&v>=0&&v<=max?v:null;
-  const plural=(n,unit)=>`${n} ${unit}${n===1?'':'s'}`;
-  st.log=(Array.isArray(st.pvpPublicResourceJournal)?st.pvpPublicResourceJournal:[]).slice(-160).flatMap(row=>{
-    if(!row||typeof row!=='object')return [];
-    const who=playerName(row.side),n=count(row.count);if(!who||n===null)return [];
-    if(row.kind==='DRAW'||row.kind==='OPENING')return [`${who} draws ${plural(n,'card')}${row.kind==='OPENING'?' (Opening Hand)':''}.`];
-    if(row.kind==='REGEN'||row.kind==='GAIN'){
-      const shortage=count(row.shortage);if(shortage===null)return [];
-      return [`${who} draws ${plural(n,'Mana Shard')} (${row.kind==='REGEN'?'Mana Regen':'Mana Gain'}${shortage?`; ${shortage} unavailable`:''}).`];
-    }
-    if(row.kind==='DEBT_PAID'){const remaining=count(row.remaining);return remaining===null?[]:[`${who} pays ${n} Mana Debt; ${remaining} remaining.`];}
-    if(row.kind==='BURN'||row.kind==='STEAL'){
-      const target=playerName(row.target_side),gain=count(row.gain),debt=count(row.debt),shortage=count(row.shortage);
-      if(!target||target===who||gain===null||debt===null||shortage===null)return [];
-      return [`${who} uses Mana ${row.kind==='STEAL'?'Steal':'Burn'}: ${target} returns ${plural(n,'Mana Shard')}${row.kind==='STEAL'?`; ${who} gains ${plural(gain,'Mana Shard')}${shortage?` (${shortage} unavailable)`:''}`:''}${debt?`; ${target} gains ${debt} Mana Debt`:''}.`];
-    }
-    return [];
-  }).reverse();
-  delete st.pvpPublicResourceJournal;
+  delete st.pvpPublicResourceJournal;delete st.pvpPublicLogSequence;
   st.pvpPublicAttackContext=currentPublicAttackContext(st);
   st.pvpDeferredLegacyArtwork=deferredLegacyArtwork(st);
   const rawPending = st.pending;

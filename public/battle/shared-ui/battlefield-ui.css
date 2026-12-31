@@ -2415,16 +2415,16 @@ body:has(.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open,.gl-played-de
 /* RC41 F19 donor optional Swap modal in PvP; private network selections still server owned. */
 /* RC41 Part 7 F17: three choices in a modal, not floating Swap icons. */
 .gl-vsai-choice-overlay.gl-choice-swap .choice-panel{
-  width:min(530px,calc(100vw - 24px))!important;min-width:0!important;max-width:min(530px,96vw)!important;max-height:min(84vh,400px)!important;
+  width:min(530px,calc(100vw - 24px))!important;min-width:0!important;max-width:min(530px,96vw)!important;max-height:min(88%,590px)!important;
   transform:none!important;
 }
 .gl-vsai-choice-overlay.gl-choice-swap .choice-body{
-  overflow:visible!important;max-height:none!important;padding:18px 16px 20px!important;
+  overflow-y:auto!important;overflow-x:hidden!important;min-height:0!important;max-height:none!important;padding:14px 16px 18px!important;
 }
 .gl-vsai-choice-overlay.gl-choice-swap .choice-foot{display:none!important;}
 .gl-vsai-choice-overlay.gl-choice-swap .gl-swap-choice-actions{
-  display:grid!important;grid-template-columns:1fr 0.7fr 1fr!important;align-items:stretch!important;
-  gap:9px!important;margin-top:16px!important;
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch!important;
+  gap:11px!important;margin-top:12px!important;
 }
 .gl-vsai-choice-overlay.gl-choice-swap .gl-swap-choice-button{
   min-width:0!important;min-height:42px!important;padding:8px 7px!important;
@@ -2445,7 +2445,7 @@ html.gl-pvp-mobile-gameplay .gl-vsai-choice-overlay.gl-choice-swap .choice-panel
 }
 
 html.gl-pvp-mobile-gameplay .gl-vsai-choice-overlay.gl-choice-swap .choice-panel{
-  max-height:min(80%,400px)!important;
+  max-height:min(88%,590px)!important;
 }
 html.gl-pvp-mobile-gameplay .gl-vsai-choice-overlay.gl-choice-swap .choice-body{
   display:block!important;max-height:none!important;
@@ -2555,3 +2555,29 @@ body>.gl-response-route-guide{z-index:11851;box-sizing:border-box;}
 body>#glRc36ConditionalAttack{position:fixed;top:11%;left:50%;}
 html.gl-pvp-mobile-gameplay body>#glRc36ConditionalAttack{left:calc(var(--gl-stage-logical-w,1600px)*.5);top:calc(var(--gl-stage-logical-h,747px)*.11);}
 html.gl-pvp-mobile-gameplay body>.gl-feedback{left:calc(var(--gl-stage-logical-w,1600px)*.5);}
+
+/* Optional Swap: exactly the direct-action card row, in the real portal
+ * coordinate system. Keep card choices accessible on short viewports. */
+html:root .gl-vsai-choice-overlay.gl-choice-swap .choice-panel{
+  max-height:min(88%,590px)!important;box-sizing:border-box!important;
+}
+html:root.gl-adaptive-stage.gl-pvp-mobile-gameplay .gl-vsai-choice-overlay.gl-choice-swap .choice-panel{
+  max-height:min(calc(var(--gl-stage-logical-h,747px) - 36px),590px)!important;
+}
+html:root.gl-adaptive-stage.gl-pvp-mobile-gameplay.gl-stage-portrait .gl-vsai-choice-overlay.gl-choice-swap .choice-panel{
+  max-height:min(calc(var(--gl-stage-logical-h,747px) - 36px),590px)!important;
+}
+html:root .gl-vsai-choice-overlay.gl-choice-swap .choice-body{
+  min-height:0!important;flex:1 1 auto!important;overflow-y:auto!important;overflow-x:hidden!important;
+}
+.hero-lane.gl-swap-moving,.hero-lane.gl-swap-moving *{pointer-events:none!important}
+.hero-lane.gl-swap-moving img.heroImg{opacity:0!important}
+.gl-swap-face{z-index:11848!important;object-fit:contain!important;border-radius:5%!important}
+
+/* Bard/Maestro selection feedback mirrors VS AI; eligible cards retain
+ * their existing soft glow and selected cards remove it. */
+.gl-center-mode-bard .gl-bard-note-caption{
+  position:absolute;z-index:5;bottom:3px;left:4px;right:4px;pointer-events:none;
+  padding:2px 3px;border-radius:4px;background:rgba(5,12,20,.88);
+  color:#edf4fb;font-weight:800;font-size:10px;line-height:1.2;text-align:center;
+}

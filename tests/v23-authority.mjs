@@ -12,7 +12,7 @@ const injected = source
   .replace("import {PvpCombatPresentationLedger} from './combat-presentation.mjs';", `import {PvpCombatPresentationLedger} from '${pathToFileURL(resolve('server/combat-presentation.mjs')).href}';`)
   .replace("import {PvpDiscardPresentationLedger} from './discard-presentation.mjs';", `import {PvpDiscardPresentationLedger} from '${pathToFileURL(resolve('server/discard-presentation.mjs')).href}';`)
   .replace("import {isCompletedOpponentManaContinuation} from './commit-semantics.mjs';", `import {isCompletedOpponentManaContinuation} from '${pathToFileURL(resolve('server/commit-semantics.mjs')).href}';`)
-  .replace(anchor, `  injectTestFixture(s){this.#canonical=structuredClone(s);this.#bridgeSeat=null;this.#bridgeRevision=-1;}\n${anchor}`);
+  .replace(anchor, `  injectTestFixture(s){this.#canonical=structuredClone(s);this.#bridgeSeat=null;this.#bridgeRevision=-1;}\n  testPaymentPreview(seat,draft){this.#restore(seat);return structuredClone(this.#context.GL_GAME_ENGINE.getPvpCalculatedPaymentPresentation(draft));}\n${anchor}`);
 const {Season0HeadlessAuthority:Authority} = await import('data:text/javascript;charset=utf-8,'+encodeURIComponent(injected));
 const root=join(process.cwd(),'public/battle');
 const startingKeys={1:'s0_starter_03_red_white',2:'s0_starter_01_blue_red'};
@@ -192,4 +192,105 @@ for(const seat of [1,2])for(const magic of [false,true])for(const partial of [fa
   assert.equal(fx[0].hp_before,100);assert.equal(fx[0].hp_after,expectedHP);
  }
  console.log('PASS Holy Barrier '+(magic?'Magical':'Physical')+' '+(partial?'partial':'full')+' '+(ally?'ally':'self')+' public VFX both viewers attacker seat',seat);
+}
+
+// Lucien v2.3 approved January balance update. Drive the same public intent
+// path and exact-Mana payment contract as the PvP client for both seats.
+for(const seat of [1,2])for(const spec of [
+ {id:'S0-MAG-023',rank:3,infusion:true,surge:true,burn:7,damage:80},
+ {id:'S0-MAG-023',rank:2,infusion:true,surge:true,burn:4,damage:80},
+ {id:'S0-MAG-024',rank:3,infusion:true,surge:false,burn:6,area:true},
+ {id:'S0-MAG-020',rank:3,infusion:true,surge:true,burn:3,casting:true,damage:90},
+ {id:'S0-MAG-020',rank:2,infusion:true,surge:true,burn:2,casting:true,damage:90},
+ {id:'S0-THF-021',rank:3,infusion:true,surge:true,burn:3,damage:80,converted:true},
+ {id:'S0-MAG-023',rank:3,infusion:true,surge:true,burn:0,damage:80,dodge:true,previewBurn:7},
+ {id:'S0-MAG-023',rank:3,infusion:true,surge:true,burn:7,damage:80,debt:true},
+ {id:'S0-MAG-021',rank:3,infusion:true,surge:true,burn:3,damage:70,steal:true},
+]){
+ const a=new Authority(root);a.start({player1DeckKey:startingKeys[1],player2DeckKey:startingKeys[2]});a.completeOpening(seat,'HEADS');
+ const raw=a._canonicalForServerOnly(),s=raw.appState,side=seat===1?'PLAYER':'AI',prefix=seat===1?'player':'ai',other=seat===1?'ai':'player',enemy=seat===1?'AI':'PLAYER';
+ s.turn=side;s.phase='Battle';s.round=4;s.pending=null;s.responseWindow=null;s.gameOver=false;s.pvpTurnReady=true;
+ for(const key of [prefix,other])for(const lane of ['LEFT','CENTER','RIGHT']){
+  Object.assign(s[key+'Heroes'][lane],{card_id:key===prefix&&lane==='CENTER'?(spec.rank===2?'S0-THF-H008':'S0-THF-H009'):'S0-WAR-H001',hp:200,maxHp:200,exhausted:false,statuses:[],attachments:[null,null],class_ability_used_turn:null});
+ }
+ s[prefix+'Hand']=[spec.id];s[other+'Hand']=spec.dodge?['S0-THF-003']:[];s.racial=s.aiRacial=0;s.manaRegen=s.aiManaRegen=3;s.manaDebt=s.aiManaDebt=0;
+ if(spec.dodge)s[other+'Heroes'].CENTER.card_id='S0-THF-H001';
+ if(spec.debt)s[seat===1?'aiManaDebt':'manaDebt']=1;
+ s[prefix+'ManaPoolCards']=Array.from({length:12},(_,i)=>({uid:prefix+'-lucien-'+i,kind:'MANA',class_name:'',owner_side:side}));
+ const defenderStart=spec.debt?2:spec.steal?1:10;
+ s[other+'ManaPoolCards']=Array.from({length:defenderStart},(_,i)=>({uid:other+'-lucien-'+i,kind:'CLASS',class_name:i%2?'Mage':'Thief',owner_side:enemy}));
+ s[seat===1?'mana':'aiMana']=12;s[seat===1?'aiMana':'mana']=defenderStart;s.activeAttachments=[];s.pendingCastings=[];
+ if(spec.infusion){s[prefix+'Heroes'].CENTER.attachments[0]='S0-MAG-022';s.activeAttachments.push({side,lane:'CENTER',slot:0,card_id:'S0-MAG-022',attachment_id:'QA-LUCIEN',tick_phase:'END_PHASE',remaining_count:1,counter_mode:'countdown',role:'ongoing',created_phase:'Deploy',created_turn:side,created_round:4});}
+ a.injectTestFixture(raw);
+ const view=(i)=>{const b=viewerSafeBoard(a._viewForMaskingOnly(i),{seat:i,revision:a.revision,secret:Buffer.alloc(32)});assertViewerSafeBoard(b);return b.appState};
+ a.applyIntent(seat,'beginPlayFromHand',[0]);a.applyIntent(seat,'chooseHeroFromBoard',['PLAYER','CENTER']);
+ if(!spec.area)a.applyIntent(seat,'chooseHeroFromBoard',['AI','CENTER']);
+ let payer=view(seat);assert.equal(payer.pending?.type,'mana_shard_payment_choice',JSON.stringify(payer.pending));
+ const uids=s[prefix+'ManaPoolCards'].slice(0,payer.pending.cost).map(x=>x.uid),surgeUid=spec.surge?s[prefix+'ManaPoolCards'][payer.pending.cost].uid:null;
+ const prepay=a.testPaymentPreview(seat,{selected_shard_uids:uids,use_magical_surge:spec.surge,selected_surge_mana_uid:surgeUid});
+ const prepayExpect=spec.previewBurn??spec.burn;
+ assert(spec.casting?prepay===null:prepay&&prepay.effect.includes('MANA BURN '+prepayExpect),'Outgoing payment preview '+JSON.stringify(prepay));
+ if(spec.steal){assert(prepay.effect.includes('MANA STEAL 2')&&prepay.effect.includes('MANA BURN 3'));assert(prepay.effect.includes('Mana Debt +1')&&prepay.effect.includes('Mana Debt +2'),'Combined distinct resource effects must not double-count debt');}
+ if(spec.area){assert(prepay.effect.includes('all 3 hits connect')&&prepay.effect.includes('2 per hit'),'Outgoing area conditional total and per-hit amount');assert.throws(()=>a.applyIntent(seat,'commitExactManaPaymentChoice',[uids,true,s[prefix+'ManaPoolCards'][payer.pending.cost].uid]));}
+
+ a.applyIntent(seat,'commitExactManaPaymentChoice',[uids,spec.surge,surgeUid]);
+ const remaining=12-uids.length-Number(spec.surge);
+ assert.equal(a._canonicalForServerOnly().appState[prefix+'ManaPoolCards'].length,remaining,'Paid card+optional surcharge exactly once');
+ if(spec.casting){
+  let castRaw=a._canonicalForServerOnly(),pc=castRaw.appState.pendingCastings[0];assert(pc);assert.equal(pc.magical_surge_bonus,20);assert.equal(pc.v23_surge_burn,spec.rank===2?0:1);
+  pc.counters=1;pc.forced_release=true;castRaw.appState.round=5;
+  // Casting is paid in the declaration turn; the release is a later legal action.
+  a.injectTestFixture(castRaw);const release=view(seat).pvpLocalRuneforgedReleaseActions.find(x=>x.card_id===spec.id);assert(release,'Casting release action missing');
+  a.applyIntent(seat,'commitRuneforgedRelease',[release.lane,release.slot,release.token,release.time]);
+  assert.equal(a._canonicalForServerOnly().appState[prefix+'ManaPoolCards'].length,remaining,'Do not charge at release');
+ }
+ const defender=3-seat,presentations=[];
+ for(let i=0;i<(spec.area?3:1);i++){
+  let d=view(defender),rw=d.responseWindow,info=d.pvpResponsePresentation;assert(rw&&info,'Authorized response presentation missing '+JSON.stringify({rw,info}));
+  assert.equal((info.effect.match(/MANA BURN/g)||[]).length,1,'One on-hit Burn presentation');
+  const expect=spec.area?2*(i+1):(spec.previewBurn??spec.burn);assert(info.effect.includes('MANA BURN '+expect),'Preview '+JSON.stringify(info)+' expected '+expect);
+  if(spec.steal){assert(info.effect.includes('MANA STEAL 2')&&info.effect.includes('Mana Debt +1')&&info.effect.includes('Mana Debt +2'),'Split Steal/Burn preview with remaining debt cap '+JSON.stringify(info));}
+  if(spec.damage!=null)assert.equal(rw.damage,spec.damage);
+  if(spec.converted)assert.equal(rw.damage_type,'Magical');
+  assert(!view(seat).pvpResponsePresentation,'No wrong-seat response presentation');
+  presentations.push(info.effect);
+  if(spec.dodge){const idx=rw.options.findIndex(x=>x.card_id==='S0-THF-003');assert(idx>=0);a.applyIntent(defender,'responseSelectNoStuck',[idx]);a.applyIntent(defender,'confirmSelectedResponse',[]);if(view(defender).pending?.type==='response_payment_choice')a.applyIntent(defender,'commitResponsePaymentChoice',[]);}
+  else a.applyIntent(defender,'responsePassNoStuck',[]);
+ }
+ if(spec.dodge||spec.debt||spec.steal){
+  const end=a._canonicalForServerOnly().appState;
+  const loss=end.presentationEvents.filter(e=>e.type==='MANA_LOSS_COMMITTED'&&e.loss_kind==='OPPONENT_REMOVE'&&e.effect_card_id===spec.id);
+  assert(!end.pending&&!end.responseWindow);
+  if(spec.dodge){assert.equal(loss.length,0);assert.equal(end[other+'Heroes'].CENTER.hp,200);assert.equal(end[other+'ManaPoolCards'].length,8,'Only pay Dodge cost (matching Color Shard pays 2 Mana)');
+   const atk=end.pvpActionEventsBySide[side].find(e=>e.card_id===spec.id),def=end.pvpActionEventsBySide[enemy].find(e=>e.card_id==='S0-THF-003');
+   assert(atk.public_log_resolved_order>def.public_log_order&&def.public_log_order>atk.public_log_order,'Attack result stamped after actual Defense');
+  }
+  else if(spec.steal){assert.equal(loss.length,2,'Steal and Burn are distinct');assert.deepEqual(loss.map(e=>[e.removed_count,e.mana_debt_added]),[[1,1],[0,2]]);assert.equal(end[other+'ManaPoolCards'].length,0);assert.equal(end[seat===1?'aiManaDebt':'manaDebt'],3);assert.equal(end[prefix+'ManaPoolCards'].length,remaining+2,'Gain 2 actual Mana Shards');}
+  else{assert.equal(loss.length,1);assert.equal(loss[0].removed_count,2);assert.equal(loss[0].mana_debt_added,2);assert.equal(end[other+'ManaPoolCards'].length,0);assert.equal(end[seat===1?'aiManaDebt':'manaDebt'],3);}
+  console.log('PASS Lucien',spec.dodge?'Dodge prevents Burn':spec.steal?'Distinct Steal/Burn and shared debt cap':'Mana Debt capped to Regen','seat',seat);continue;
+ }
+ const pending=view(defender).pending;assert.equal(pending?.type,'opponent_mana_selection','Combined Mana selection required');
+ assert.equal(pending.required_count,spec.burn);
+ const beforeChoice=a._canonicalForServerOnly().appState;
+ assert.equal(beforeChoice[other+'ManaPoolCards'].length,10,'No physical loss before owner commits choice');
+ assert.throws(()=>a.applyIntent(seat,'commitExactOpponentManaSelectionIndices',[Array.from({length:spec.burn},(_,i)=>i)]));
+ assert(view(seat).pending.private_masked);
+ a.applyIntent(defender,'commitExactOpponentManaSelectionIndices',[Array.from({length:spec.burn},(_,i)=>i)]);
+ const after=a._canonicalForServerOnly().appState;
+ assert.equal(after[other+'ManaPoolCards'].length,10-spec.burn,'Exact combined removal');
+ assert.equal(after[prefix+'ManaPoolCards'].length,remaining,'No extra cost on resolve');
+ assert(!after.pending&&!after.responseWindow,'No second choice or defense');
+ const losses=after.presentationEvents.filter(e=>e.type==='MANA_LOSS_COMMITTED'&&e.loss_kind==='OPPONENT_REMOVE'&&e.effect_card_id===spec.id);
+ assert.equal(losses.length,1,'One committed physical loss event');assert.equal(losses[0].removed_count,spec.burn);
+ if(spec.id==='S0-MAG-023'&&spec.rank===3&&spec.burn===7){
+  const log1=view(1).log,log2=view(2).log;
+  assert.deepEqual(log1,log2,'Both seats see same fixed Player names and public center-lane history');
+  const attacker='Player '+seat,defenderName='Player '+(3-seat);
+  assert(log1.some(x=>x.includes(attacker+' Center')&&x.includes('Aether Slash')),'Public Attack action absent');
+  assert(log1.some(x=>x.includes(defenderName+' Center')&&x.includes('takes 80 damage')),'Public damage line absent '+JSON.stringify(log1));
+  assert(log1.some(x=>x.includes(attacker+' uses Mana Burn')&&x.includes(defenderName+' returns 7 Mana Shards')),'Public actual Mana Burn total absent');
+  assert(!JSON.stringify(log1).includes('-lucien-'),'No private shard UID in Battle Log');
+ }
+
+ console.log('PASS Lucien',spec.id,'rank',spec.rank,'Burn',spec.burn,'seat',seat,'presentation:',presentations.join(' | '));
 }
