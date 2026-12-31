@@ -15,7 +15,7 @@ export function attachWebSocket(server, onClient, {path='/ws', verifyClient,maxB
     const accept=createHash('sha1').update(key+ACCEPT).digest('base64');
     socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n'+protocol+'\r\n');
     let buffer=Buffer.from(head), closed=false;
-    const listeners={message:[],close:[]};
+    const listeners={message:[],close:[],pong:[]};
     function frame(data, opcode=1) {
       if(closed||socket.destroyed)return false;
       const payload=opcode===1?Buffer.from(typeof data==='string'?data:JSON.stringify(data),'utf8'):Buffer.from(data);
@@ -25,7 +25,7 @@ export function attachWebSocket(server, onClient, {path='/ws', verifyClient,maxB
       else{header=Buffer.alloc(10);header[0]=0x80|opcode;header[1]=127;header.writeBigUInt64BE(BigInt(payload.length),2);}
       return socket.write(Buffer.concat([header,payload]));
     }
-    const client={send:payload=>frame(payload),get bufferedAmount(){return socket.writableLength},close:(code=1000,reason='')=>{if(closed)return;const r=Buffer.from(reason).subarray(0,120),b=Buffer.alloc(2+r.length);b.writeUInt16BE(code);r.copy(b,2);frame(b,8);socket.end();},on:(kind,fn)=>{if(listeners[kind])listeners[kind].push(fn)},remoteAddress:socket.remoteAddress};
+    const client={send:payload=>frame(payload),ping:payload=>frame(payload,9),terminate:()=>socket.destroy(),get bufferedAmount(){return socket.writableLength},close:(code=1000,reason='')=>{if(closed)return;const r=Buffer.from(reason).subarray(0,120),b=Buffer.alloc(2+r.length);b.writeUInt16BE(code);r.copy(b,2);frame(b,8);socket.end();},on:(kind,fn)=>{if(listeners[kind])listeners[kind].push(fn)},remoteAddress:socket.remoteAddress};
     function shutdown(){if(closed)return;closed=true;for(const fn of listeners.close)try{fn()}catch{}}
     function fail(code=1002){client.close(code);socket.destroy();}
     function consume(){
@@ -45,7 +45,7 @@ export function attachWebSocket(server, onClient, {path='/ws', verifyClient,maxB
         buffer=buffer.subarray(header+4+len);
         if(opcode===8){client.close();shutdown();return;}
         if(opcode===9){frame(payload,10);continue;}
-        if(opcode===10)continue;
+        if(opcode===10){for(const fn of listeners.pong)try{fn(payload)}catch{}continue;}
         if(opcode!==1){fail(1003);return;}
         try{const text=new TextDecoder('utf-8',{fatal:true}).decode(payload);for(const fn of listeners.message)fn(text);}catch{client.close(1007,'Invalid UTF-8 text');return;}
       }

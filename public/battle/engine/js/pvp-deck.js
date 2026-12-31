@@ -37,17 +37,17 @@
    check(doc.is_valid!==false,'Deck is marked invalid.');
    check(doc.main_deck_count==null||doc.main_deck_count===50,'Invalid Main Deck count.');
    const tag=String(doc.source_authority||'');
-   const authority=tag.match(/(?:Artwork|Cards?|MainDeck)[- _]*v?(2\.[012])\b/i);
+   const authority=tag.match(/(?:Artwork|Cards?|MainDeck)[- _]*v?(2\.[0123])\b/i);
    if(authority)hints.push(authority[1]==='2.0'?'old':'current');
    if(/^R3\.\d+-MainDeck/i.test(tag))hints.push('old');
    for(const val of [doc.cards_version,doc.card_version,doc.card_set_version,doc.artwork_version]){
     if(/^v?2\.0(?:\.\d+)?$/i.test(val))hints.push('old');
-    if(/^v?2\.[12](?:\.\d+)?$/i.test(val))hints.push('current');
+    if(/^v?2\.[123](?:\.\d+)?$/i.test(val))hints.push('current');
    }
    const builder=String(doc.builder_version||'').trim().match(/^v?(\d+)\.(\d+)(?:\.\d+)?$/i);
    if(builder){
     if(+builder[1]===1)hints.push(+builder[2]<=73?'old':'current');
-    if(+builder[1]===2&&+builder[2]<=2)hints.push('current');
+    if(+builder[1]===2&&+builder[2]<=3)hints.push('current');
    }
   }
   check(new Set(hints).size<=1,'Conflicting deck versions.');return hints[0]||null;
@@ -124,10 +124,10 @@
    });
   });
   consistent(shards,'Mana Deck',byId);
-  const count=consistent(values('racial_tokens'),'Racial Token count');
-  check(count===undefined||count===3,'A deck starts with three Racial Tokens.');
-  const races=consistent(values('racial_token_races'),'Racial Token races');
-  check(races===undefined||(Array.isArray(races)&&races.length===3),'Invalid Racial Token races.');
+  const count=consistent([...values('racial_coins'),...values('racial_tokens')],'Racial Coin count');
+  check(count===undefined||count===3,'A deck starts with three Racial Coins.');
+  const races=consistent([...values('racial_coin_races'),...values('racial_token_races')],'Racial Coin races');
+  check(races===undefined||(Array.isArray(races)&&races.length===3),'Invalid Racial Coin races.');
  }
  function prepare(data,state,origin='file',choice=null){
   check(record(data)&&(!own(data,'deck')||record(data.deck)),'Invalid deck JSON.');
@@ -139,7 +139,7 @@
     for(const key of ['mode','format','game_mode','gameMode','match_format','deck_format']){
      if(doc[key]){
       const format=String(doc[key]).trim();
-      const approvedExport=key==='format'&&doc.schema_version==='GL-DECK-1.0'&&format==='Grandis Legacy Season 0 / Rulebook S0 v2.2 / exactly 50-card Main Deck';
+      const approvedExport=key==='format'&&doc.schema_version==='GL-DECK-1.0'&&/^Grandis Legacy Season 0 \/ Rulebook S0 v2\.[23] \/ exactly 50-card Main Deck$/.test(format);
       check(approvedExport||/^3\s*(?:vs?\.?|x|×)\s*3$/i.test(format),'Only 3v3 decks are supported.');
      }
     }
@@ -212,7 +212,7 @@
    }
    check(!missing.size,'Removed or unavailable cards:\n'+[...missing].join('\n'));
    const draft=prepare(data,state,'file');
-   check(!draft.needsVersion,'Card IDs are ambiguous. Check the source version in Deck Builder v2.2.');
+   check(!draft.needsVersion,'Card IDs are ambiguous. Check the source version in Deck Builder v2.3.');
    check(!draft.removed.length,'Removed cards: '+draft.removed.map(r=>r.name+' ('+r.id+')').join(', '));
    const mana=consistent(manas,'Mana Deck',rows=>byId(rows.map(r=>[r.kind+':'+(r.class_name||''),r.quantity])));
    if(mana)checkResources([{shard_deck:mana}]);
@@ -222,10 +222,10 @@
    for(const other of expanded)check(JSON.stringify(other.slice().sort())===JSON.stringify(ids),'Conflicting expanded Hero packages.');
    const default_formation=Object.fromEntries(lanes.map((l,i)=>[l,draft.slots[i].progressionId]));
    const racial_token_races=draft.slots.map(slot=>CARD_BY_ID[slot.progressionId].identity.race);
-   const clean={main_deck,legacy_packages,default_formation,racial_tokens:3,racial_token_races};
+   const clean={main_deck,legacy_packages,default_formation,racial_coins:3,racial_coin_races:racial_token_races,racial_tokens:3,racial_token_races};
    if(mana)clean.shard_deck=mana.map(r=>r.kind==='CLASS'?{kind:r.kind,class_name:r.class_name,quantity:r.quantity}:{kind:r.kind,quantity:r.quantity});
    const name=draft.name.replace(/[<>\x00-\x1f\x7f]/g,'').replace(/\s+/g,' ').trim().slice(0,100)||'Imported Deck';
-   return Object.assign(clean,{deck_name:name,name,season:'S0',format:'3v3',builder_version:'2.2',source_authority:'Season 0 Cards v2.2',rulebook:'S0 v2.2'});
+   return Object.assign(clean,{deck_name:name,name,season:'S0',format:'3v3',builder_version:'2.3',source_authority:'Season 0 Cards v2.3',rulebook:'S0 v2.3'});
  };
   })();
 

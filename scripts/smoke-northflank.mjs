@@ -9,11 +9,16 @@
  */
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import WebSocket from 'ws';
 const DEFAULT='https://p01--grandis-legacy-s0-pvp--2kwws8nzlcc2.code.run';
 const BACKEND=String(process.env.GL_PVP_BACKEND_URL||DEFAULT).replace(/\/+$/,'');
 const WEBSITE_ORIGIN=String(process.env.GL_PVP_WEBSITE_ORIGIN||'https://grandislegacytcg.web.id');
-const BUILD_ID='gl-s0-pvp-v2.2-20261227';
+const ctx={window:{}};
+vm.runInNewContext(readFileSync(new URL('../public/build-meta.js',import.meta.url),'utf8'),ctx);
+const BUILD_ID=ctx.window.GL_PVP_BUILD_META?.buildId;
+assert.ok(typeof BUILD_ID==='string'&&BUILD_ID.startsWith('gl-s0-pvp-'),'Missing paired frontend build ID');
 const base=new URL(BACKEND);
 assert.ok(base.protocol==='https:' || (base.protocol==='http:' && /^(localhost|127\.0\.0\.1)$/.test(base.hostname)),
   'Production health must use HTTPS; plain HTTP is allowed only on localhost for Docker CI.');

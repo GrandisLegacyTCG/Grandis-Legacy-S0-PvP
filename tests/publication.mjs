@@ -32,5 +32,5 @@ for(const f of ['server.js','server/headless-rc32.mjs','public/index.html','publ
  'tests/mana.mjs','tests/network.mjs','tests/gameplay.mjs','tests/assets.mjs','tests/publication.mjs']){
  assert.ok(existsSync(join(ROOT,f)) && statSync(join(ROOT,f)).isFile(),'Protected runtime/test missing '+f);
 }
-assert.deepEqual(list(join(ROOT,'tests')).sort(),['assets','gameplay','mana','network','publication'].map(n=>'tests/'+n+'.mjs'),'Public test allowlist exceeded');
+assert.deepEqual(list(join(ROOT,'tests')).sort(),['assets','gameplay','mana','network','publication','v23-authority'].map(n=>'tests/'+n+'.mjs'),'Public test allowlist exceeded');
 console.log('PASS publication hygiene: network rules retained, private notes/screenshots/logs absent; '+served.length+' public files scanned');

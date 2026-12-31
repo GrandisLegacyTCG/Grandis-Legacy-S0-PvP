@@ -489,10 +489,14 @@ function openPvpRuneforgedRelease(button,lane,slot){
   hideBattlefieldHoverPreview();hideSidebarHoverPreview();hideModalHoverPreview();closeHeroActionTip();closeMobileStatusTip();
   if(info.mandatory){intent('commitRuneforgedRelease',[lane,slot,info.token,info.time]);return;}
   phoneAbilityConfirmation={button,lane,releaseInfo:info,ws:n.ws,context:phoneAbilityContext(s,lane)};
-  phoneAbilityOverlay.querySelector('h2').textContent='RELEASE RUNEFORGED BURST?';
-  phoneAbilityOverlay.querySelector('.gl-phone-ability-kind').textContent='Casting Time '+info.time;
-  const image=phoneAbilityOverlay.querySelector('img');setPvpNoticeArtwork(image,info.card_id);image.alt='Runeforged Burst';
-  phoneAbilityOverlay.querySelector('.gl-phone-ability-description').textContent=info.base+' x '+info.time+(info.modifier?' '+(info.modifier>0?'+ ':'- ')+Math.abs(info.modifier):'')+' = '+info.damage+' Magical Damage (before Response).';
+  const name=cv(info.card_id)?.name||info.card_id,unit=info.unit||'turn';
+  const multiplier=info.card_id==='S0-MAG-027'?Number(info.time):1;
+  const modifier=Number(info.damage)-Number(info.base)*multiplier;
+  const printed=rawCardDef(info.card_id),damageType=info.damage_type||(/Physical/i.test(String(printed?.classification||printed?.action_category||''))?'Physical':'Magical');
+  phoneAbilityOverlay.querySelector('h2').textContent='RELEASE '+name.toUpperCase()+'?';
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-kind').textContent=info.time+' '+unit+(info.time===1?'':'s');
+  const image=phoneAbilityOverlay.querySelector('img');setPvpNoticeArtwork(image,info.card_id);image.alt=name;
+  phoneAbilityOverlay.querySelector('.gl-phone-ability-description').textContent=(multiplier!==1?info.base+' × '+multiplier:String(info.base))+(modifier?' '+(modifier>0?'+ ':'− ')+Math.abs(modifier):'')+' = '+info.damage+' '+damageType+' Damage (before Response).';
   phoneAbilityOverlay.querySelector('.gl-phone-ability-question').textContent='Release now?';
   phoneAbilityOverlay.classList.add('open');phoneAbilityOverlay.querySelector('.gl-phone-ability-no').focus({preventScroll:true});
 }
@@ -1174,14 +1178,10 @@ function syncPlayerNameBox(){syncBattlefieldIdentity();}
 let phaseActionWidthMobile=null;
 function lockPrimaryActionWidth(){
   if(!primary)return;
-  const label=primary.textContent,cls=primary.className;
-  primary.textContent='REPOSITION';primary.className='phase-action';primary.style.width='';
-  const mobile=pvpLandscapeStage();
-  // The mobile body is rotated/scaled; use the untransformed layout width.
-  const w=mobile?primary.offsetWidth:Math.ceil(uiLayoutRect(primary).width/currentUiScale());
-  if(w>0){primary.style.width=w+'px';phaseActionWidthMobile=mobile;}
-  primary.textContent=label;primary.className=cls;
+  primary.style.removeProperty('width');
+  phaseActionWidthMobile=pvpLandscapeStage();
 }
+
 function negativeStatusName(name){return ['Bleed','Burn','Freeze','Poison','Stun'].some(x=>x.toLowerCase()===String(name||'').toLowerCase())}
 
 function zoneEl(side,type){
@@ -1873,7 +1873,7 @@ function showCommittedRacialBanner(evt){
   if(!evt||evt.type!=='RACIAL_TOKEN_USED'||Number(evt.token_cost||0)<=0)return;
   const by=evt.side==='PLAYER'?'You':(evt.side==='AI'?'AI':'Opponent'),
         ability=String(evt.ability_name||'Racial Trait'),count=Number(evt.token_cost);
-  queuePresentationNotice('racial','RACIAL TRAIT!',by+' used '+ability+' · '+count+' Racial Token'+(count===1?'':'s')+' spent.',pvpNoticeMs(2000));
+  queuePresentationNotice('racial','RACIAL TRAIT!',by+' used '+ability+' · '+count+' Racial Coin'+(count===1?'':'s')+' spent.',pvpNoticeMs(2000));
 }
 function showNewCounterEvents(s){
   (s?.presentationEvents||[]).forEach(evt=>{
@@ -2190,42 +2190,11 @@ function presentPvpCommittedCardPlay(evt){
   }
   // Active Card and Card Played already show the committed opponent action.
   // Do not queue a duplicate OPPONENT PLAYED overlay.
-  // Actual Heal sound/VFX is triggered by the committed healing result, not
-  // prematurely when a potion/Support card is merely declared.
-  if(label==='DEF'){
-    // Defense is also an animated played card, not just a sidebar entry.
-    // The public source lane is the Defense Hero, not the attacking Hero.
-    const defended=heroCardEl(side,evt.source_lane),box=uiRect(defended);
-    let layer=document.getElementById('glBattleFeedbackLayer');
-    if(box&&box.width>0&&box.height>0){
-      if(!layer){layer=document.createElement('div');layer.id='glBattleFeedbackLayer';
-        layer.className='gl-battle-feedback-layer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer);}
-      const clip=document.createElement('div');clip.className='gl-battle-vfx-clip';
-      clip.style.left=box.left+'px';clip.style.top=box.top+'px';
-      clip.style.width=box.width+'px';clip.style.height=box.height+'px';
-      const heroId=String(evt.source_hero_card_id||heroImageId(sideHeroes(st(),side)?.[evt.source_lane])||'');
-      const magic=/^S0-(MAG|CLE)-/.test(heroId);
-      const img=document.createElement('img');img.src=magic?'/engine/assets/battle/M.Defense.webp':'/engine/assets/battle/P.Defense.webp';
-      img.className='gl-battle-vfx '+(magic?'gl-battle-mdef':'gl-battle-pdef');img.draggable=false;
-      img.style.left='10%';img.style.top='10%';img.style.width='80%';img.style.height='80%';
-      clip.appendChild(img);layer.appendChild(clip);setTimeout(()=>clip.remove(),1000);
-    }
-    const outcome=(evt.result_lines||[]).join(' ');
-    const kind=String(evt.response_kind||'').toLowerCase();
-    const dodged=kind==='dodge'||kind==='second_chance'||/\bdodg(?:e|es|ed|ing)\b/i.test(outcome);
-    if(dodged){
-      const defendedLane=uiLaneElement(side,evt.source_lane);
-      if(defendedLane){defendedLane.classList.remove('gl-battle-dodge-card');void defendedLane.offsetWidth;
-        defendedLane.classList.add('gl-battle-dodge-card');setTimeout(()=>defendedLane.classList.remove('gl-battle-dodge-card'),730);}
-      playPvpBattleSound('Dodge.mp3',.62);
-    }else{
-      const heroId=String(evt.source_hero_card_id||heroImageId(sideHeroes(st(),side)?.[evt.source_lane])||'');
-      const magic=/^S0-(MAG|CLE)-/.test(heroId);
-      playPvpBattleSound(magic?'M.Def.mp3':'P.Def.mp3',.6);
-    }
-  }
-  // BLOCK/DODGE is communicated via the committed visual/sound, not text.
-  // Counter/Negation continues to have its separate, server-confirmed notice.
+  // The played-card journal is not a resolved Defense result. Keep the
+  // card flight above; resolved Block, Dodge, Invincible, Reflect, and
+  // Negate visuals/audio come exclusively from the existing committed
+  // pvpRc44FeedbackEvents queue. Redirect and canceled Defense must not
+  // produce an extra shield or early/duplicate sound here.
 }
 function presentPvpOpponentDiscard(evt){
   if(window.GL_APP_MODE!=='PVP'||evt?.type!=='PVP_OPPONENT_DISCARD'||evt.side!=='PLAYER')return;
@@ -2589,7 +2558,7 @@ function renderTouchResponse(s){
   // Payment, source selection, mandatory choices, Review, Lobby and other
   // existing dialogs own their own controls. Restore this view when their
   // original Response Window resumes, never create a new window.
-  if(!key||lobbyIsOpen||uiResponseSourceChoice||
+  if(!key||lobbyIsOpen||uiResponseSourceChoice||phoneBlockingOverlay()||phoneSidebarOpen()||sidebar.classList.contains('history-open')||sidebar.classList.contains('battlelog-open')||
      (s.pending&&s.pending.type!=='response_window')||!primary.classList.contains('gl-pass')||primary.disabled){closeTouchResponse();return;}
   const rw=s.responseWindow;
   // A missing presentation row must never remove the only legal PASS control.
@@ -2606,16 +2575,15 @@ function renderTouchResponse(s){
     const copy=touchResponseOverlay.querySelector('.gl-touch-response-effect');copy.textContent=info.effect||'';copy.hidden=!info.effect;copy.parentElement.scrollTop=0;
 
   }
-  const rect=uiRect;
+  const rect=phonePrototype()?uiLayoutRect:uiRect;
   const field=rect(BF),phase=rect(BF.querySelector('.phase'));
   if(!field||!phase||field.width<=0||phase.top<=field.top){closeTouchResponse();return;}
   const touch=phonePrototype();
   const inset=touch?8:Math.min(60,Math.max(8,(phase.top-field.top)*.14));
   const band=Math.max(0,phase.top-field.top-inset-8);
-  const screenW=uiViewportSize().width;
-  const w=Math.max(1,Math.min(screenW-16,screenW*.5));
-  const x=(screenW-w)/2;
-  touchResponseOverlay.style.setProperty('--gl-touch-response-x',x+'px');
+  const screenW=touch?(uiLayoutRect(appRoot)?.width||uiViewportSize().width):uiViewportSize().width;
+  const w=Math.max(1,Math.min(screenW*.50,screenW-16));
+  touchResponseOverlay.style.removeProperty('--gl-touch-response-x');
   touchResponseOverlay.style.setProperty('--gl-touch-response-y',(field.top+inset)+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-w',w+'px');
   touchResponseOverlay.style.setProperty('--gl-touch-response-h',band+'px');
@@ -2912,7 +2880,7 @@ function layoutManaPoolCards(host){
   const isPlayer=host===playerManaHost||host.id==='manaCards';
   cards.forEach((c,i)=>{
     // Resize card's box, keeping click hitbox within Pool when needed.
-    c.style.width=cw+'px';c.style.height=(cw/ratio)+'px';c.style.setProperty('--gl-pvp-mana-lift',Math.max(0,Math.min(5*unit,(hostHeight-cw/ratio)/2))+'px');
+    c.style.width=cw+'px';c.style.height=(cw/ratio)+'px';
     c.style.left=(isPlayer?(start+i*step):(Math.max(start,hostWidth-cw-start-i*step)))+'px';
     // Player: farther right = in front. Opponent: leftmost (latest visually added) = in front.
     // A selected/lifted Shard changes only Y; it must not jump above a Shard that is already
@@ -3385,7 +3353,7 @@ function renderStonebloodConfirmation(s,p){
   const printed=trait?.name==='Stoneblood'?trait.text:def?.name==='Stoneblood'?def.text:'';
   panel.querySelector('h2').textContent='Stoneblood';
   panel.querySelector('.gl-phone-ability-kind').textContent='Racial Trait';
-  panel.querySelector('.gl-phone-ability-description').textContent=compactAbilityDescription(printed||'When this Hero would be defeated, you may spend 1 Racial Token. If you do, this Hero remains on the field with 30 HP.');
+  panel.querySelector('.gl-phone-ability-description').textContent=compactAbilityDescription(printed||'When this Hero would be defeated, you may spend 1 Racial Coin. If you do, this Hero remains on the field with 30 HP.');
   panel.querySelector('.gl-phone-ability-question').textContent='Activate Stoneblood?';
   const image=panel.querySelector('img');image.alt=cv(id)?.name||'Hero card';image.hidden=!id;if(id)setPvpNoticeArtwork(image,id);
   const no=panel.querySelector('.gl-phone-ability-no'),yes=panel.querySelector('.gl-phone-ability-yes');
@@ -3830,26 +3798,8 @@ function renderExpStack(pack,h,exhaustedVisual){
     wrap.appendChild(slot);
   }
   pack.appendChild(wrap);
-  // Exact v6.90.9 EXP geometry, with production gl-* class naming only.
-  const heroEl=pack.querySelector(':scope > .hero-card');
-  if(heroEl){
-    const visibleW=Number(heroEl.offsetWidth||0),visibleH=Number(heroEl.offsetHeight||0);
-    if(visibleW>0&&visibleH>0){
-      wrap.style.setProperty('--gl-exp-stack-height',visibleH+'px');
-      // The Hero container uses --hero-ratio: .68, whereas Season 0 Hero art
-      // is 320x448 (5:7). object-fit:contain leaves small top/bottom gutters.
-      // Measure the VISIBLE card art, not the taller container, so Ready EXP
-      // edges can sit exactly 1 CSS px inside its upper and lower boundaries.
-      // Keep the old dimensions for the Exhausted, rotated stack unchanged.
-      const art=heroEl.querySelector('img');
-      const naturalRatio=(art&&art.naturalWidth>0&&art.naturalHeight>0)
-        ?art.naturalHeight/art.naturalWidth:7/5;
-      const visibleArtH=Math.min(visibleH,visibleW*naturalRatio);
-      wrap.style.setProperty('--gl-exp-ready-art-height',visibleArtH.toFixed(3)+'px');
-      wrap.style.setProperty('--gl-exp-exhausted-stack-width',visibleH+'px');
-      wrap.style.setProperty('--gl-exp-exhausted-half-height',(visibleW/2)+'px');
-    }
-  }
+  // CSS continuously tracks the same 5:7 artwork for Ready and Exhausted.
+  // No stored pixel measurement can become stale on resize or rotation.
 }
 // EXP is public under a Hero, but the raised Player Hand can overlap the
 // small lower-left counter. The counter is a real disabled button while ANY
@@ -4174,9 +4124,10 @@ let mobileStatusTipKey=null;
 function closeMobileStatusTip(){mobileStatusTipKey=null;mobileStatusTip.classList.remove('open')}
 function updateMobileStatusTip(){
   if(!mobileStatusTipKey)return;
-  if(!pvpLandscapeStage()||document.querySelector('.gl-lobby-overlay.open,.gl-card-review-overlay.open,.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open,.gl-played-detail-overlay.open,.gl-exp-inspector-overlay.open,.gl-result-overlay.open')||document.querySelector('.sidebar.history-open,.sidebar.battlelog-open'))return closeMobileStatusTip();
+  if(!pvpLandscapeStage()||document.querySelector('.gl-lobby-overlay.open,.gl-card-review-overlay.open,.gl-played-detail-overlay.open,.gl-exp-inspector-overlay.open,.gl-result-overlay.open')||
+     (document.querySelector('.gl-vsai-choice-overlay.open,.gl-center-choice-stage.open')&&!(mobileStatusTipKey.fromHold&&['status_removal_choice','saint_purify_choice'].includes(st()?.pending?.type)))||document.querySelector('.sidebar.history-open,.sidebar.battlelog-open'))return closeMobileStatusTip();
   const {side,lane,name}=mobileStatusTipKey,host=uiLaneElement(side,lane),button=[...(host?.querySelectorAll('.gl-status-stack button')||[])].find(b=>b.getAttribute('aria-label')===name);
-  if(!button||button.classList.contains('gl-clickable'))return closeMobileStatusTip();
+  if(!button||(button.classList.contains('gl-clickable')&&!mobileStatusTipKey.fromHold))return closeMobileStatusTip();
   const tip=button.parentElement.querySelector('.gl-indicator-tooltip');if(!tip)return closeMobileStatusTip();
   const sig=tip.innerHTML;if(mobileStatusTip.dataset.sig!==sig){mobileStatusTip.dataset.sig=sig;mobileStatusTip.innerHTML=sig;const duration=button.querySelector('small')?.textContent;if(duration)mobileStatusTip.querySelector('strong').textContent=name+' — '+duration+' '+(duration==='1'?'TURN':'TURNS');}
   const rect=uiLayoutRect(button),w=mobileStatusTip.offsetWidth,h=mobileStatusTip.offsetHeight;
@@ -4187,13 +4138,20 @@ function updateMobileStatusTip(){
   mobileStatusTip.style.setProperty('--gl-status-tip-y',Math.max(8,Math.min(rh-h-8,rect.top+(rect.height-h)/2))+'px');
 }
 document.addEventListener('pointerdown',e=>{if(mobileStatusTipKey&&!e.target.closest('.gl-status-stack button'))closeMobileStatusTip()},true);
+function holdMobileStatusTip(button){
+  if(!phonePrototype()||!button?.isConnected)return;
+  const lane=button.closest('.hero-lane');if(!lane)return;
+  closeHeroActionTip();
+  mobileStatusTipKey={side:lane.dataset.side,lane:lane.dataset.lane,name:button.getAttribute('aria-label'),fromHold:true};
+  mobileStatusTip.classList.add('open');updateMobileStatusTip();
+}
 document.addEventListener('click',e=>{
   if(!pvpLandscapeStage())return;
   const button=e.target.closest?.('.gl-status-stack button');if(!button||button.classList.contains('gl-clickable'))return;
   const lane=button.closest('.hero-lane');if(!lane)return;
   e.preventDefault();e.stopImmediatePropagation();
   const key={side:lane.dataset.side,lane:lane.dataset.lane,name:button.getAttribute('aria-label')};
-  if(mobileStatusTipKey&&JSON.stringify(key)===JSON.stringify(mobileStatusTipKey))return closeMobileStatusTip();
+  if(mobileStatusTipKey&&['side','lane','name'].every(k=>key[k]===mobileStatusTipKey[k]))return closeMobileStatusTip();
   mobileStatusTipKey=key;mobileStatusTip.classList.add('open');updateMobileStatusTip();
 },true);
 window.addEventListener('resize',()=>requestAnimationFrame(updateMobileStatusTip),{passive:true});
@@ -4214,13 +4172,14 @@ function renderStatuses(laneEl,h,s,side,lane,delayExhaust){
   if(h?.exhausted&&!delayExhaust)info.push(h?.exhaust_reason?('Exhausted — '+String(h.exhaust_reason)):'Exhausted');
   if(h?.casting)info.push('Casting');
   if(heroHasDrawReplacementCounter(h))info.push('Draw This Turn: '+Math.max(0,Number(s?.cardsDrawnThisTurn?.[side]||0)));
-  statuses.forEach(stt=>{const n=getStatusName(stt);if(n&&!negativeStatusName(n)&&!/^(Ready|Exhausted)$/i.test(n))info.push(n)});
+  statuses.forEach(stt=>{const n=getStatusName(stt);if(n&&!negativeStatusName(n)&&!/^(Ready|Exhausted)$/i.test(n)){const detail=phonePrototype()?E().getStatusDetail(stt):'';info.push(detail&&detail!==n?n+' — '+detail:n)}});
   if(!negative.length&&!info.length)return;
   const wrap=document.createElement('div');wrap.className='gl-status-stack';
   if(info.length){
     const inf=document.createElement('div');inf.className='gl-info-indicator';
     const b=document.createElement('button');b.type='button';b.textContent='!';b.setAttribute('aria-label','Hero information');
     const tip=document.createElement('div');tip.className='gl-indicator-tooltip';tip.innerHTML='<strong>Hero Information</strong>'+info.map(x=>'<span>'+esc(x)+'</span>').join('');
+    if(phonePrototype())window.GL_MOBILE_PREVIEW_HOLD?.bind(b,()=>holdMobileStatusTip(b));
     inf.append(b,tip);wrap.appendChild(inf);
   }
   negative.forEach(({x:stt,idx,name})=>{
@@ -4240,6 +4199,7 @@ function renderStatuses(laneEl,h,s,side,lane,delayExhaust){
         if(choiceIndex>=0){b.classList.add('gl-clickable');b.onclick=()=>{intent('selectAndConfirmSaintPurifyChoice',[choiceIndex])}}
       }
     }
+    if(phonePrototype())window.GL_MOBILE_PREVIEW_HOLD?.bind(b,()=>holdMobileStatusTip(b));
     holder.append(b,tip);wrap.appendChild(holder);
   });
   laneEl.appendChild(wrap);
@@ -5410,7 +5370,7 @@ function renderAllowedModal(s){
     title.textContent=isTargetSwap?'Soul Blast Shot — Choose Opponent Swap':'Swap — Choose Position';
     body.replaceChildren();body.classList.remove('gl-choice-body-main-deck');
     const desc=document.createElement('p');desc.className='choice-instruction';
-    desc.textContent=(cv(p.card_id)?.name||'This card')+(isTargetSwap?': choose an adjacent opponent Hero or Legacy to Swap with the affected position, or SKIP.':': choose a legal Hero or Legacy to Swap with, or SKIP.');
+    desc.textContent=(cv(p.card_id)?.name||'This card')+(isTargetSwap?': choose an adjacent opponent Hero or Legacy to Swap with the struck Hero, or SKIP.':': choose a legal Hero or Legacy to Swap with, or SKIP.');
     const row=document.createElement('div');row.className='gl-swap-choice-actions';
     function chooseSwap(lane,isSkip){
       const n=window.GL_S0_PVP_NETWORK?.state,live=st();
@@ -5429,18 +5389,21 @@ function renderAllowedModal(s){
       const frame=document.createElement('div');frame.className='gl-swap-choice-frame';
       if(!isSource&&lane===from){
         const back=document.createElement('img');back.src='/pvp/assets/ui/back-legacy.webp';
-        back.alt='Current position is not selectable';frame.appendChild(back);
+        back.alt='Legacy Deck card back — current '+lane+' position cannot be selected';back.loading='eager';frame.appendChild(back);frame.classList.add('is-legacy-back');
       }else if(id){
         const img=document.createElement('img');img.src=window.GL_PVP_ARTWORK?.thumb?.(id)||art(id);
         img.alt=(cv(id)?.name||id)+' at '+actual;frame.appendChild(img);
         window.GL_PVP_ARTWORK?.bind?.(img,{cardId:id,src:art(id),priority:'public'});
       }else{frame.classList.add('is-empty');const blank=document.createElement('span');blank.textContent='—';frame.appendChild(blank);}
       const name=document.createElement('div');name.className='gl-swap-choice-name';
-      name.textContent=id?(cv(id)?.name||id):'Unavailable';
+      const selfSlot=!isSource&&lane===from;
+      const status=!isSource&&!permitted&&h?(h.statuses||[]).filter(x=>Number(x?.duration??1)>0).map(getStatusName):[];
+      const reason=status.some(x=>String(x).toLowerCase()==='freeze')?'Freeze':status.some(x=>String(x).toLowerCase()==='stun')?'Stun':'';
+      name.textContent=selfSlot?'Current position':(reason?reason+' · ':'')+(id?(cv(id)?.name||id):(isSource?'Your Hero':'Unavailable'));
       const button=document.createElement('button');button.type='button';
       button.className='gl-swap-choice-button'+(isSource?' gl-swap-choice-skip':'');
       button.textContent=isSource?'SKIP':'SWAP TO '+lane;
-      button.disabled=!permitted;button.title=permitted?(isSource?'Do not Swap':'Swap to '+lane):'Not in server legal Swap options';
+      button.disabled=!permitted;button.title=permitted?(isSource?'Do not Swap':'Swap with the Hero or Legacy in '+lane):'This position is not a legal Swap destination.';button.setAttribute('aria-label',button.textContent);
       if(permitted)button.onclick=()=>chooseSwap(lane,isSource);
       box.append(role,frame,name,button);return box;
     }

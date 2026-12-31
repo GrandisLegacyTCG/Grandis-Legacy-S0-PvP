@@ -1,2 +1,2 @@
-/* Current shared Season 0 artwork, RC48 v2.0. Both deployments resolve this path. */
-(()=>{'use strict';window.GL_PVP_CARD_ART_URL=function(id){const raw=String(id||'').trim();return /^S0-[A-Z0-9-]+$/.test(raw)?'/card-art/'+encodeURIComponent(raw)+'.webp?v=gl-pvp-v2.0-20261224':'';};})();
+/* Canonical Season 0 v2.3 artwork; same URL for both deployments. */
+(()=>{'use strict';window.GL_PVP_CARD_ART_URL=function(id){const raw=String(id||'').trim();return /^S0-[A-Z0-9-]+$/.test(raw)?'/card-art/'+encodeURIComponent(raw)+'.webp?v=gl-s0-pvp-v2.3-20261231':'';};})();

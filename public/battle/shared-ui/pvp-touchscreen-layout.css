@@ -287,14 +287,15 @@ html[data-ui-scale] .battlefield .rail-pair .zone :is(img,.zoneCard){width:var(-
 html[data-ui-scale] .battlefield .rail-pair .zone.empty:before{width:var(--gl-deck-face-w)!important;height:var(--gl-deck-face-h)!important;}
 html[data-ui-scale] .battlefield .player-field>.rail-pair{top:calc(-1 * var(--gl-deck-grow))!important;}
 html[data-ui-scale] .battlefield .opponent-field>.rail-pair{top:var(--gl-deck-grow)!important;}
-html[data-ui-scale] .battlefield .racial-row{width:var(--gl-deck-zone-w)!important;gap:calc(5 * var(--gl-field-unit))!important;}
-html[data-ui-scale] .battlefield .racial-token{width:var(--gl-token-size)!important;height:var(--gl-token-size)!important;flex:0 0 var(--gl-token-size)!important;}
 html[data-ui-scale] .battlefield .mana-pool{height:var(--mana-pool-h)!important;padding:calc(3 * var(--gl-field-unit)) calc(6 * var(--gl-field-unit))!important;}
 html[data-ui-scale] .battlefield .player-mana-pool{top:auto!important;bottom:calc(var(--player-identity-edge) - var(--gl-hand-strip-h))!important;}
 html[data-ui-scale] .battlefield .opponent-mana-pool{bottom:auto!important;top:calc(var(--opponent-identity-edge) - var(--gl-hand-strip-h))!important;}
-html[data-ui-scale] .battlefield .mana-cards{overflow:hidden!important;}
+html[data-ui-scale] .battlefield .mana-cards{overflow:visible!important;}
 html[data-ui-scale] .battlefield .mana-card{--gl-mana-original-width:var(--mana-card-w);max-width:none!important;max-height:none!important;}
-html[data-ui-scale] .battlefield .mana-card:is(.selected,.is-selected,.gl-selected){transform:translateY(calc(-50% - var(--gl-pvp-mana-lift,0px)))!important;}
+html[data-ui-scale] .battlefield .mana-pool .mana-card:is(.selected,.is-selected,.gl-selected){
+  transform:translateY(calc(-50% - max(0px,min(14px,calc((var(--mana-pool-h) - var(--mana-card-h))/2 - 1px)))))!important;
+}
+html[data-ui-scale] .battlefield .mana-pool .mana-card:is(.selected,.is-selected,.gl-selected)>img{border-color:#f4d35e;}
 html[data-ui-scale] .battlefield .phase-label{font-size:9.4px!important;}
 html[data-ui-scale] .battlefield .phase-actions .phase-action{box-sizing:border-box!important;height:26px!important;min-height:26px!important;max-height:26px!important;border-width:1px!important;border-style:solid!important;}
 html[data-ui-scale] .gl-center-choice-stage .gl-center-choice-actions button{border:0!important;}
@@ -387,9 +388,7 @@ html[data-gl-platform="mobile"] .battlefield .zone:is([data-zone-type="Main Deck
 html[data-gl-platform] .battlefield .zone[data-zone-type="Shard Deck"]>.gl-regen-counter{min-width:calc(26 * var(--gl-field-unit))!important;height:calc(18 * var(--gl-field-unit))!important;min-height:calc(18 * var(--gl-field-unit))!important;font-size:calc(13 * var(--gl-field-unit))!important;}
 
 
-/* RC46: three-token rail and Draw-phase Mana Debt; preserve field sizing. */
-html[data-ui-scale] .battlefield .racial-row{--gl-rc46-token-fit:min(var(--gl-token-size),calc((var(--gl-deck-zone-w) - 10 * var(--gl-field-unit)) / 3));}
-html[data-ui-scale] .battlefield .racial-row .racial-token{width:var(--gl-rc46-token-fit)!important;height:var(--gl-rc46-token-fit)!important;flex:0 0 var(--gl-rc46-token-fit)!important;box-sizing:border-box;}
+/* Draw-phase Mana Debt; preserve field sizing. */
 .zone[data-zone-type="Shard Deck"] > .gl-mana-debt{position:absolute;z-index:36;bottom:calc(4 * var(--gl-field-unit));left:calc(4 * var(--gl-field-unit));padding:calc(2 * var(--gl-field-unit)) calc(4 * var(--gl-field-unit));border:1px solid #e0a96a;border-radius:3px;background:#291b19;color:#ffcf92;font-size:calc(11 * var(--gl-field-unit));font-weight:800;line-height:1.1;pointer-events:none;}
 .zone[data-zone-side="AI"][data-zone-type="Shard Deck"] > .gl-mana-debt{bottom:auto;left:auto;top:calc(4 * var(--gl-field-unit));right:calc(4 * var(--gl-field-unit));}
 
@@ -449,3 +448,41 @@ html[data-gl-platform="mobile"] .gl-touch-response-content:has(>img:not([hidden]
   gap:var(--gl-notice-gap);max-width:100%;
 }
 html[data-gl-platform="mobile"] .gl-touch-response-content:has(>img:not([hidden]))::after{content:"";width:var(--gl-notice-art-w);height:1px;}
+
+/* S0 v2.2 UI parity: typography only; preserves phase controls and rules. */
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay .battlefield .turn{font-size:16px!important;}
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay .battlefield .turn small{font-size:12px!important;}
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay .battlefield .phase-actions .phase-action{font-size:10.88px!important;}
+html[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .battlefield .phase-actions .phase-action{font-size:13px!important;}
+
+
+/* S0 v2.3 parity: logical phase geometry and Response presentation only.
+   The authoritative state, actions and WebSocket protocol are not changed. */
+html[data-gl-platform] {--gl-phase-control-h:26px;--gl-payment-button-font:11px;}
+html[data-gl-platform="mobile"].gl-adaptive-stage {--gl-phase-control-h:36px;--gl-payment-button-font:13px;}
+html:root[data-gl-platform] #phasePrimaryAction{
+  box-sizing:border-box!important;width:92px!important;min-width:92px!important;max-width:92px!important;flex:0 0 92px!important;
+  height:var(--gl-phase-control-h)!important;min-height:var(--gl-phase-control-h)!important;max-height:var(--gl-phase-control-h)!important;padding:0 4px!important;
+}
+html:root[data-gl-platform] .battlefield .phase-actions .phase-action.next{
+  box-sizing:border-box!important;width:88px!important;min-width:88px!important;max-width:88px!important;flex:0 0 88px!important;
+  height:var(--gl-phase-control-h)!important;min-height:var(--gl-phase-control-h)!important;max-height:var(--gl-phase-control-h)!important;
+}
+html:root[data-gl-platform="mobile"].gl-adaptive-stage.gl-pvp-mobile-gameplay:not(.gl-mobile-landscape-stage) .battlefield .phase-actions .phase-action.next{
+  width:114px!important;min-width:114px!important;max-width:114px!important;flex:0 0 114px!important;
+}
+html:root[data-gl-platform].gl-adaptive-stage.gl-pvp-mobile-gameplay .battlefield .phase{
+  display:flex!important;grid-template-columns:none!important;column-gap:0!important;
+}
+html:root[data-gl-platform].gl-adaptive-stage.gl-pvp-mobile-gameplay .battlefield .phase-turn{
+  flex:0 0 180px!important;min-width:0!important;
+}
+html:root[data-gl-platform].gl-adaptive-stage.gl-pvp-mobile-gameplay .battlefield .phase-track{
+  flex:1 1 auto!important;gap:12px!important;padding:0 31.2px!important;overflow:visible!important;
+}
+html:root[data-gl-platform].gl-adaptive-stage.gl-pvp-mobile-gameplay .battlefield .phase-actions{
+  gap:9.6px!important;margin-left:0!important;padding-right:0!important;min-width:0!important;
+}
+.gl-touch-response-panel{left:50%;transform:translateX(-50%);}
+html[data-gl-platform="desktop"] .gl-touch-response-panel{justify-content:flex-start;}
+body:has(.sidebar:is(.history-open,.battlelog-open)) .gl-touch-response-overlay{visibility:hidden!important;}

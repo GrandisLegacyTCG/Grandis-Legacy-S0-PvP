@@ -6,7 +6,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 const ctx={window:{}};
 vm.runInNewContext(readFileSync(new URL('../public/build-meta.js',import.meta.url),'utf8'),ctx);
 const expected=ctx.window.GL_PVP_BUILD_META?.buildId;
-assert.match(String(expected),/^gl-s0-pvp-rc[0-9]+-[a-z0-9-]+$/,'Unknown PvP frontend build');
+assert.match(String(expected),/^gl-s0-pvp-(?:rc[0-9]+-[a-z0-9-]+|v[0-9]+\.[0-9]+-[0-9]{8})$/,'Unknown PvP frontend build');
 const url='http://127.0.0.1:'+String(process.env.PVP_QA_PORT||'3066')+'/health';
 let health,lastError;
 for(let i=0;i<25;i++){

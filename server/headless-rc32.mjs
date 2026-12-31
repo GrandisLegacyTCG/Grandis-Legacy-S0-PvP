@@ -499,7 +499,7 @@ export class Season0HeadlessAuthority {
       throw new Error('RC32 canonical PvP bridge contract is incomplete.');
     }
     const meta = ctx.GL_ACTIVE_STARTER_SET_META;
-    if (meta?.current_main_deck !== 'v2.2' || meta?.current_rulebook !== 'S0 v2.2' ||
+    if (meta?.current_main_deck !== 'v2.3' || meta?.current_rulebook !== 'S0 v2.3' ||
         meta.active_starter_count !== 5 || !Array.isArray(meta.ids) ||
         !meta.ids.every(id => STARTERS.has(id))) {
       throw new Error('Season 0 starter authority mismatch.');

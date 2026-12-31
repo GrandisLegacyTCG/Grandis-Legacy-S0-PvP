@@ -81,12 +81,12 @@ button{font:inherit}
 .hand.bottom .hand-card:after{content:"";position:absolute;left:-4px;right:-4px;top:-34px;bottom:-18px;z-index:-1;pointer-events:auto}
 /* v6.91.3: root-cause correction — moved-stylesheet asset URLs fixed; PLAYER Draw keeps the external staged Main Deck + Shard presentation before Deploy. */
 /* Identity UI remains the approved v6.90.9 behavior: max 25 visible characters for each name/deck line. */
-.identity-card{position:absolute;z-index:90;width:max-content;max-width:calc(100% - 16px);height:32px;display:flex;align-items:center;padding:4px 7px;border:1px solid rgba(244,211,94,.34);border-radius:7px;background:rgba(3,10,17,.90);color:#dbe7f1;overflow:hidden}
+.identity-card{position:absolute;z-index:90;width:max-content;max-width:calc(100% - 16px);height:calc(32 * var(--gl-field-unit));display:flex;align-items:center;padding:calc(4 * var(--gl-field-unit)) calc(7 * var(--gl-field-unit));border:1px solid rgba(244,211,94,.34);border-radius:7px;background:rgba(3,10,17,.90);color:#dbe7f1;overflow:hidden}
 .identity-copy{min-width:0;width:100%;display:flex;flex-direction:column;justify-content:center;line-height:1.02}
-.identity-name{font-size:9px;font-weight:900;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f4f7fb}
-.identity-deck{margin-top:2px;font-size:8px;font-weight:720;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#9eb2c4}
-.hand-title.identity-card{left:8px;top:5px;text-align:right}
-.player-name.identity-card{right:8px;bottom:2px;text-align:left}
+.identity-name{font-size:calc(9 * var(--gl-field-unit));font-weight:900;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f4f7fb}
+.identity-deck{margin-top:calc(2 * var(--gl-field-unit));font-size:calc(8 * var(--gl-field-unit));font-weight:720;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#9eb2c4}
+.hand-title.identity-card{left:8px;top:var(--opponent-identity-edge);text-align:right}
+.player-name.identity-card{right:8px;bottom:var(--player-identity-edge);text-align:left}
 
 /* v6.83: player Hand keeps the light fan with a small edge-only overlap. */
 .hand.bottom .hand-card{margin-left:-5px;transform-origin:50% 100%;}
@@ -164,7 +164,7 @@ button{font:inherit}
 .lane-label{position:absolute;top:5px;left:7px;color:#8ea5ba;font-size:7.5px;font-weight:900;letter-spacing:.08em}
 .hero-card{position:absolute;left:50%;top:calc(var(--hero-layout-h) * .03 + 5px);transform:translateX(-50%);width:var(--hero-w);height:var(--hero-h);display:grid;place-items:center;z-index:3}
 .hero-card img{display:block;width:100%;height:100%;object-fit:contain;border-radius:7px;filter:drop-shadow(0 7px 10px rgba(0,0,0,.56))}
-.attachment-card{position:absolute;top:calc(var(--hero-layout-h) * .50 + 6px);width:var(--attach-w);height:var(--attach-h);z-index:2;filter:drop-shadow(0 5px 8px rgba(0,0,0,.52));transform-origin:center center}
+.attachment-card{position:absolute;top:min(calc(100% - var(--attach-h) - 8 * var(--gl-field-unit)),calc(var(--hero-layout-h) * .50 + 6 * var(--gl-field-unit)));width:var(--attach-w);height:var(--attach-h);z-index:2;filter:drop-shadow(0 5px 8px rgba(0,0,0,.52));transform-origin:center center}
 .attachment-card.left{left:5%;transform:rotate(-2deg)}.attachment-card.right{right:5%;transform:rotate(2deg)}
 .attachment-card img{display:block;width:100%;height:100%;object-fit:contain;border-radius:5px;border:1px solid rgba(255,255,255,.14)}
 .attachment-turn{position:absolute;right:-4px;top:-4px;z-index:12;min-width:17px;height:17px;padding:0 4px;border-radius:999px;display:grid;place-items:center;background:#07131f;border:1px solid var(--gold);color:#ffe16b;font-size:8px;line-height:1;font-weight:950;box-shadow:0 2px 5px rgba(0,0,0,.55);pointer-events:none}
@@ -176,12 +176,12 @@ button{font:inherit}
 .phase{position:relative;height:39px;margin:0 0 2px;display:flex;align-items:center;min-width:0;padding:4px 8px 4px 15px;border:0;border-radius:10px;background:linear-gradient(90deg,rgba(11,24,36,.98),rgba(6,15,24,.96));box-shadow:0 5px 14px rgba(0,0,0,.23),inset 0 0 0 1px rgba(62,82,101,.11);z-index:30}
 .phase:before{content:"";position:absolute;left:4px;top:5px;bottom:5px;width:3px;border-radius:999px;background:#f0ca56;box-shadow:0 0 7px rgba(240,202,86,.20)}
 .phase-turn{flex:0 0 150px;min-width:0;display:flex;align-items:center;align-self:stretch}
-.turn{font-size:10px;font-weight:950;line-height:1.05}.turn small{display:block;margin-top:2px;color:#aebdca;font-size:7px;font-weight:500}
+.turn{font-size:12px;font-weight:950;line-height:1.05}.turn small{display:block;margin-top:2px;color:#aebdca;font-size:9px;font-weight:500}
 .phase-track{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:space-around;gap:10px;padding:0 26px}
 .phase-label{display:block;padding:0;border:0;background:none;color:#697785;font-size:9.4px;font-weight:850;letter-spacing:.025em;line-height:1;white-space:nowrap;text-align:center;cursor:default;user-select:none}
 .phase-label.active{color:#efcb5f;font-weight:950;text-shadow:0 0 7px rgba(239,203,95,.12)}
 .phase-actions{flex:0 0 auto;display:flex;align-items:center;gap:8px}
-.phase-action{width:auto;min-width:0;height:27px;padding:0 12px;border:1px solid #9b8030;border-radius:7px;background:rgba(9,19,28,.36);color:#ffe47a;font-size:7.4px;font-weight:950;letter-spacing:.025em;line-height:1;white-space:nowrap;box-shadow:none}
+.phase-action{width:auto;min-width:0;height:27px;padding:0 12px;border:1px solid #9b8030;border-radius:7px;background:rgba(9,19,28,.36);color:#ffe47a;font-size:9.4px;font-weight:950;letter-spacing:.025em;line-height:1;white-space:nowrap;box-shadow:none}
 .phase-action.next{border-color:#f4d35e;background:#f4d35e;color:#181305;padding-left:13px;padding-right:13px}
 .phase-action:hover,.phase-action:focus-visible{filter:brightness(1.10);outline:1px solid rgba(255,231,137,.20);outline-offset:1px}
 .phase-action.cancel-mode{border-color:#9a4149;background:rgba(56,14,19,.72);color:#ffc0c6}
@@ -204,11 +204,13 @@ button{font:inherit}
 /* Racial Tokens are part of both mirrored battlefield rails. */
 .player-right-rail{justify-content:flex-start;padding-top:0;overflow:visible}
 .opponent-left-rail{justify-content:flex-end;padding-bottom:0;overflow:visible}
-.racial-row{width:var(--gl-deck-zone-w);display:flex;justify-content:center;gap:calc(5 * var(--gl-field-unit));flex:0 0 auto}
-/* Keep the normal 4px deck-to-deck rhythm, but give Main Deck -> Racial Token 8px. */
-.player-right-rail .racial-row{margin-top:calc(4 * var(--gl-field-unit))}
-.opponent-left-rail .racial-row{margin-bottom:calc(4 * var(--gl-field-unit))}
-.racial-token{width:var(--gl-token-size);height:var(--gl-token-size);border-radius:50%;border:1px solid rgba(244,211,94,.55);background:#15120a;box-shadow:0 3px 7px rgba(0,0,0,.5);object-fit:cover}
+.racial-row{position:relative;--coin:calc(var(--gl-deck-zone-w) * .41);width:var(--gl-deck-zone-w);height:calc(2 * var(--coin));flex:none;overflow:visible}
+.racial-row .racial-token{position:absolute;top:0;left:5%;width:var(--coin);height:var(--coin);border-radius:50%;object-fit:contain;border:0;box-sizing:border-box;filter:drop-shadow(0 1px 2px #0009)}
+.racial-row .racial-token:nth-child(2){left:auto;right:5%}
+.racial-row .racial-token:nth-child(3){left:50%;top:50%;transform:translateX(-50%)}
+.opponent-left-rail .racial-token:nth-child(1){top:50%;left:auto;right:5%}
+.opponent-left-rail .racial-token:nth-child(2){top:50%;left:5%;right:auto}
+.opponent-left-rail .racial-token:nth-child(3){top:0}
 
 .cancel-action{position:absolute;display:none;width:66px;height:24px;padding:0 8px;border:1px solid #8b4249;border-radius:6px;background:rgba(38,13,17,.94);color:#ffbbc1;font-size:7px;font-weight:950;letter-spacing:.035em;line-height:1;z-index:98;box-shadow:0 4px 10px rgba(0,0,0,.42);cursor:pointer}
 .cancel-action.is-visible{display:block}
@@ -317,18 +319,18 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
 .opponent-field .zone>.count,.opponent-field .opponent-mana-pool>.count{left:-4px;right:auto;top:auto;bottom:-4px}
 </style>
 
-<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=gl-s0-pvp-v2.2-20261227">
-<link rel="stylesheet" href="runtime/pvp-mobile-landscape-fix.css?v=gl-s0-pvp-v2.2-20261227&amp;ui=20261120-preview&amp;mobile=20261120-v2">
+<link rel="stylesheet" href="shared-ui/battlefield-ui.css?v=gl-s0-pvp-v2.3-20261231-ui2">
+<link rel="stylesheet" href="runtime/pvp-mobile-landscape-fix.css?v=gl-s0-pvp-v2.3-20261231&amp;ui=20261120-preview&amp;mobile=20261120-v2">
 <link rel="stylesheet" href="runtime/pvp-image-stability.css?v=20261120-smooth-1">
 <link rel="stylesheet" href="runtime/pvp-mobile-all5.css?v=20261124-pvp-all5-v1">
 <link rel="stylesheet" href="runtime/pvp-mobile-followup.css?v=20261202-step2">
 <link rel="stylesheet" href="runtime/pvp-mobile-vsai-batch2-parity.css?v=20261124-step2-donor-batch2">
 
 <link rel="stylesheet" href="runtime/pvp-ui-sync.css?v=20261125-ui-sync1&amp;fix=20261127-rc44-p05">
-<link rel="stylesheet" href="runtime/pvp-vsai-followup-20261125.css?v=gl-s0-pvp-v2.2-20261227">
+<link rel="stylesheet" href="runtime/pvp-vsai-followup-20261125.css?v=gl-s0-pvp-v2.3-20261231">
 <link rel="stylesheet" href="runtime/pvp-vsai-rc43-ui.css?v=pvp-rc44-ui-20261126">
 <link rel="stylesheet" href="shared-ui/combat-feedback.css?v=rc44">
-<link rel="stylesheet" href="shared-ui/pvp-touchscreen-layout.css?v=gl-s0-pvp-v2.2-20261227">
+<link rel="stylesheet" href="shared-ui/pvp-touchscreen-layout.css?v=gl-s0-pvp-v2.3-20261231-ui1-ui2-parity3">
 <link rel="stylesheet" href="shared-ui/pvp-touch-hand-drag.css?v=20261202-step2">
 <style>img.heroImg.gl-strike-held,img.heroImg.gl-swap-held{opacity:0!important}</style>
 </head>
@@ -411,7 +413,7 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
   </main>
 
   <aside class="sidebar">
-    <section class="sidebox"><h3 class="gold">PvP v2.2 · Match</h3><div class="tiny"></div></section>
+    <section class="sidebox"><h3 class="gold">PvP v2.3 · Match</h3><div class="tiny"></div></section>
     <section class="sidebox played-box"><h3>Card Played</h3><div class="played"></div><button class="history-btn" id="fullHistoryBtn" type="button">Full Card History</button></section>
     <section class="sidebox shared-box" id="sharedPreviewBox">
       <div class="active-card-pane"><h3>Active Card</h3><div class="active-card-stage"></div></div>
@@ -580,27 +582,27 @@ html.gl-adaptive-stage .played{column-gap:5px;row-gap:5px}
 <script defer src="/assets/js/gl-site-analytics.js"></script>
 <script>window.GL_APP_MODE="PVP";window.GL_PVP_SHARED_BOARD_ACTIVE=true;window.GL_PVP_LOCAL_ROLE="player";</script>
   <script src="../config.js"></script>
-  <script src="../shared-artwork-urls.js?v=gl-s0-pvp-v2.2-20261227"></script>
-  <script src="engine/shared-ui/battlefield-ui.js?v=gl-s0-pvp-v2.2-20261227"></script>
-  <script src="engine/js/static-data.js?v=gl-s0-pvp-v2.2-20261227"></script>
-  <script src="engine/js/pvp-deck.js?v=gl-s0-pvp-v2.2-20261227"></script>
-  <script src="engine/js/runtime-authority.js?v=gl-s0-pvp-v2.2-20261227"></script>
-  <script src="engine/shared-app/active-starters.js?v=gl-s0-pvp-v2.2-20261227"></script>
-  <script src="shared-app/db158-card-review.js?v=gl-s0-pvp-v2.2-20261227"></script>
-  <script src="engine/shared-app/app.bundle.js?v=gl-s0-pvp-v2.2-20261227-sortwebp-sortwebp-fx2"></script>
-  <script src="runtime/adapters/authority-adapter.js?v=gl-s0-pvp-v2.2-20261227"></script>
-  <script src="runtime/adapters/pvp-adapter.js?v=gl-s0-pvp-v2.2-20261227"></script>
-  <script src="../build-meta.js?v=gl-s0-pvp-v2.2-20261227"></script>
-  <script src="runtime/pvp-mana-draft.js?v=gl-s0-pvp-v2.2-20261227&amp;f15ui=20261121-03"></script>
-  <script src="runtime/pvp-network.js?v=gl-s0-pvp-v2.2-20261227-sync1-fx3&amp;choicefix=20261121-a&amp;ui=20261201-p24"></script>
-  <script src="runtime/pvp-card-thumbnails.js?v=gl-s0-pvp-v2.2-20261227"></script>
-  <script src="runtime/pvp-artwork-loader.js?v=gl-s0-pvp-v2.2-20261227"></script>
+  <script src="../shared-artwork-urls.js?v=gl-s0-pvp-v2.3-20261231-card4-20261228"></script>
+  <script src="engine/shared-ui/battlefield-ui.js?v=gl-s0-pvp-v2.3-20261231"></script>
+  <script src="engine/js/static-data.js?v=gl-s0-pvp-v2.3-20261231-card4-20261228"></script>
+  <script src="engine/js/pvp-deck.js?v=gl-s0-pvp-v2.3-20261231"></script>
+  <script src="engine/js/runtime-authority.js?v=gl-s0-pvp-v2.3-20261231"></script>
+  <script src="engine/shared-app/active-starters.js?v=gl-s0-pvp-v2.3-20261231-starterrot1"></script>
+  <script src="shared-app/db158-card-review.js?v=gl-s0-pvp-v2.3-20261231"></script>
+  <script src="engine/shared-app/app.bundle.js?v=gl-s0-pvp-v2.3-20261231-sortwebp-sortwebp-fx2-stoneblood-sfx1-card4-20261228-hybridfx1-holyfx2-tornadofx1"></script>
+  <script src="runtime/adapters/authority-adapter.js?v=gl-s0-pvp-v2.3-20261231"></script>
+  <script src="runtime/adapters/pvp-adapter.js?v=gl-s0-pvp-v2.3-20261231"></script>
+  <script src="../build-meta.js?v=gl-s0-pvp-v2.3-20261231"></script>
+  <script src="runtime/pvp-mana-draft.js?v=gl-s0-pvp-v2.3-20261231&amp;f15ui=20261121-03"></script>
+  <script src="runtime/pvp-network.js?v=gl-s0-pvp-v2.3-20261231-sync1-fx3&amp;choicefix=20261121-a&amp;ui=20261201-p24-net1"></script>
+  <script src="runtime/pvp-card-thumbnails.js?v=gl-s0-pvp-v2.3-20261231-card4-20261228"></script>
+  <script src="runtime/pvp-artwork-loader.js?v=gl-s0-pvp-v2.3-20261231"></script>
   <script src="shared-ui/pvp-mobile-preview-hold.js?v=20261202-rc45-p44"></script>
-  <script src="shared-app/app-runtime.js?v=gl-s0-pvp-v2.2-20261227-sortwebp-sortwebp-fx2-tribute1"></script>
+  <script src="shared-app/app-runtime.js?v=gl-s0-pvp-v2.3-20261231-sortwebp-sortwebp-fx2-tribute1-ui1-ui2-parity3"></script>
   <script src="shared-ui/pvp-hand-drop-bridge.js?v=20261206-rc46-p68"></script>
   <script src="shared-ui/pvp-touch-hand-drag.js?v=20261202-rc45"></script>
   <script src="shared-ui/pvp-mobile-card-list-scroll.js?v=20261126-rc43-collection-scroll"></script>
-  <script src="shared-ui/mobile-landscape-lobby.js?v=gl-s0-pvp-v2.2-20261227"></script>
+  <script src="shared-ui/mobile-landscape-lobby.js?v=gl-s0-pvp-v2.3-20261231"></script>
   
 
 </body>

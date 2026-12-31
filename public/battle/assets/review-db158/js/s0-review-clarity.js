@@ -1,5 +1,5 @@
 if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...kids){this.textContent='';this.append(...kids)};/* Grandis Legacy Season 0 — Card Review: keyword/status explanations from
-   Player Rulebook v2.2 EN, pp. 10, 16–17.
+   Player Rulebook v4.0 EN, pp. 10, 16–17.
    Printed card RULES footer descriptions remain sourced from approved artwork.
    MANA COST +1/+2 are the printed values of the MANA COST +X keyword.
    Display only; no changes to deck legality, card effects, gameplay or OSA. */
@@ -22,7 +22,14 @@ if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function
   'MANA BURN':"Your opponent discards X Mana Shards. Any shortfall becomes Mana Debt, deducted from their Mana draw each Draw Phase until paid.",
   'MANA STEAL':"Your opponent discards X Mana Shards and you gain X Mana Shards from your Mana Deck, subject to availability. Any shortfall on the opponent's side becomes Mana Debt, deducted from their Mana draw each Draw Phase until paid.",
   'MANA COST +1':'Increase this card’s Mana Cost by 1.',
-  'MANA COST +2':'Increase this card’s Mana Cost by 2.'
+  'MANA COST +2':'Increase this card’s Mana Cost by 2.',
+  'DRAW PHASE':'Use during your Draw Phase.',
+  'DEPLOY PHASE':'Use during your Deploy Phase.',
+  'BATTLE PHASE':'Use during your Battle Phase.',
+  'PASSIVE':'Applies automatically.',
+  'RACIAL COIN ×1':'Spend 1 Racial Coin.',
+  'MANA SHARD ×1':'Spend 1 Mana Shard.',
+  'DURATION +1':'Extend the specified Status by 1 turn.'
  });
  // These 18 RULES bands are present on the printed Main Deck artwork,
  // separate from card effects and from the Legacy artwork RULES already in data-s0.
@@ -57,7 +64,7 @@ function applyItemPrintedMetric(card,rootNode){
  effectCell.classList.remove('full-span');
 }
  const KEYS=Object.keys(EXPLANATIONS);
- // Player Rulebook v2.2 EN, p.17: rewritten subject-neutral explanations of each Status; no engine changes.
+ // Player Rulebook v4.0 EN, p.17: rewritten subject-neutral explanations of each Status; no engine changes.
  const STATUSES=Object.freeze({
   'Bleed':'Prevents the affected Hero from receiving Healing. Does not deal damage.',
   'Burn':'Increases damage taken by the affected Hero by 10 when hit by an Attack or when taking damage from a Card or Ability.',
@@ -108,7 +115,7 @@ function applyItemPrintedMetric(card,rootNode){
  function keywordImg(k){
   const name=k.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
   const img=node('img','review-keyword-image');
-  img.src=(root.GL_DECK_BUILDER_BASE||'')+'assets/keywords-review/'+name+'.png';
+  img.src=(root.GL_DECK_BUILDER_BASE||'')+'assets/keywords-review/'+name+'.svg';
   img.alt=k;img.title=k;img.loading='lazy';
   return img;
  }

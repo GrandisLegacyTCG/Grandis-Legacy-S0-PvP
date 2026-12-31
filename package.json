@@ -1,6 +1,6 @@
 {
   "name": "grandis-legacy-pvp-s0",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -18,14 +18,15 @@
     "pretest:assets": "npm run prepare:assets",
     "test:assets": "node tests/assets.mjs",
     "precheck": "npm run prepare:assets",
-    "check": "npm run check:syntax && npm run check:publication && npm run test:gameplay && npm run test:mana && npm run test:network && npm run test:assets && npm run verify:assets",
-    "test": "npm run check"
+    "check": "npm run check:syntax && npm run check:publication && npm run test:gameplay && npm run test:v23 && npm run test:mana && npm run test:network && npm run test:assets && npm run verify:assets",
+    "test": "npm run check",
+    "test:v23": "node tests/v23-authority.mjs"
   },
   "engines": {
     "node": ">=18"
   },
-  "description": "Grandis Legacy Season 0 PvP v2.2, Main/Legacy/Mana v2.2, DB v2.2, Rulebook v2.2.",
+  "description": "Grandis Legacy Season 0 PvP v2.3, Main/Legacy/Mana v2.3, DB v2.3, Rulebook v2.3.",
   "dependencies": {
-    "ws": "8.21.0"
+    "ws": "8.23.4"
   }
 }
