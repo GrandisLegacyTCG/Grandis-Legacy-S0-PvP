@@ -170,7 +170,7 @@ function safePlayedAction(event,side,committedPickups=[]) {
     played_event_order:Math.max(0,Number(event.played_event_order)||0),
     resolution_state:publicScalar(event.resolution_state||'RESOLVED',20),
     result_lines:(Array.isArray(event.result_lines)?event.result_lines:[])
-      .filter(safePlayedResultLine).slice(0,14).map(line=>publicScalar(line,300)),
+      .filter(safePlayedResultLine).slice(0,14).map(line=>publicScalar(line,300).replace(/^(AI|PLAYER)\s+/i,side==='PLAYER'?'You ':'Opponent ')),
     response_lines:(Array.isArray(event.response_lines)?event.response_lines:[])
       .filter(safePlayedResultLine).slice(0,8).map(line=>publicResponseLine(line,label,side))
   };
@@ -232,7 +232,9 @@ function safePlayedAction(event,side,committedPickups=[]) {
   }
   if(Array.isArray(event.healing_by_hero))out.healing_by_hero=event.healing_by_hero.slice(0,16).map(x=>({
     name:publicScalar(x?.name||'Hero',100),side:publicSide(x?.side),lane:publicLane(x?.lane),
-    healed:Math.max(0,publicNumber(x?.healed))
+    healed:Math.max(0,publicNumber(x?.healed)),
+    ...Object.fromEntries(['hp_before','hp_after','base','source_bonus','received_bonus','attempted','max_hp'].filter(k=>Number.isFinite(x?.[k])).map(k=>[k,Math.max(0,publicNumber(x[k]))])),
+    source_bonus_name:publicScalar(x?.source_bonus_name||'',65),received_bonus_name:publicScalar(x?.received_bonus_name||'',65)
   })).filter(x=>x.side&&x.lane);
   // Explicit response-chain pointers are public: they refer to already-played
   // cards only and let the client navigate without new server requests.
@@ -240,6 +242,15 @@ function safePlayedAction(event,side,committedPickups=[]) {
     out.card_played_chain_id=publicScalar(event.card_played_chain_id,130);
   if(Number.isInteger(event.card_played_chain_step)&&event.card_played_chain_step>=0&&event.card_played_chain_step<=64)
     out.card_played_chain_step=event.card_played_chain_step;
+  // Once committed, both seats (and spectators) may know numeric outcomes.
+  // Physical shard faces remain recipient-only via the matching loss receipt.
+  if(Array.isArray(event.mana_results))out.mana_results=event.mana_results.slice(0,12).map(x=>{
+    if(!x||!['BURN','STEAL'].includes(x.mode)||!publicSide(x.target_side)||x.target_side===side)return null;
+    const bounded=(n,max)=>Math.max(0,Math.min(max,Math.trunc(Number(n)||0)));
+    return {mode:x.mode,target_side:x.target_side,removed_count:bounded(x.removed_count,12),
+      gained_count:x.mode==='STEAL'?bounded(x.gained_count,12):0,mana_debt_added:bounded(x.mana_debt_added,12),
+      requested_count:bounded(x.requested_count,99),loss_event_id:/^MANA-LOSS-\d+$/.test(String(x.loss_event_id||''))?String(x.loss_event_id):null};
+  }).filter(Boolean);
   if(event.mana_result&&typeof event.mana_result==='object'){
     const mode=event.mana_result.mode;
     if(mode==='BURN'||mode==='STEAL')out.mana_result={mode,
@@ -504,6 +515,12 @@ function publicBattleLog(st,played,seat) {
     if(row.kind==='DRAW'||row.kind==='OPENING')add(row,`${who} draws ${plural(n,'card')}${row.kind==='OPENING'?' (Opening Hand)':''}.`);
     else if(row.kind==='REGEN'||row.kind==='GAIN'){
       const shortage=count(row.shortage);if(shortage!==null)add(row,`${who} draws ${plural(n,'Mana Shard')} (${row.kind==='REGEN'?'Mana Regen':'Mana Gain'}${shortage?`; ${shortage} unavailable`:''}).`);
+    }else if(row.kind==='BARD_DRAW'){
+      const ability=['Prolonged Symphony','Orchestral Crescendo'].includes(row.ability)?row.ability:null;
+      const revealed=count(row.revealed,5),bottom=count(row.bottom,5);
+      if(ability&&revealed!==null&&bottom!==null&&n+bottom===revealed)add(row,`${who} uses ${ability}: discards ${plural(n,'Note card')}; returns ${plural(bottom,'card')} to the bottom of the Main Deck.`);
+    }else if(row.kind==='ARBALEST_REDRAW'){
+      if(['Quick Reload','Rapid Chamber'].includes(row.ability)&&n===1)add(row,`${who} uses ${row.ability}: returns 1 card to the bottom of the Main Deck.`);
     }else if(row.kind==='DEBT_PAID'){
       const remaining=count(row.remaining);if(remaining!==null)add(row,`${who} pays ${n} Mana Debt; ${remaining} remaining.`);
     }else if(row.kind==='BURN'||row.kind==='STEAL'){

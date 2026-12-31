@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {isCompletedOpponentManaContinuation} from '../server/commit-semantics.mjs';
+import {annotatePlayerHistoryEffects,stripPrivateHistoryEffectsForSpectator} from '../server/pvp-history-effects.mjs';
 
 const source = readFileSync(resolve('server/headless-rc32.mjs'), 'utf8');
 const anchor = '  /** A verified seat may concede without turn/response ownership. */';
@@ -12,13 +13,49 @@ const injected = source
   .replace("import {PvpCombatPresentationLedger} from './combat-presentation.mjs';", `import {PvpCombatPresentationLedger} from '${pathToFileURL(resolve('server/combat-presentation.mjs')).href}';`)
   .replace("import {PvpDiscardPresentationLedger} from './discard-presentation.mjs';", `import {PvpDiscardPresentationLedger} from '${pathToFileURL(resolve('server/discard-presentation.mjs')).href}';`)
   .replace("import {isCompletedOpponentManaContinuation} from './commit-semantics.mjs';", `import {isCompletedOpponentManaContinuation} from '${pathToFileURL(resolve('server/commit-semantics.mjs')).href}';`)
-  .replace(anchor, `  injectTestFixture(s){this.#canonical=structuredClone(s);this.#bridgeSeat=null;this.#bridgeRevision=-1;}\n  testPaymentPreview(seat,draft){this.#restore(seat);return structuredClone(this.#context.GL_GAME_ENGINE.getPvpCalculatedPaymentPresentation(draft));}\n${anchor}`);
+  .replace(anchor, `  injectTestFixture(s){this.#canonical=structuredClone(s);this.#bridgeSeat=null;this.#bridgeRevision=-1;}\n  testPaymentPreview(seat,draft){this.#restore(seat);return structuredClone(this.#context.GL_GAME_ENGINE.getPvpCalculatedPaymentPresentation(draft));}\n  testPublicDetail(side,id,journal){return structuredClone(this.#context.GL_GAME_ENGINE.getPublicCardPlayedDetail(side,id,journal,{localSide:'PLAYER'}));}\n${anchor}`);
 const {Season0HeadlessAuthority:Authority} = await import('data:text/javascript;charset=utf-8,'+encodeURIComponent(injected));
 const root=join(process.cwd(),'public/battle');
 const startingKeys={1:'s0_starter_03_red_white',2:'s0_starter_01_blue_red'};
 
 
 const {viewerSafeBoard,assertViewerSafeBoard}=await import('../server/viewer-safe.mjs');
+function projectedBoard(a,seat){
+ const b=viewerSafeBoard(a._viewForMaskingOnly(seat),{seat,revision:a.revision,secret:Buffer.alloc(32)});
+ b.appState.presentationEvents=[...b.appState.presentationEvents,...a.combatPresentationForSeat(seat),...a.discardPresentationForSeat(seat)].slice(-160);
+ annotatePlayerHistoryEffects(b);assertViewerSafeBoard(b);return b;
+}
+const uiSource=readFileSync(join(root,'shared-app/app-runtime.js'),'utf8');
+const adapterStart=uiSource.indexOf('function pvpCanonicalPlayedEvent('),adapterEnd=uiSource.indexOf('function openPlayedDetail(',adapterStart);
+assert(adapterStart>=0&&adapterEnd>adapterStart);
+const adapterSource=uiSource.slice(adapterStart,adapterEnd);
+function detailFor(a,b,owner,cardId){
+ const journal=Object.entries(b.appState.pvpActionEventsBySide).flatMap(([side,events])=>events.map(e=>({...e,side})));
+ const event=journal.find(e=>e.side===owner&&e.card_id===cardId&&e.label!=='CAST');assert(event,'Card Played event not found '+cardId);
+ const adapt=vm.runInNewContext(adapterSource+';pvpCanonicalPlayedEvent',{cv:id=>a.getCardForQA(id)});
+ const result=a.testPublicDetail(owner,event.id,journal.map(adapt).filter(Boolean));assert(result?.html,'Shared formatter produced no detail');return {event,html:result.html};
+}
+function assertManaPlayed(a,seat,spec,expected){
+ for(const viewer of [1,2]){
+  const owner=viewer===seat?'PLAYER':'AI',b=projectedBoard(a,viewer);
+  const {event,html}=detailFor(a,b,owner,spec.id);
+  assert.deepEqual((event.mana_results||[]).map(x=>[x.mode,x.removed_count,x.gained_count,x.mana_debt_added]),expected,'Committed typed resources projected in both seats');
+  if(expected.length){
+   assert(html.includes('Mana Burn'),'Card Played actual Burn absent: '+html);
+   if(expected.some(x=>x[0]==='STEAL'))assert(html.includes('Mana Steal')&&html.includes('Gained'),'Card Played Steal gain absent');
+   if(expected.some(x=>x[3]>0))assert(html.includes('Mana Debt +'),'Card Played debt missing');
+   assert(!JSON.stringify(event.mana_results).includes('class_name')&&!JSON.stringify(event.mana_results).includes('-lucien-'));
+   const receipts=(event.effect_results||[]).filter(x=>x.kind==='MANA_REMOVAL');
+   if(viewer===seat)assert.equal(receipts.length,0,'Attacker must not receive recipient-only shard colors');
+   else assert.equal(receipts.length,expected.filter(x=>x[1]>0||x[3]>0).length,'Each committed removal/debt has its exact recipient receipt');
+  }else assert(!html.includes('Mana Burn'),'Dodge must not display committed resource result');
+  const spectator=structuredClone(b);stripPrivateHistoryEffectsForSpectator(spectator);
+  const spectDetail=detailFor(a,spectator,owner,spec.id);
+  assert.deepEqual(spectDetail.event.mana_results,event.mana_results,'Spectator preserves numeric outcomes');
+  assert(!spectDetail.event.effect_results,'Spectator never receives recipient-only shard receipt');
+ }
+}
+
 for(const seat of [1,2])for(const rank of [2,3])for(const use of [false,true]){
  const a=new Authority(root);a.start({player1DeckKey:startingKeys[1],player2DeckKey:startingKeys[2]});a.completeOpening(seat,'HEADS');
  const raw=a._canonicalForServerOnly(),s=raw.appState,side=seat===1?'PLAYER':'AI',prefix=seat===1?'player':'ai';
@@ -150,6 +187,11 @@ for(const seat of [1,2]){
  assert.deepEqual(view(seat).pending.revealed_ids,['S0-MAG-001','S0-CLE-027','S0-ARC-026','S0-THF-001','S0-WAR-001']);
  a.applyIntent(seat,'commitS0BardDrawChoice',[false]);
  assert.equal(view(seat).phase,'Deploy');assert.equal(a._canonicalForServerOnly().appState[prefix+'ManaPoolCards'].length,2);
+ const log1=view(1).log,log2=view(2).log;
+ assert.deepEqual(log1,log2,'Both seats have the same public Arbalest/Maestro log');
+ assert(log1.some(x=>x.includes('Player '+seat+' uses Quick Reload')&&x.includes('returns 1 card')));
+ assert(log1.some(x=>x.includes('Player '+seat+' uses Orchestral Crescendo')&&x.includes('returns 5 cards')));
+ assert(!log1.some(x=>x.includes('S0-CLE-026')||x.includes('S0-WAR-002')||x.includes('Zol')||x.includes('Lun')||x.includes('Vae')));
  console.log('PASS Arbalest redraw then Maestro top-five, once Mana Regen seat',seat);
 }
 for(const seat of [1,2])for(const magic of [false,true])for(const partial of [false,true])for(const ally of [false,true]){
@@ -267,6 +309,7 @@ for(const seat of [1,2])for(const spec of [
   }
   else if(spec.steal){assert.equal(loss.length,2,'Steal and Burn are distinct');assert.deepEqual(loss.map(e=>[e.removed_count,e.mana_debt_added]),[[1,1],[0,2]]);assert.equal(end[other+'ManaPoolCards'].length,0);assert.equal(end[seat===1?'aiManaDebt':'manaDebt'],3);assert.equal(end[prefix+'ManaPoolCards'].length,remaining+2,'Gain 2 actual Mana Shards');}
   else{assert.equal(loss.length,1);assert.equal(loss[0].removed_count,2);assert.equal(loss[0].mana_debt_added,2);assert.equal(end[other+'ManaPoolCards'].length,0);assert.equal(end[seat===1?'aiManaDebt':'manaDebt'],3);}
+  assertManaPlayed(a,seat,spec,spec.dodge?[]:spec.steal?[['STEAL',1,2,1],['BURN',0,0,2]]:[['BURN',2,0,2]]);
   console.log('PASS Lucien',spec.dodge?'Dodge prevents Burn':spec.steal?'Distinct Steal/Burn and shared debt cap':'Mana Debt capped to Regen','seat',seat);continue;
  }
  const pending=view(defender).pending;assert.equal(pending?.type,'opponent_mana_selection','Combined Mana selection required');
@@ -282,6 +325,7 @@ for(const seat of [1,2])for(const spec of [
  assert(!after.pending&&!after.responseWindow,'No second choice or defense');
  const losses=after.presentationEvents.filter(e=>e.type==='MANA_LOSS_COMMITTED'&&e.loss_kind==='OPPONENT_REMOVE'&&e.effect_card_id===spec.id);
  assert.equal(losses.length,1,'One committed physical loss event');assert.equal(losses[0].removed_count,spec.burn);
+ assertManaPlayed(a,seat,spec,[['BURN',spec.burn,0,0]]);
  if(spec.id==='S0-MAG-023'&&spec.rank===3&&spec.burn===7){
   const log1=view(1).log,log2=view(2).log;
   assert.deepEqual(log1,log2,'Both seats see same fixed Player names and public center-lane history');
@@ -293,4 +337,40 @@ for(const seat of [1,2])for(const spec of [
  }
 
  console.log('PASS Lucien',spec.id,'rank',spec.rank,'Burn',spec.burn,'seat',seat,'presentation:',presentations.join(' | '));
+}
+
+// Reproduce the reported missing Health Potion and Ice Lance Card Played
+// details through actual accepted intents and the production shared formatter.
+for(const seat of [1,2])for(const spec of [
+ {id:'S0-ITM-001',phase:'Deploy',hero:'S0-WAR-H001',target:'PLAYER',heal:true},
+ {id:'S0-MAG-002',phase:'Battle',hero:'S0-MAG-H001',target:'AI',freeze:true}
+]){
+ const a=new Authority(root);a.start({player1DeckKey:startingKeys[1],player2DeckKey:startingKeys[2]});a.completeOpening(seat,'HEADS');
+ const raw=a._canonicalForServerOnly(),s=raw.appState,prefix=seat===1?'player':'ai',other=seat===1?'ai':'player',side=seat===1?'PLAYER':'AI';
+ s.turn=side;s.phase=spec.phase;s.round=4;s.pending=null;s.responseWindow=null;s.gameOver=false;s.pvpTurnReady=true;
+ Object.assign(s[prefix+'Heroes'].CENTER,{card_id:spec.hero,hp:50,maxHp:100,exhausted:false,statuses:[],attachments:[null,null]});
+ Object.assign(s[other+'Heroes'].CENTER,{card_id:'S0-WAR-H001',hp:100,maxHp:100,exhausted:false,statuses:[],attachments:[null,null]});
+ s[prefix+'Hand']=[spec.id];s[other+'Hand']=[];s.racial=s.aiRacial=0;
+ s[prefix+'ManaPoolCards']=Array.from({length:12},(_,i)=>({uid:'QA-heal-private-'+i,kind:'MANA',class_name:'',owner_side:side}));s[seat===1?'mana':'aiMana']=12;
+ a.injectTestFixture(raw);const view=i=>projectedBoard(a,i);
+ a.applyIntent(seat,'beginPlayFromHand',[0]);
+ if(spec.freeze)a.applyIntent(seat,'chooseHeroFromBoard',['PLAYER','CENTER']);
+ a.applyIntent(seat,'chooseHeroFromBoard',[spec.target,'CENTER']);
+ if(view(seat).appState.pending?.type==='mana_shard_payment_choice')a.applyIntent(seat,'commitManaShardPaymentChoice',[]);
+ if(view(3-seat).appState.responseWindow)a.applyIntent(3-seat,'responsePassNoStuck',[]);
+ const end=a._canonicalForServerOnly().appState;
+ if(spec.heal)assert.equal(end[prefix+'Heroes'].CENTER.hp,80);
+ else assert(end[other+'Heroes'].CENTER.statuses.some(x=>x.name==='Freeze'&&x.duration===1));
+ for(const viewer of [1,2]){
+  const b=view(viewer),owner=viewer===seat?'PLAYER':'AI',d=detailFor(a,b,owner,spec.id);
+  if(spec.heal){assert.equal(d.event.healing_by_hero[0].healed,30);assert.equal(d.event.healing_by_hero[0].hp_before,50);assert.equal(d.event.healing_by_hero[0].hp_after,80);assert(d.html.includes('Healing: 30 HP')&&d.html.includes('50 → 80'),'HP heal in Card Played '+d.html);}
+  else{assert.equal(d.event.status_by_hero[0].status,'Freeze');assert.equal(d.event.status_by_hero[0].before,0);assert.equal(d.event.status_by_hero[0].after,1);assert(d.html.includes('Freeze: 0 → 1 turns'),'Freeze in Card Played '+d.html);}
+  assert(!JSON.stringify(d.event).includes('QA-heal-private-'),'No private UID in public played detail');
+  const spectator=structuredClone(b);stripPrivateHistoryEffectsForSpectator(spectator);const sd=detailFor(a,spectator,owner,spec.id);assert.deepEqual(sd.event.healing_by_hero,d.event.healing_by_hero);assert.deepEqual(sd.event.status_by_hero,d.event.status_by_hero);
+ }
+ const log1=view(1).appState.log,log2=view(2).appState.log;
+ assert.deepEqual(log1,log2);
+ const expected=spec.heal?'Player '+seat+' Center heals 30 HP.':'Player '+(3-seat)+' Center: Freeze 0 → 1 turns.';
+ assert.equal(log1.filter(line=>line===expected).length,1,'One public effect log line '+JSON.stringify(log1));
+ console.log('PASS committed',spec.heal?'Health Potion heal30 and HP delta':'Ice Lance Freeze status','detail/log both viewers and spectator seat',seat);
 }

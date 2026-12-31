@@ -56,14 +56,14 @@ export function annotatePlayerHistoryEffects(board) {
       add(action,{id:note.id,kind:'DISCARD',origin:['HAND','MAIN_DECK','EXP','FIELD'].includes(note.origin)?note.origin:'UNKNOWN',
         target_hero_card_id:cardId(note.target_hero_card_id)?note.target_hero_card_id:null,
         count:finite(note.count)||cards.length,card_ids:cards});
-    }else if(note.type==='MANA_LOSS_COMMITTED'&&finite(note.removed_count)>0){
+    }else if(note.type==='MANA_LOSS_COMMITTED'&&(finite(note.removed_count)>0||finite(note.mana_debt_added)>0)){
       const actor=note.source_side==='PLAYER'?'PLAYER':'AI';
       const action=actionFor(journal,actor,note);
       const shards=(Array.isArray(note.removed_shards)?note.removed_shards:[]).slice(0,12).map(sh=>({
         kind:sh?.kind==='CLASS'?'CLASS':'MANA',
         class_name:sh?.kind==='CLASS'?text(sh.class_name).slice(0,30):''
       }));
-      add(action,{id:note.id,kind:'MANA_REMOVAL',count:finite(note.removed_count),removed_shards:shards});
+      add(action,{id:note.id,kind:'MANA_REMOVAL',count:finite(note.removed_count),mana_debt_added:finite(note.mana_debt_added),removed_shards:shards});
     }
   }
   return board;

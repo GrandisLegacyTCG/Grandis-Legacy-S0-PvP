@@ -486,3 +486,7 @@ html:root[data-gl-platform].gl-adaptive-stage.gl-pvp-mobile-gameplay .battlefiel
 .gl-touch-response-panel{left:50%;transform:translateX(-50%);}
 html[data-gl-platform="desktop"] .gl-touch-response-panel{justify-content:flex-start;}
 body:has(.sidebar:is(.history-open,.battlelog-open)) .gl-touch-response-overlay{visibility:hidden!important;}
+
+/* Match VS AI: a disabled action may still be held for its explanation. */
+html[data-gl-platform="mobile"] .gl-phone-disabled-help{display:inline-flex;max-width:100%;pointer-events:auto;touch-action:manipulation;}
+html[data-gl-platform="mobile"] .gl-phone-disabled-help>button:disabled{pointer-events:none!important;}

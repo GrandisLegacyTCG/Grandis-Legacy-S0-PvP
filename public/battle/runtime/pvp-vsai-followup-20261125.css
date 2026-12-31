@@ -182,3 +182,19 @@ html:root .gl-vsai-choice-overlay.gl-choice-swap .gl-swap-choice-frame{
 
 /* RC47 center action rows; CHOOSE ACTION is intentionally excluded. */
 html:root body.gl-center-choice-active .gl-center-choice-stage.open .gl-center-choice-actions{justify-self:center;margin-inline:auto;}
+
+/* Review parity: native DB dialog owns sizing and scrolling; outer viewport
+ * must not cap the iframe to the card's first measured height. */
+.gl-card-review-overlay.open{padding:0!important;}
+.gl-card-review-overlay.open .gl-card-review-panel,
+.gl-card-review-overlay.open .gl-card-review-body,
+.gl-card-review-overlay.open .gl-db158-review-frame{width:100%!important;max-width:100%!important;height:100%!important;max-height:100%!important;min-height:0!important;overflow:hidden!important;}
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay .gl-card-review-overlay.open .gl-card-review-panel,
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay .gl-card-review-overlay.open .gl-card-review-body,
+html.gl-adaptive-stage.gl-pvp-mobile-gameplay .gl-card-review-overlay.open .gl-db158-review-frame{width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;}
+html.gl-pvp-mobile-desktop #pvpS0CardPreview.gl-card-review-overlay.open{padding:0!important;}
+html.gl-pvp-mobile-desktop #pvpS0CardPreview.gl-card-review-overlay.open :is(.gl-card-review-panel,.gl-card-review-body,.gl-db158-review-frame){width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;}
+/* A loaded iframe has its own single close X; keep a parent close only while
+ * loading or if the renderer fails. */
+.gl-card-review-panel:has(.gl-card-review-body.gl-review-ready):not(:has(.gl-review-emergency-art))>.gl-card-review-outer-close{display:none!important;}
+.gl-card-review-panel:has(.gl-review-emergency-art)>.gl-card-review-outer-close{display:block!important;}

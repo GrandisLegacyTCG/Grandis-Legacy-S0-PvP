@@ -516,7 +516,7 @@ let lobbyReviewOverlay=null;
 function ensureLobbyReview(){
   if(lobbyReviewOverlay)return lobbyReviewOverlay;
   const el=document.createElement('div');el.className='gl-card-review-overlay';el.id='pvpS0CardPreview';
-  el.innerHTML='<section class="gl-card-review-panel" role="dialog" aria-modal="true" aria-label="Card Review"><div class="gl-card-review-body"></div></section>';
+  el.innerHTML='<section class="gl-card-review-panel" role="dialog" aria-modal="true" aria-label="Card Review"><button class="gl-card-review-outer-close gl-card-review-close" type="button" aria-label="Close Card Review">×</button><div class="gl-card-review-body"></div></section>';
   document.body.appendChild(el);
   el.addEventListener('click',e=>{if(e.target===el||e.target.closest('.gl-card-review-close'))closeS0CardPreview()});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&el.classList.contains('open'))closeS0CardPreview()});
@@ -528,14 +528,7 @@ function ensureLobbyReview(){
       const next=String(e.data.cardId||'');
       if(lobbyReviewProgressionIds.includes(next))openS0CardPreview(next,{keepLobbyLineage:true});
     }
-    if(e.data?.kind==='GL_S0_REVIEW_FIT'&&el.classList.contains('open')){
-      const h=Number(e.data.height);
-      if(Number.isFinite(h)&&h>100){
-        const root=document.documentElement,mobile=root.classList.contains('gl-pvp-mobile-desktop');
-        const logicalHeight=mobile?Math.min(590,parseFloat(root.style.getPropertyValue('--gl-pvp-mobile-height'))||545):window.innerHeight;
-        frame.style.setProperty('height',Math.min(Math.ceil(h),Math.max(250,logicalHeight-20))+'px','important');
-      }
-    }
+    if(e.data?.kind==='GL_S0_REVIEW_FIT')return;
   });
   lobbyReviewOverlay=el;return el;
 }
@@ -548,8 +541,9 @@ function openS0CardPreview(cardId,options=null){
   const el=ensureLobbyReview(),body=el.querySelector('.gl-card-review-body');
   if(options?.lobbyLineageIds)lobbyReviewProgressionIds=options.lobbyLineageIds.slice(0,3);
   else if(!options?.keepLobbyLineage)lobbyReviewProgressionIds=[];
+  body.classList.remove('gl-review-ready');
   if(!window.GL_DB158_REVIEW?.mount?.(body,cardId,lobbyReviewProgressionIds)){
-    body.innerHTML='<button type="button" class="gl-card-review-close">Close</button><img class="gl-card-review-image" src="'+esc(localCardArt(cardId))+'" alt="'+esc(cardName(cardId))+'">';
+    body.innerHTML='<img class="gl-card-review-image" src="'+esc(localCardArt(cardId))+'" alt="'+esc(cardName(cardId))+'">';
   }
   el.classList.add('open');
 }

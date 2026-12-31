@@ -3499,6 +3499,17 @@ function showAppliedStatus(hero,n){
     queueNegationFeedback(state,counterSide,counterCardId,targetSide,targetCardId,feedbackContext,'NEGATE-'+state.presentationEventSequence);
     if(state.presentationEvents.length>160)state.presentationEvents=state.presentationEvents.slice(-160);
   }
+  function pvpCommittedActionForEvent(state,side,eventId,cardId){
+    if(!state?.pvpHumanVsHuman||!eventId)return null;
+    var matches=((state.pvpActionEventsBySide||{})[side]||[]).filter(function(e){return (e.id===eventId||e.local_event_id===eventId)&&(!cardId||e.card_id===cardId);});
+    return matches.length===1?matches[0]:null;
+  }
+  function pvpRecordPublicAuditRow(state,side,event,cardId,key,row){
+    var canonical=event&&pvpCommittedActionForEvent(state,side,event.id,cardId);
+    if(!canonical)return;
+    canonical[key]=canonical[key]||[];
+    canonical[key].push(clone(row));
+  }
   function findPlayedEventStrict(state,side,eventId){
     if(!eventId||!state)return null;
     var source=side==='PLAYER'?state.playerPlayedEvents:state.opponentPlayedEvents;
@@ -7797,9 +7808,10 @@ function showAppliedStatus(hero,n){
     if(sourceEvt){
       var passive=passiveBonus?resolvedClassAbility(sourceHero):null;
       sourceEvt.status_breakdown=sourceEvt.status_breakdown||[];
-      sourceEvt.status_breakdown.push({name:cardName(card(heroIdFrom(targetHero))),side:targetLoc&&targetLoc.side||'',lane:targetLoc&&targetLoc.lane||'',
+      var statusAudit={name:cardName(card(heroIdFrom(targetHero))),side:targetLoc&&targetLoc.side||'',lane:targetLoc&&targetLoc.lane||'',
         status:e.status,base_duration:baseDuration,bonus_duration:passiveBonus,bonus_name:passive&&passive.name||'',
-        duration_applied:dur,previous_duration:before,final_duration:after,limit:Number(/^(Bleed|Burn|Freeze|Poison|Stun)$/i.test(e.status)?6:0)});
+        duration_applied:dur,previous_duration:before,final_duration:after,limit:Number(/^(Bleed|Burn|Freeze|Poison|Stun)$/i.test(e.status)?6:0)};
+      sourceEvt.status_breakdown.push(statusAudit);pvpRecordPublicAuditRow(appState,eventSide,sourceEvt,sourceCardId,'status_breakdown_by_hero',statusAudit);
     }
     return e.status+' '+dur;
   }
@@ -8078,10 +8090,11 @@ function showAppliedStatus(hero,n){
     if(sourceEvent){
       var ability=resolvedClassAbility(sourceHero);
       sourceEvent.healing_breakdown=sourceEvent.healing_breakdown||[];
-      sourceEvent.healing_breakdown.push({name:cardName(card(heroIdFrom(targetHero))),side:targetLoc&&targetLoc.side||'',lane:targetLoc&&targetLoc.lane||'',
+      var healAudit={name:cardName(card(heroIdFrom(targetHero))),side:targetLoc&&targetLoc.side||'',lane:targetLoc&&targetLoc.lane||'',
         base:Number(amount||0),source_bonus:Number(classBonus||0),source_bonus_name:classBonus?(ability&&ability.name||'Class Passive'):'',
         received_bonus:Number(ringBonus||0),received_bonus_name:ringBonus?'Ring of Grace':'',
-        attempted:Number(amount||0)+bonus,healed:diff,hp_before:before,hp_after:targetHero.hp,max_hp:Number(targetHero.maxHp||100)});
+        attempted:Number(amount||0)+bonus,healed:diff,hp_before:before,hp_after:targetHero.hp,max_hp:Number(targetHero.maxHp||100)};
+      sourceEvent.healing_breakdown.push(healAudit);pvpRecordPublicAuditRow(state,side,sourceEvent,sourceCard.card_id,'healing_by_hero',healAudit);
     }
     if(diff>0){
       pushLog(state, cardName(sourceCard)+' heals '+cardName(card(targetHero.card_id))+' for '+diff+(bonus?' including +'+bonus+' bonus':'')+(reason?' ('+reason+')':'')+'.');
@@ -8958,7 +8971,7 @@ function showAppliedStatus(hero,n){
     rawReasons=(rawReasons||[]).filter(Boolean);var candidates=responseCandidateHeroes(state,responderSide,c,incoming);
     if(requiresSourceHero(c)&&candidates.length){
       if(!candidates.some(function(h){return responseHeroClassMatches(c,h);}))return 'This Hero’s class cannot use this card.';
-      if(!candidates.some(function(h){return responseHeroLineageRankMatches(c,h);}))return 'This Hero’s lineage or rank cannot use this card.';
+      if(!candidates.some(function(h){return responseHeroLineageRankMatches(c,h);}))return 'This Hero’s Class or Rank cannot use this card.';
     }
     var mana=rawReasons.find(function(x){return /not enough mana|needs?\s*\d+.*available|requires?\s*\d+.*available/i.test(x);});
     if(mana){var nums=String(mana).match(/\d+/g)||[];return nums.length>=2?('Not enough Mana. Requires '+nums[0]+'; '+nums[1]+' available.'):'Not enough Mana.';}
@@ -8982,9 +8995,9 @@ function showAppliedStatus(hero,n){
     if((isThiefDodgeResponseCard(c)||isDodgeResponseCard(c))&&incoming.cannot_dodge) reasons.push('The incoming effect cannot be Dodged.');
     if((isThiefDodgeResponseCard(c)||isDodgeResponseCard(c))&&defender&&hasStatus(defender,'Freeze')) reasons.push(cardName(card(defender.card_id))+' is Frozen and cannot Dodge.');
     if(incoming.cannot_block && c.card_id!=='S0-WAR-011' && Array.isArray(c.effect) && c.effect.some(function(e){return e.kind==='block_damage'||e.kind==='protective_def_response_block';})) reasons.push('The incoming effect cannot be Blocked.');
-    if(isSpectralGrapplingHookCard(c)&&!spectralGrapplingHookResponderValid(defender)) reasons.push('This Response Window requires the affected Hero to have Archer or Thief lineage for Spectral Grappling Hook.');
+    if(isSpectralGrapplingHookCard(c)&&!spectralGrapplingHookResponderValid(defender)) reasons.push('This Response Window requires the affected Hero to be an Archer or Thief Class Hero for Spectral Grappling Hook.');
 
-    if(isChainMailCard(c)&&!chainMailResponderValid(defender)) reasons.push('This Response Window requires the affected Hero to have Warrior, Archer, or Thief lineage for Chain Mail.');
+    if(isChainMailCard(c)&&!chainMailResponderValid(defender)) reasons.push('This Response Window requires the affected Hero to be a Warrior, Archer, or Thief Class Hero for Chain Mail.');
     if((incoming.affected_lanes||[]).length>1&&!(isSacredBulwarkCard(c)||isBlessingDivinityCard(c)||isDefensiveFormationCard(c)||isSpectralGrapplingHookCard(c)||isChainMailCard(c)||isRingProtectionCard(c)||isSmokeScreenCard(c)||isTacticalAdaptationCard(c))) reasons.push('This card cannot protect the full multi-target response frame.');
     var kind=responseKind(c,incoming);
     if(!kind&&!reasons.length) reasons.push('This card does not match the incoming '+String(incoming.damage_type||'')+' damage / '+String(incoming.attack_type||'Attack')+' response condition.');
@@ -8995,7 +9008,7 @@ function showAppliedStatus(hero,n){
     } else if(isAlliedSourceDefenseCard(c)){
       var any=false, sample=[];
       LANE_ORDER.forEach(function(lane){var h=sideHeroes(state,responderSide)[lane],rr=responseSourceLegalityReasons(state,responderSide,c,h);if(!rr.length){var pol=attachmentPolicyForCard(c,h);if(!pol||attachmentSlotIndex(h)!==-1)any=true;}else sample=sample.concat(rr);});
-      if(!any) reasons.push(sample[0]||'No allied Hero meets this card’s Class, Rank, Lineage, status, Mana, or Attachment requirements.');
+      if(!any) reasons.push(sample[0]||'No allied Hero meets this card’s Class, Rank, status, Mana, or Attachment requirements.');
     } else if(requiresSourceHero(c)||isSpectralGrapplingHookCard(c)||isChainMailCard(c)||isRingProtectionCard(c)){
       var rr=responseSourceLegalityReasons(state,responderSide,c,defender); rr.forEach(function(x){reasons.push(x);});
     } else {
@@ -10660,7 +10673,12 @@ function showAppliedStatus(hero,n){
       (p.mode==='REMOVE_AND_GAIN_OWN'?'Mana Steal':'Mana Burn');
     var eventCard=p.direct_source&&p.direct_source.card_id||p.continuation&&p.continuation.action&&p.continuation.action.card_id||null;
     var eventId=p.direct_source&&p.direct_source.event_id||p.continuation&&p.continuation.action&&(p.continuation.action.player_event_id||p.continuation.action.opponent_event_id||p.continuation.action.ai_event_id)||null;
-    notifyLocalManaLoss(state,targetSide,p.side,effectLabel,removed,{mana_debt_added:debt,card_id:eventCard,action_id:eventId});
+    var canonicalResourceAction=pvpCommittedActionForEvent(state,p.side,eventId,eventCard);
+    var lossRecorded=notifyLocalManaLoss(state,targetSide,p.side,effectLabel,removed,{mana_debt_added:debt,card_id:eventCard,action_id:canonicalResourceAction?.id||eventId});
+    if(canonicalResourceAction){
+      canonicalResourceAction.mana_results=canonicalResourceAction.mana_results||[];
+      canonicalResourceAction.mana_results.push({mode:p.mode==='REMOVE_AND_GAIN_OWN'?'STEAL':'BURN',target_side:targetSide,removed_count:removed.length,gained_count:gained.length,mana_debt_added:debt,requested_count:requested,loss_event_id:lossRecorded?'MANA-LOSS-'+state.presentationEventSequence:null});
+    }
     if(eventCard)recordPlayedResolvedEffect(state,p.side,eventCard,null,p.mode==='REMOVE_AND_GAIN_OWN'?'MANA STEAL':'MANA BURN',p.mode==='REMOVE_AND_GAIN_OWN'?'Mana Steal':'Mana Burn','Removed: '+(manaShardResultDescription(removed)||'0 Mana Shards')+'.'+(p.mode==='REMOVE_AND_GAIN_OWN'?' Gained: '+gained.length+' Mana Shard'+(gained.length===1?'':'s')+'.':'')+(debt?' Mana Debt +'+debt+'.':''),eventId,'team');
     if(p.direct_source){
       var d=p.direct_source;
@@ -12103,7 +12121,7 @@ function getActivatedHeroAbilities(state, side, lane){
     var amount=Number(ability.amount||0),classAbilityName=ability.label||'Class Ability';
     var eventExtra={action_line:'Action: '+(side==='PLAYER'?'You':'AI')+' used Class Ability '+classAbilityName+'.',source_side:side,source_lane:lane,target_side:side,target_lane:targetLane,result_lines:['Spent '+manaShardResultDescription(spentAbilityShards)+'.']};
     var abilityEvent=!state.pvpHumanVsHuman?(side==='PLAYER'?recordLocalPlayerAction(state,'ABILITY',source.card_id,classAbilityName,'Class Ability activated.',eventExtra):recordOpponentAction(state,'ABILITY',source.card_id,'AI '+classAbilityName,'Class Ability activated.',eventExtra)):null;
-    var healResult=healHeroIfLegal(state,target,amount,card(source.card_id),source,classAbilityName+' activated ability'),healed=Number(healResult&&healResult.healed||0);
+    var abilityHpBefore=Number(target.hp||0);var healResult=healHeroIfLegal(state,target,amount,card(source.card_id),source,classAbilityName+' activated ability'),healed=Number(healResult&&healResult.healed||0);
     if(ability.exhaust){source.exhausted=true; source.exhaust_reason='Activated class ability used.';}
     if(ability.once_per_turn)source.class_ability_used_turn=runtimeTurnStamp(state);
     pushLog(state, side+' uses Class Ability '+classAbilityName+' from '+cardName(card(source.card_id))+' to heal '+targetLane+' by '+healed+'.');
@@ -12112,7 +12130,7 @@ function getActivatedHeroAbilities(state, side, lane){
     if(Number(ability.cost||0)>0&&(side==='PLAYER'||state.pvpHumanVsHuman)&&['Crusader','Paladin'].indexOf(heroClass(source))>=0)
       notifyLocalManaLoss(state,side,side,classAbilityName,spentAbilityShards);
     if(abilityEvent)appendCardPlayedResultForSide(state,side,side==='PLAYER'?abilityEvent:null,side==='AI'?abilityEvent:null,['Actual healing: '+healed+'.'].concat(ability.exhaust?['Source Hero Exhausted.']:[]));
-    if(state.pvpHumanVsHuman) recordPvpSideAction(state,side,'ABILITY',source.card_id,classAbilityName,side+' uses Class Ability '+classAbilityName+'.',{action_line:'Action: '+side+' used Class Ability '+classAbilityName+'.', source_side:side, source_lane:lane, target_side:side, target_lane:targetLane, result_lines:['Healed '+targetLane+' by '+amount+'.'].concat(ability.exhaust?['Source Hero Exhausted.']:[])});
+    if(state.pvpHumanVsHuman) recordPvpSideAction(state,side,'ABILITY',source.card_id,classAbilityName,side+' uses Class Ability '+classAbilityName+'.',{action_line:'Action: '+side+' used Class Ability '+classAbilityName+'.', source_side:side, source_lane:lane, target_side:side, target_lane:targetLane, result_lines:['Healed '+targetLane+' by '+healed+'.'].concat(ability.exhaust?['Source Hero Exhausted.']:[]),healing_by_hero:[{name:cardName(card(heroIdFrom(target))),side:side,lane:targetLane,healed:healed,hp_before:abilityHpBefore,hp_after:Number(target.hp||0)}]});
     state.pending=null; activateNextSaintPurifyChoice(state); syncCounts(state); render(); return true;
   }
   function racialTokenKey(side){ return side==='PLAYER'?'racial':'aiRacial'; }
@@ -13265,6 +13283,7 @@ function getActivatedHeroAbilities(state, side, lane){
     sideHeroes(state,side)[current.source_lane].class_ability_used_turn=runtimeTurnStamp(state);
     if(!skip){deck.splice(0,top.length);top.forEach(function(id,i){if(chosen.includes(i))sideDiscard(state,side).push(id);else deck.push(id);});}
     pushLog(state,side+' '+(skip?'skips ': 'resolves ')+current.name+(skip?'.':': discarded '+chosen.length+' Note card(s); remaining cards to bottom in original order.'));
+    if(!skip)pvpResourceLog(state,{kind:'BARD_DRAW',side:side,ability:current.name,count:chosen.length,revealed:top.length,bottom:top.length-chosen.length});
     if(side==='AI'&&!state.pvpHumanVsHuman&&!skip)recordOpponentAction(state,'ABILITY',current.source_id,'AI '+current.name,'AI discarded '+chosen.length+' Note card(s).',{source_side:'AI',source_lane:current.source_lane,result_lines:['Discarded '+chosen.length+' from revealed Main Deck cards.']});
     var resume=!!(p&&p.type==='s0_bard_draw_choice'&&state.drawPhaseContinuation&&state.drawPhaseContinuation.step==='MANA_REGEN');
     state.pending=null;closeChoice();syncCounts(state);
@@ -15235,7 +15254,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     if(!h || !drawn){ appState.pending=null; finishDrawReplacementChoice(appState,p.side||'PLAYER'); return; }
     if(SUPPRESS_RENDER || !$('choiceOverlay')) return;
     $('choiceTitle').textContent=p.abilityName+' — Draw Review'; $('choiceConfirm').style.display='none';
-    $('choiceBody').innerHTML='<div class="compact-decision-layout"><button class="compact-choice-card" type="button" data-preview="'+esc(drawn)+'"><img src="'+esc(fullFor(drawn))+'" alt="'+esc(cardName(card(drawn)))+'"></button><div class="compact-choice-actions"><button type="button" class="mini-action" data-draw-replacement-choice="keep"><strong>Keep Card</strong></button><button type="button" class="mini-action gold" data-draw-replacement-choice="redraw"><strong>Shuffle &amp; Redraw</strong></button></div></div>';
+    $('choiceBody').innerHTML='<div class="compact-decision-layout"><button class="compact-choice-card" type="button" data-preview="'+esc(drawn)+'"><img src="'+esc(fullFor(drawn))+'" alt="'+esc(cardName(card(drawn)))+'"></button><div class="compact-choice-actions"><button type="button" class="mini-action" data-draw-replacement-choice="keep"><strong>Keep Card</strong></button><button type="button" class="mini-action gold" data-draw-replacement-choice="redraw"><strong>Return &amp; Redraw</strong></button></div></div>';
     $('choiceOverlay').classList.add('open');
   }
   function finishDrawReplacementChoice(state, side){
@@ -15256,7 +15275,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     }
     if(useRedraw){
       var returned=hand.splice(idx,1)[0];deck.push(returned);if(source)source.draw_replacement_used_turn=runtimeTurnStamp(appState);
-      pushLog(appState,(p.abilityName||'Draw Review')+' returns '+cardName(card(returned))+' to the bottom of Main Deck, then redraws.');appState.pending=null;closeChoice();
+      pushLog(appState,(p.abilityName||'Draw Review')+' returns '+cardName(card(returned))+' to the bottom of Main Deck, then redraws.');pvpResourceLog(appState,{kind:'ARBALEST_REDRAW',side:side,ability:p.abilityName,count:1});appState.pending=null;closeChoice();
       if(SUPPRESS_RENDER){drawOne(appState,side,true,{suppressDrawReplacement:true,deferAnimation:true});finishDrawReplacementChoice(appState,side);return true;}
       appState.drawPresentationPending=true;var reservation=reserveMainDeckDraw(appState,side,true,{reason:'DRAW_REPLACEMENT',suppressDrawReplacement:true});syncCounts(appState);render();queueReservedMainDeckDraw(reservation,appState,{onComplete:function(){appState.drawPresentationPending=false;finishDrawReplacementChoice(appState,side);}});return true;
     }
@@ -15490,7 +15509,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     var p=appState.pending; finalizeCommittedSourceCard(appState,{commit_token:p.commit_token},p.side,p.source_card_id,'discard',{reason:'Magic Scope reveal closed'}); pushLog(appState,cardName(card(p.source_card_id))+' reveal closes and the Item moves to Discard Pile.'); appState.pending=null; closeChoice(); syncCounts(appState); render(); return true;
   }
 
-  function handleChoiceConfirm(){ if(appState&&appState.pending&&appState.pending.type==='s0_bard_draw_choice') return commitS0BardDrawChoice(false); else if(appState&&appState.pending&&appState.pending.type==='mana_shard_payment_choice') commitManaShardPaymentChoice(); else if(appState&&appState.pending&&appState.pending.type==='magic_scope_reveal') commitMagicScopeReveal(); else if(appState&&appState.pending&&appState.pending.type==='hand_limit_discard') commitHandLimitDiscard(); else if(appState&&appState.pending&&appState.pending.type==='card_search_choice') commitCardSearchChoice(); else if(appState&&appState.pending&&appState.pending.type==='legacy_defeat_choice') commitLegacyDefeatChoice(); else if(appState&&appState.pending&&appState.pending.type==='scouting_exp_selection') return commitScoutingExpChoice(); else if(appState&&appState.pending&&appState.pending.type==='trial_rankup_return_exp') trialConfirmRankUpReturn(); else if(appState&&appState.pending&&appState.pending.type==='crystal_ball_reorder') commitCrystalBallReorder(); else if(appState&&appState.pending&&appState.pending.type==='mana_spend_choice') commitArrowBarrageManaSpend(); else if(appState&&appState.pending&&appState.pending.type==='draw_replacement_choice') showInfo('Choice Required','Choose Keep Card or Shuffle & Redraw for this Draw Phase ability.'); else if(appState&&appState.pending&&appState.pending.type==='optional_magical_surge') showInfo('Choice Required','Choose Use or Do Not Use for this optional class ability.'); else if(appState&&appState.pending&&appState.pending.type==='status_removal_choice') commitStatusRemovalChoice(); else if(appState&&appState.pending&&appState.pending.type==='saint_purify_choice') commitSaintPurifyChoice(); else if(appState&&appState.pending&&appState.pending.type==='opponent_hand_choice') commitOpponentHandChoice(); else if(appState&&appState.pending&&appState.pending.type==='opponent_mana_selection') commitOpponentManaSelection(); else if(appState&&appState.pending&&appState.pending.type==='response_payment_choice') commitResponsePaymentChoice(); else if(appState&&appState.pending&&appState.pending.type==='exact_two_target_selection') performDualArrowPairChoice('confirm'); else if(appState&&appState.pending&&appState.pending.type==='legacy_cost_selection') commitLegacyCostChoice(); else if(appState&&appState.pending&&appState.pending.type==='legacy_card_choice') commitLegacyCardChoice(); else if(appState&&appState.pending&&appState.pending.type==='optional_swap') showInfo('Swap Decision Required','Choose Swap or Do Not Swap.'); else if(appState&&appState.pending&&appState.pending.type==='optional_target_swap') showInfo('Swap Required','Choose an eligible adjacent opposing Hero or Legacy, or SKIP.'); else if(appState&&appState.pending&&appState.pending.type==='manual_reposition') showInfo('Reposition','Choose a Reposition pair or Cancel.'); else closeChoice(); }
+  function handleChoiceConfirm(){ if(appState&&appState.pending&&appState.pending.type==='s0_bard_draw_choice') return commitS0BardDrawChoice(false); else if(appState&&appState.pending&&appState.pending.type==='mana_shard_payment_choice') commitManaShardPaymentChoice(); else if(appState&&appState.pending&&appState.pending.type==='magic_scope_reveal') commitMagicScopeReveal(); else if(appState&&appState.pending&&appState.pending.type==='hand_limit_discard') commitHandLimitDiscard(); else if(appState&&appState.pending&&appState.pending.type==='card_search_choice') commitCardSearchChoice(); else if(appState&&appState.pending&&appState.pending.type==='legacy_defeat_choice') commitLegacyDefeatChoice(); else if(appState&&appState.pending&&appState.pending.type==='scouting_exp_selection') return commitScoutingExpChoice(); else if(appState&&appState.pending&&appState.pending.type==='trial_rankup_return_exp') trialConfirmRankUpReturn(); else if(appState&&appState.pending&&appState.pending.type==='crystal_ball_reorder') commitCrystalBallReorder(); else if(appState&&appState.pending&&appState.pending.type==='mana_spend_choice') commitArrowBarrageManaSpend(); else if(appState&&appState.pending&&appState.pending.type==='draw_replacement_choice') showInfo('Choice Required','Choose Keep Card or Return & Redraw for this Draw Phase ability.'); else if(appState&&appState.pending&&appState.pending.type==='optional_magical_surge') showInfo('Choice Required','Choose Use or Do Not Use for this optional class ability.'); else if(appState&&appState.pending&&appState.pending.type==='status_removal_choice') commitStatusRemovalChoice(); else if(appState&&appState.pending&&appState.pending.type==='saint_purify_choice') commitSaintPurifyChoice(); else if(appState&&appState.pending&&appState.pending.type==='opponent_hand_choice') commitOpponentHandChoice(); else if(appState&&appState.pending&&appState.pending.type==='opponent_mana_selection') commitOpponentManaSelection(); else if(appState&&appState.pending&&appState.pending.type==='response_payment_choice') commitResponsePaymentChoice(); else if(appState&&appState.pending&&appState.pending.type==='exact_two_target_selection') performDualArrowPairChoice('confirm'); else if(appState&&appState.pending&&appState.pending.type==='legacy_cost_selection') commitLegacyCostChoice(); else if(appState&&appState.pending&&appState.pending.type==='legacy_card_choice') commitLegacyCardChoice(); else if(appState&&appState.pending&&appState.pending.type==='optional_swap') showInfo('Swap Decision Required','Choose Swap or Do Not Swap.'); else if(appState&&appState.pending&&appState.pending.type==='optional_target_swap') showInfo('Swap Required','Choose an eligible adjacent opposing Hero or Legacy, or SKIP.'); else if(appState&&appState.pending&&appState.pending.type==='manual_reposition') showInfo('Reposition','Choose a Reposition pair or Cancel.'); else closeChoice(); }
   function executeConfirmedSurrender(){
     if(appState && matchStarted && !appState.gameOver){ closeInfo(); finishGame(appState,'AI','PLAYER surrendered the match.'); syncCounts(appState); render(); showResult(); }
     else showInfo('Surrender','No active match to surrender.');
@@ -16591,7 +16610,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
       // clear outcome lines. No changes to the underlying card definition.
       if(!incoming){
         var concise={
-          'S0-EVT-003':'Discard 1 non-Ultimate EXP from an opposing Hero.',
+          'S0-EVT-003':'Discard 2 non-Ultimate EXP from an opposing Hero (or all eligible EXP if fewer).',
           'S0-EVT-004':'Tribute 1 non-Ultimate Skill from Hand to one of your Heroes.\nRank up immediately if EXP is sufficient.',
           'S0-EVT-007':'Negate an incoming Physical/Magical Attack; return it to its owner’s Hand.\nCannot negate Casting or Ultimate Attacks.',
           'S0-EVT-008':'Gain 1 Racial Coin.',
