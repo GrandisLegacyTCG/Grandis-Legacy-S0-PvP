@@ -1444,10 +1444,16 @@ body.gl-center-choice-active .gl-modal-hover-preview.open{z-index:2147483000!imp
 }
 /* Keep the hover target still; the eight-pixel lift could move the card away
    from a stationary cursor and dismiss its preview immediately. */
+/* Bard/Maestro eligible Notes glow until chosen; no gold outline. */
+.gl-center-mode-bard .gl-center-choice-card.is-clickable:not(.is-selected),
 .gl-center-mode-bard .gl-center-choice-card.is-clickable:hover:not(.is-selected){
   transform:translateY(0)!important;
-  filter:drop-shadow(0 0 7px rgba(244,211,94,.52)) drop-shadow(0 7px 14px rgba(0,0,0,.62))!important;
+  filter:drop-shadow(0 0 10px rgba(230,248,255,.90)) drop-shadow(0 0 18px rgba(177,229,255,.45))!important;
 }
+.gl-center-mode-bard .gl-center-choice-card.is-selected{
+  filter:drop-shadow(0 11px 18px rgba(0,0,0,.75))!important;
+}
+.gl-center-mode-bard .gl-center-choice-card.is-selected::after{display:none!important;}
 
 /* RC25 staging follow-up: a legal Response PLAY control must be visibly above
    the attention dimmer, rather than leaving a bright card with a dark button.

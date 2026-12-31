@@ -3441,7 +3441,7 @@ function renderCenterChoiceStage(s){
     titleText=String(p.ability_name||(max===5?'ORCHESTRAL CRESCENDO':'PROLONGED SYMPHONY')).toUpperCase();
     helperText=p.selection_active?'Choose any Zol, Lun or Vae to discard. All remaining cards return to the bottom in original order.':'Look at the top '+max+' cards of your Main Deck?';
     statusText=p.selection_active?chosen.size+' SELECTED FOR DISCARD':'OPTIONAL CLASS ABILITY';
-    cards=ids.map((id,i)=>({key:String(i),idx:i,card_id:id,front:art(id),back:'/pvp/assets/ui/back-main.webp',faceUp:true,selected:chosen.has(i),clickable:notes.has(id),label:cv(id)?.name||id}));
+    cards=p.selection_active?ids.map((id,i)=>({key:String(i),idx:i,card_id:id,front:art(id),back:'/pvp/assets/ui/back-main.webp',faceUp:true,selected:chosen.has(i),clickable:notes.has(id),label:cv(id)?.name||id})):(s.playerHeroes?.[p.source_lane]?.card_id?[{key:'hero',idx:-1,card_id:s.playerHeroes[p.source_lane].card_id,front:art(s.playerHeroes[p.source_lane].card_id),back:'/pvp/assets/ui/back-legacy.webp',faceUp:true,selected:false,clickable:false,label:'Hero'}]:[]);
     selectedTarget=centerChoiceDestinationForZone('PLAYER','Discard Pile');otherTarget=centerChoiceDestinationForZone('PLAYER','Main Deck');
   }else if(mode==='discard'){
     const response=p.type==='response_payment_choice';
@@ -3610,8 +3610,8 @@ function renderCenterChoiceStage(s){
       c.onclick=()=>{if(!centerChoiceBusy&&cards[i]?.clickable)intent('toggleS0BardDrawIndex',[Number(c.dataset.choiceIndex)])};
     });
     if(!p.selection_active){
-      makeBtn('SKIP','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('cancelAndSkipBardDrawChoice',[])});
-      makeBtn('ACTIVATE','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('activateS0BardDrawChoice',[])});
+      makeBtn('NO','gl-center-choice-cancel',false,()=>{if(!centerChoiceBusy)intent('cancelAndSkipBardDrawChoice',[])});
+      makeBtn('YES','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('activateS0BardDrawChoice',[])});
     }else{
       makeBtn('CONFIRM','gl-center-choice-primary',false,()=>{if(!centerChoiceBusy)intent('commitS0BardDrawChoice',[false])});
     }

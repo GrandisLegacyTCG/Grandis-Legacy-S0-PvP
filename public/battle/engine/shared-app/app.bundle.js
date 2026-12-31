@@ -1405,7 +1405,7 @@ function showAppliedStatus(hero,n){
     const swap=evt.swap,dest=swap&&battleHeroRect(swap.side,swap.to);
     const destBox=dest&&mobileBattleVfxRect(dest);
     const partner=destBox&&lift(battleHeroAnchor(swap.side,swap.to),destBox);
-    var shield=(block||reflecting)?image(evt.defense_kind==='M'?GL_BATTLE_VFX.mDefense:GL_BATTLE_VFX.pDefense,w*1.06,w*1.06,11853):null;
+    var shield=(block||reflecting)?image(evt.defense_kind==='M'?GL_BATTLE_VFX.mDefense:GL_BATTLE_VFX.pDefense,w*1.06,w*1.06,reflecting?11853:11856):null;
     var slash=!magic&&!miss&&!evt.magic_arrow?image(GL_BATTLE_VFX.pAttack,w,slam?w*.27:w,11854):null;
     const ward=reflecting?image(GL_BATTLE_VFX.reflect,w*1.03,w*1.03,11855):null;
     const trails=miss&&defender?[1,2,3].map(()=>image(defender.src,Math.min(b.width,b.height),Math.max(b.width,b.height),11847)):[];
@@ -1466,7 +1466,7 @@ function showAppliedStatus(hero,n){
         }
       }
       var g=out((t+162)/195);
-      place(shield,tx,ty,.62+.39*g-.065*Math.exp(-Math.pow((t-46)/43,2)),magic?-.2*(1-g):0,smooth((t+162)/115)*(1-smooth((t-270)/260)));
+      place(shield,tx,ty,.62+.39*g-.065*Math.exp(-Math.pow((t-46)/43,2)),magic?-.2*(1-g):0,smooth((t+162)/115)*(1-smooth((t-330)/200)));
       place(slash,tx,ty,.62+.38*out(t/85)+.05*smooth(t/335),0,out(t/42)*(1-smooth((t-165)/217)));
       if(slam&&slash){
         let cut=100*(1-out(t/78));slash.style.clipPath=evt.source_lane==='RIGHT'?'inset(0 0 0 '+cut+'%)':'inset(0 '+cut+'% 0 0)';
@@ -2806,7 +2806,7 @@ function showAppliedStatus(hero,n){
     path=String(path||'');
     // PvP collection tiles use the same canonical root art as the battlefield.
     // A registry-relative face must not resolve below /pvp/battle/ on Website.
-    if(IS_PVP_APP){var face=/^(?:\.\/|\/)?card-art\/(S0-[A-Z0-9-]+)\.webp(?:[?#].*)?$/.exec(path);if(face)return '/card-art/'+encodeURIComponent(face[1])+'.webp?v='+encodeURIComponent(GL_ASSET_REV);}
+    if(IS_PVP_APP){var face=/^(?:\.\/|\/)?card-art\/(S0-[A-Z0-9-]+)\.webp(?:[?#].*)?$/.exec(path);if(face)return '/card-art/'+encodeURIComponent(face[1])+'.webp?v='+encodeURIComponent(GL_ASSET_REV+(/^S0-CLE-H00[89]$/.test(face[1])?'-barddraw1':''));}
     if(path.indexOf(GL_REMOTE_CARD_BASE)===0) path=GL_SHARED_CARD_BASE+path.slice(GL_REMOTE_CARD_BASE.length);
     if(!path || /^(?:data:|blob:)/i.test(path) || path.indexOf(GL_SHARED_CARD_BASE)===0 || /[?&]v=gl-pvp-/i.test(path)) return path;
     return path+(path.indexOf('?')===-1?'?':'&')+'v='+encodeURIComponent(GL_ASSET_REV);
@@ -4829,7 +4829,7 @@ function showAppliedStatus(hero,n){
         // All other Attack cards still require an active opposing Hero.
         if(isCastingCard(c)) return true;
         if(!(h && h.hp>0) || isLegacyModeHero(h)) return false;
-        if(isSingleTargetAttack(c) && heroHasSingleTargetProtection(state,h)) return false;
+        if((isSingleTargetAttack(c)||isDualArrowCard(c)) && heroHasSingleTargetProtection(state,h)) return false;
         if(isExecuteEffect(c)) return executeTargetValid(h);
         if(requiresFrozenTarget(c) && !hasStatus(h,'Freeze')) return false;
         return true;
@@ -12053,7 +12053,6 @@ function showAppliedStatus(hero,n){
 
 function getActivatedHeroAbilities(state, side, lane){
     var h=state&&sideHeroes(state,side)[lane], out=[]; if(!h || isLegacyModeHero(h) || h.exhausted || hasStatus(h,'Stun')) return out;
-    var bard=s0BardDrawOption(state,side,lane);if(bard)return [{abilityId:'v23_bard',label:bard.name,targets:[lane],cost:0,once_per_turn:true}];
     var ca=resolvedClassAbility(h),a=ca&&ca.action||{};if(!ca||a.type!=='activated_heal')return out;
     var phase=String(a.phase||'').replace(/\s*Phase$/,'');if(state.phase!==phase)return out;
     if(a.once_per_turn&&h.class_ability_used_turn===runtimeTurnStamp(state)) return out;
@@ -12071,23 +12070,12 @@ function getActivatedHeroAbilities(state, side, lane){
   function beginActivatedHeroAbility(state, side, lane, abilityId){
     var a=getActivatedHeroAbilities(state,side,lane).find(function(x){return x.abilityId===abilityId;});
     if(!a){ showInfo('Class Ability','Class Ability is not currently legal.'); return false; }
-    if(abilityId==='v23_bard'){
-      var bard=s0BardDrawOption(state,side,lane);
-      state.pending={type:'s0_bard_draw_choice',side:side,decision_side:side,source_lane:lane,ability_name:bard.name,max_count:bard.max_count,selected_indices:[],selection_active:false};
-      syncCounts(state);render();return true;
-    }
     state.pending={type:'hero_ability_target_selection', side:side, decision_side:side, source_side:side, source_lane:lane, abilityId:abilityId, target_side:side, legal_targets:a.targets.slice()};
     pushLog(state,'Choose target for Class Ability '+a.label+'.'); render(); return true;
   }
   function resolveActivatedHeroAbility(state, side, lane, abilityId, targetLane){
     var v=validateActivatedHeroAbility(state,side,lane,abilityId,targetLane); if(!v.ok){ showInfo('Class Ability',v.reasons.join('\n')); return false; }
     var source=sideHeroes(state,side)[lane], target=sideHeroes(state,side)[targetLane], ability=v.ability;
-    if(abilityId==='v23_bard'&&state.pvpHumanVsHuman)return false;
-    if(abilityId==='v23_bard'){
-      var option=s0BardDrawOption(state,side,lane),deck=deckForSide(state,side),top=deck.slice(0,option.max_count),chosen=[];
-      top.forEach(function(id,i){if(bardNote(id)&&chosen.length<Math.max(0,deck.length-2))chosen.push(i);});
-      return resolveS0BardDrawExchange(state,side,option,chosen,false);
-    }
     var beforeAbilityPool=manaPoolCardsForSide(state,side).slice();
     if(!spendManaCardsAtOneEach(state,side,Number(ability.cost||0),'Class Ability: '+String(ability.label||'Ability')))return false;
     var afterAbilityPool=manaPoolCardsForSide(state,side),spentAbilityShards=beforeAbilityPool.filter(function(sh){return !afterAbilityPool.some(function(x){return x.uid===sh.uid;});});
@@ -13156,7 +13144,7 @@ function getActivatedHeroAbilities(state, side, lane){
   // Hero components currently supply their official printed text only; use the verified
   // Bard/Maestro identities, never any S1 card text or S1-ID fallback.
   function s0BardDrawOption(state,side,requestedLane){
-    if(!state||state.gameOver||state.phase!=='Deploy'||state.turn!==side||!(deckForSide(state,side)||[]).length)return null;
+    if(!state||state.gameOver||state.phase!=='Draw'||state.turn!==side||!(deckForSide(state,side)||[]).length)return null;
     var lanes=requestedLane?[requestedLane]:LANE_ORDER;
     for(var i=0;i<lanes.length;i++){
       var lane=lanes[i],hero=sideHeroes(state,side)[lane],klass=hero&&heroClass(hero);
@@ -13252,11 +13240,14 @@ function getActivatedHeroAbilities(state, side, lane){
     var deck=deckForSide(state,side),top=deck.slice(0,current.max_count),p=state.pending;
     chosen=(chosen||[]).slice();if(!skip&&(!chosen.every(function(i){return Number.isInteger(i)&&i>=0&&i<top.length&&bardNote(top[i]);})||new Set(chosen).size!==chosen.length))return false;
     if(!skip&&p&&p.revealed_ids&&JSON.stringify(top)!==JSON.stringify(p.revealed_ids))return false;
-    if(!skip)sideHeroes(state,side)[current.source_lane].class_ability_used_turn=runtimeTurnStamp(state);
+    sideHeroes(state,side)[current.source_lane].class_ability_used_turn=runtimeTurnStamp(state);
     if(!skip){deck.splice(0,top.length);top.forEach(function(id,i){if(chosen.includes(i))sideDiscard(state,side).push(id);else deck.push(id);});}
     pushLog(state,side+' '+(skip?'skips ': 'resolves ')+current.name+(skip?'.':': discarded '+chosen.length+' Note card(s); remaining cards to bottom in original order.'));
     if(side==='AI'&&!state.pvpHumanVsHuman&&!skip)recordOpponentAction(state,'ABILITY',current.source_id,'AI '+current.name,'AI discarded '+chosen.length+' Note card(s).',{source_side:'AI',source_lane:current.source_lane,result_lines:['Discarded '+chosen.length+' from revealed Main Deck cards.']});
-    state.pending=null;closeChoice();syncCounts(state);render();return true;
+    var resume=!!(p&&p.type==='s0_bard_draw_choice'&&state.drawPhaseContinuation&&state.drawPhaseContinuation.step==='MANA_REGEN');
+    state.pending=null;closeChoice();syncCounts(state);
+    if(resume){continueDrawPhaseWithMana(state,side,{deferAnimation:!!SUPPRESS_RENDER});return true;}
+    render();return true;
   }
   function toggleS0BardDrawIndex(index){
     var p=appState&&appState.pending;if(!p||p.type!=='s0_bard_draw_choice'||p.decision_side!=='PLAYER'||!p.selection_active||!Number.isInteger(index)||!bardNote((p.revealed_ids||[])[index]))return false;
@@ -13264,6 +13255,7 @@ function getActivatedHeroAbilities(state, side, lane){
   }
   function activateS0BardDrawChoice(){
     var p=appState&&appState.pending;if(!p||p.type!=='s0_bard_draw_choice'||p.side!=='PLAYER'||p.selection_active)return false;
+    var opt=s0BardDrawOption(appState,p.side,p.source_lane);if(!opt)return false;
     var ids=deckForSide(appState,p.side).slice(0,p.max_count);if(!ids.length||ids.some(function(id){return !card(id);}))return false;
     p.selection_active=true;p.revealed_ids=ids;p.selected_indices=[];syncCounts(appState);if(!SUPPRESS_RENDER)render();return true;
   }
@@ -13275,8 +13267,27 @@ function getActivatedHeroAbilities(state, side, lane){
   function finishDrawPhasePresentation(state,side){
     if(!state)return;state.drawPresentationPending=false;state.drawPhaseResolvedFor=side;syncCounts(state);if(!SUPPRESS_RENDER)render();if(side==='PLAYER')autoAdvancePlayerDrawWhenReady(state);
   }
+  // Draw Phase: after the actual Main Deck draw and any Arbalest review,
+  // offer a single optional Bard/Maestro choice before Mana Regen.
+  function maybeOfferS0BardAfterDraw(state,side){
+    if(!state||state.phase!=='Draw'||state.pending||state.gameOver)return false;
+    var option=s0BardDrawOption(state,side);if(!option)return false;
+    if(side==='AI'&&!state.pvpHumanVsHuman){
+      var deck=deckForSide(state,side),chosen=[];
+      if(deck.length<=2)return false;
+      deck.slice(0,option.max_count).forEach(function(id,i){if(bardNote(id)&&chosen.length<Math.max(0,deck.length-2))chosen.push(i);});
+      resolveS0BardDrawExchange(state,side,option,chosen,false);
+      return false;
+    }
+    state.pending={type:'s0_bard_draw_choice',side:side,decision_side:side,source_lane:option.source_lane,ability_name:option.name,max_count:option.max_count,selected_indices:[],selection_active:false};
+    state.drawPresentationPending=false;
+    state.drawPhaseContinuation={side:side,step:'MANA_REGEN'};
+    syncCounts(state);if(!SUPPRESS_RENDER)render();return true;
+  }
   function continueDrawPhaseWithMana(state,side,opts){
     opts=opts||{};if(!state||state.gameOver)return false;if(state.pending&&state.pending.type==='draw_replacement_choice'){state.drawPhaseContinuation={side:side,step:'MANA_REGEN'};return false;}
+    if(state.pending&&state.pending.type==='s0_bard_draw_choice')return false;
+    if(opts.afterActualDraw&&maybeOfferS0BardAfterDraw(state,side))return false;
     state.drawPhaseContinuation=null;
     var regen=applyManaDebtToRegen(state,side,Number(side==='PLAYER'?state.manaRegen:state.aiManaRegen)||0);
     if(opts.deferAnimation||(SUPPRESS_RENDER&&!(side==='PLAYER'&&externalManaDrawPresentationAvailable()))){drawManaCards(state,side,regen,'Mana Regen +'+regen);finishDrawPhasePresentation(state,side);return true;}
@@ -13303,13 +13314,13 @@ function getActivatedHeroAbilities(state, side, lane){
       continueDrawPhaseWithMana(state,side,{deferAnimation:noAnimation});
       return {drawEvents:[],manaEvents:[]};
     }
-    if(opts.deferAnimation||(SUPPRESS_RENDER&&!(side==='PLAYER'?externalDrawPhasePresentationAvailable():externalMainDeckDrawPresentationAvailable()))){var immediate=drawOne(state,side,true,{reason:'MANDATORY_DRAW_PHASE',deferAnimation:true});syncCounts(state);if(state.gameOver){state.drawPresentationPending=false;return{drawEvents:[],manaEvents:[]};}if(state.pending&&state.pending.type==='draw_replacement_choice'){state.drawPresentationPending=false;state.drawPhaseContinuation={side:side,step:'MANA_REGEN'};return{drawEvents:immediate&&immediate.event?[immediate.event]:[],manaEvents:[]};}continueDrawPhaseWithMana(state,side,{deferAnimation:true});return{drawEvents:immediate&&immediate.event?[immediate.event]:[],manaEvents:[]};}
+    if(opts.deferAnimation||(SUPPRESS_RENDER&&!(side==='PLAYER'?externalDrawPhasePresentationAvailable():externalMainDeckDrawPresentationAvailable()))){var immediate=drawOne(state,side,true,{reason:'MANDATORY_DRAW_PHASE',deferAnimation:true});syncCounts(state);if(state.gameOver){state.drawPresentationPending=false;return{drawEvents:[],manaEvents:[]};}if(state.pending&&state.pending.type==='draw_replacement_choice'){state.drawPresentationPending=false;state.drawPhaseContinuation={side:side,step:'MANA_REGEN'};return{drawEvents:immediate&&immediate.event?[immediate.event]:[],manaEvents:[]};}continueDrawPhaseWithMana(state,side,{deferAnimation:true,afterActualDraw:!!immediate});return{drawEvents:immediate&&immediate.event?[immediate.event]:[],manaEvents:[]};}
     var reservation=reserveMainDeckDraw(state,side,true,{reason:'MANDATORY_DRAW_PHASE'});syncCounts(state);render();if(!reservation){state.drawPresentationPending=false;return false;}
     queueReservedMainDeckDraw(reservation,state,{onComplete:function(result){
       if(!result||state.gameOver){state.drawPresentationPending=false;syncCounts(state);if(!SUPPRESS_RENDER)render();return;}
       /* The actual draw commits here, before Mana. Quick Reload/Rapid Chamber therefore update immediately and may pause Mana until their decision completes. */
       if(state.pending&&state.pending.type==='draw_replacement_choice'){state.drawPresentationPending=false;state.drawPhaseContinuation={side:side,step:'MANA_REGEN'};syncCounts(state);if(!SUPPRESS_RENDER)render();return;}
-      continueDrawPhaseWithMana(state,side,{});
+      continueDrawPhaseWithMana(state,side,{afterActualDraw:true});
     }});return{reservation:reservation};
   }
   function autoAdvancePlayerDrawWhenReady(state){
@@ -15206,7 +15217,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
   }
   function finishDrawReplacementChoice(state, side){
     syncCounts(state);if(!SUPPRESS_RENDER)render();if(state&&state.gameOver){showResult();return;}
-    if(state&&state.phase==='Draw'&&state.drawPhaseContinuation&&state.drawPhaseContinuation.step==='MANA_REGEN'){continueDrawPhaseWithMana(state,side,{deferAnimation:!!SUPPRESS_RENDER});return;}
+    if(state&&state.phase==='Draw'&&state.drawPhaseContinuation&&state.drawPhaseContinuation.step==='MANA_REGEN'){continueDrawPhaseWithMana(state,side,{deferAnimation:!!SUPPRESS_RENDER,afterActualDraw:true});return;}
     if(side==='PLAYER')autoAdvancePlayerDrawWhenReady(state);
   }
   function commitDrawReplacementChoice(useRedraw){
