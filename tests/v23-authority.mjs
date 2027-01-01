@@ -374,3 +374,59 @@ for(const seat of [1,2])for(const spec of [
  assert.equal(log1.filter(line=>line===expected).length,1,'One public effect log line '+JSON.stringify(log1));
  console.log('PASS committed',spec.heal?'Health Potion heal30 and HP delta':'Ice Lance Freeze status','detail/log both viewers and spectator seat',seat);
 }
+
+// Venom Sovereign and Rage Blast: printed extra damage is the SAME attack,
+// included in both previews, damage audit, and the one response resolution.
+for(const seat of [1,2])for(const spec of [
+ {id:'S0-THF-015',hero:'S0-THF-H002',status:'Poison',base:20,bonus:40},
+ {id:'S0-THF-015',hero:'S0-THF-H003',status:'Poison',base:40,bonus:40},
+ {id:'S0-WAR-010',hero:'S0-WAR-H002',status:'Bleed',base:60,bonus:20},
+ {id:'S0-WAR-010',hero:'S0-WAR-H003',status:'Bleed',base:60,bonus:20,passive:10},
+])for(const mode of ['no-status','hit','block','dodge','invincible','redirect','last-resort',...(spec.id==='S0-WAR-010'?['enrage-no-status']:[])]){
+ const a=new Authority(root);a.start({player1DeckKey:startingKeys[1],player2DeckKey:startingKeys[2]});a.completeOpening(seat,'HEADS');
+ const raw=a._canonicalForServerOnly(),s=raw.appState,side=seat===1?'PLAYER':'AI',prefix=seat===1?'player':'ai',other=seat===1?'ai':'player',enemy=seat===1?'AI':'PLAYER';
+ s.turn=side;s.phase='Battle';s.round=4;s.pending=null;s.responseWindow=null;s.gameOver=false;s.pvpTurnReady=true;s.activeAttachments=[];s.racial=s.aiRacial=0;
+ const primed=mode!=='no-status'&&mode!=='enrage-no-status';
+ const defender=mode==='block'?'S0-CLE-H002':mode==='dodge'?'S0-THF-H001':mode==='invincible'?'S0-MAG-H002':'S0-MAG-H001';
+ for(const key of [prefix,other])for(const lane of ['LEFT','CENTER','RIGHT'])Object.assign(s[key+'Heroes'][lane],{card_id:key===prefix&&lane==='CENTER'?spec.hero:key===other&&lane==='CENTER'?defender:'S0-WAR-H001',hp:200,maxHp:200,exhausted:false,statuses:[],attachments:[null,null],class_ability_used_turn:null});
+ if(primed)s[other+'Heroes'].CENTER.statuses=[{name:spec.status,duration:2}];
+ if(mode==='redirect')s[other+'Heroes'].LEFT.card_id='S0-WAR-H002';
+ const responseId=mode==='block'?'S0-CLE-009':mode==='dodge'?'S0-THF-003':mode==='invincible'?'S0-MAG-011':mode==='redirect'?'S0-WAR-004':null;
+ s[prefix+'Hand']=[spec.id];s[other+'Hand']=responseId?[responseId]:[];
+ for(const [key,owner] of [[prefix,side],[other,enemy]])s[key+'ManaPoolCards']=Array.from({length:12},(_,i)=>({uid:key+'-bonus-'+i,kind:'MANA',class_name:'',owner_side:owner}));s.mana=s.aiMana=12;
+ if(mode==='last-resort'||mode==='enrage-no-status'){
+   const id=mode==='last-resort'?'S0-EVT-005':'S0-WAR-012';
+   s[prefix+'Heroes'].CENTER.attachments[0]=id;
+   s.activeAttachments.push({side,lane:'CENTER',slot:0,card_id:id,attachment_id:'QA-BONUS',tick_phase:'END_PHASE',remaining_count:2,counter_mode:'countdown',role:'ongoing',created_phase:'Deploy',created_turn:side,created_round:4,active_from_round:4});
+ }
+ a.injectTestFixture(raw);
+ const view=i=>projectedBoard(a,i).appState;
+ a.applyIntent(seat,'beginPlayFromHand',[0]);a.applyIntent(seat,'chooseHeroFromBoard',['PLAYER','CENTER']);a.applyIntent(seat,'chooseHeroFromBoard',['AI','CENTER']);
+ const pending=view(seat).pending;assert.equal(pending.type,'mana_shard_payment_choice');
+ const uids=s[prefix+'ManaPoolCards'].slice(0,pending.cost).map(x=>x.uid);
+ const total=spec.base*(mode==='last-resort'?2:1)+(primed?spec.bonus:0)+(spec.passive||0)+(mode==='enrage-no-status'?20:0);
+ const payment=a.testPaymentPreview(seat,{selected_shard_uids:uids});assert(payment?.damage_summary.includes(total+' '),'Payment preview '+JSON.stringify(payment)+' expected '+total);
+ a.applyIntent(seat,'commitExactManaPaymentChoice',[uids,false,null]);
+ const v=view(3-seat),rw=v.responseWindow;assert(rw);assert.equal(rw.damage,total);
+ assert(v.pvpResponsePresentation.damage_summary.includes(total+' '),'Response preview '+JSON.stringify(v.pvpResponsePresentation));
+ if(primed)assert(v.pvpResponsePresentation.modifier.includes('+'+spec.bonus+' '+spec.status),'Conditional modifier absent '+JSON.stringify(v.pvpResponsePresentation));
+ if(responseId){const idx=rw.options.findIndex(x=>x.card_id===responseId&&(mode!=='redirect'||x.source_lane==='LEFT'));assert(idx>=0,JSON.stringify(rw.options));a.applyIntent(3-seat,'responseSelectNoStuck',[idx]);a.applyIntent(3-seat,'confirmSelectedResponse',[]);if(view(3-seat).pending?.type==='response_payment_choice')a.applyIntent(3-seat,'commitResponsePaymentChoice',[]);}
+ else a.applyIntent(3-seat,'responsePassNoStuck',[]);
+ if(mode==='redirect'){
+  const next=view(3-seat).responseWindow;assert(next&&next.redirect_depth===1,'Cover Up opens the ordinary redirected response window');
+  assert.equal(next.damage,total-spec.bonus,'Redirect re-evaluates the target status');
+  a.applyIntent(3-seat,'responsePassNoStuck',[]);
+ }
+ const end=a._canonicalForServerOnly().appState;
+ const expected=mode==='dodge'||mode==='invincible'?0:mode==='block'?Math.max(0,total-60):mode==='redirect'?Math.max(0,total-spec.bonus-(spec.id==='S0-WAR-010'?10:0)):total;
+ assert.equal(end[other+'Heroes'].CENTER.hp,200-expected,'Actual HP '+spec.id+' '+mode);
+ assert(!end.responseWindow&&!end.pending,'No second response or pending result');
+ for(const viewer of [1,2]){
+  const b=projectedBoard(a,viewer),owner=viewer===seat?'PLAYER':'AI';
+  const {event,html}=detailFor(a,b,owner,spec.id);
+  assert.equal(event.damage_summary.actual_hp_damage,expected);assert.equal(event.damage_summary.follow_up_damage,0);
+  const namedBonus=(event.damage_by_hero||[]).flatMap(x=>x.modifiers||[]).filter(x=>x.source_name.includes(spec.id==='S0-WAR-010'?'Rage Blast - Bleed':'Venom Sovereign - Poison'));
+  assert.deepEqual(namedBonus.map(x=>x.amount),primed&&mode!=='redirect'?[spec.bonus]:[],'Card Played records exactly the pre-Response conditional modifier; '+JSON.stringify(event.damage_by_hero));
+ }
+ console.log('PASS combined conditional damage '+spec.id+' '+spec.hero+' '+mode+' seat '+seat+' HP loss '+expected);
+}

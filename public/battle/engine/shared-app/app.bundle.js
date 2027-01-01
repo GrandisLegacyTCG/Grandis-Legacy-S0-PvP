@@ -5870,8 +5870,7 @@ function showAppliedStatus(hero,n){
       (action.target_lane?[action.target_lane]:[]);
     if(alive.some(function(l){return affected.indexOf(l)<0;}))return false;
     var source=sideHeroes(state,'AI')[action.source_lane],type=damageTypeForActionSource(c,source),
-      synergy=aiAttackStatusSynergy(state,action),damage=Math.max(0,Number(estimateAIDamage(state,action)||0)+
-        (synergy&&synergy.primed?Number(synergy.bonus||0):0));
+      damage=Math.max(0,Number(estimateAIDamage(state,action)||0));
     return alive.every(function(l){
       var h=opp[l],profile=aiVisibleDefenderProfile(state,h,type,damage),r=racialActionFor(h)||{};
       if(!profile||profile.immune||profile.stoneblood)return false;
@@ -6868,7 +6867,7 @@ function showAppliedStatus(hero,n){
   }
   function aiBeginnerAttackScore(state,action){
     var c=card(action.card_id),synergy=aiAttackStatusSynergy(state,action);
-    var damage=Math.max(0,Number(estimateAIDamage(state,action)||0)+(synergy&&synergy.primed?synergy.bonus:0)),base=damage;
+    var damage=Math.max(0,Number(estimateAIDamage(state,action)||0)),base=damage;
     var target=action.target_lane?sideHeroes(state,'PLAYER')[action.target_lane]:null;
     var targets=isDualArrowCard(c)?(action.target_lanes||[]).map(function(l){return sideHeroes(state,'PLAYER')[l];}).filter(function(h){return h&&Number(h.hp||0)>0&&!isLegacyModeHero(h);}):
       (isAreaAttack(c)||isAllTargetAttack(c))?(isAllTargetAttack(c)?LANE_ORDER:targetCoverage(action.source_lane)).map(function(l){return sideHeroes(state,'PLAYER')[l];}).filter(function(h){return h&&Number(h.hp||0)>0&&!isLegacyModeHero(h);}):(target?[target]:[]);
@@ -6892,7 +6891,7 @@ function showAppliedStatus(hero,n){
     if(!aiIntermediate(state))return aiBeginnerAttackScore(state,action);
     if(aiIntermediatePreserveSkillForRank(state,action))return -10000;
     var c=card(action.card_id),synergy=aiAttackStatusSynergy(state,action);
-    var damage=Math.max(0,Number(estimateAIDamage(state,action)||0)+(synergy&&synergy.primed?synergy.bonus:0)),base=damage;
+    var damage=Math.max(0,Number(estimateAIDamage(state,action)||0)),base=damage;
     var target=action.target_lane?sideHeroes(state,'PLAYER')[action.target_lane]:null;
     var targets=isDualArrowCard(c)?(action.target_lanes||[]).map(function(l){return sideHeroes(state,'PLAYER')[l];}).filter(function(h){return h&&Number(h.hp||0)>0&&!isLegacyModeHero(h);}):
       (isAreaAttack(c)||isAllTargetAttack(c))?(isAllTargetAttack(c)?LANE_ORDER:targetCoverage(action.source_lane)).map(function(l){return sideHeroes(state,'PLAYER')[l];}).filter(function(h){return h&&Number(h.hp||0)>0&&!isLegacyModeHero(h);}):(target?[target]:[]);
@@ -8167,12 +8166,6 @@ function showAppliedStatus(hero,n){
     return !!(c && (c.card_id==='S0-MAG-015' || (c.effect_strings_by_class && Object.keys(c.effect_strings_by_class).some(function(k){ return /only be used on a target with Freeze status/i.test(c.effect_strings_by_class[k]); }))));
   }
   function conditionalFollowUpsForCard(cardObj){
-    if(cardObj&&cardObj.card_id==='S0-WAR-010'&&/Bleed status.*(?:extra 20|20 extra) damage/i.test(String(cardObj.card_text||''))){
-      return [{component_id:'S0-WAR-010-BLEED-20',trigger_timing:'after_primary_resolution',automatic:true,requires_primary_hit:true,trigger_if_primary_damage_zero:true,trigger_on_block:true,trigger_on_dodge:false,condition:{type:'target_has_status',status:'Bleed'},effect:{type:'damage',value:20,damage_type:'Physical'},defense_interaction:{passive_damage_reduction:'apply_by_damage_type'},opens_response_window:false}];
-    }
-    if(cardObj&&cardObj.card_id==='S0-THF-015' && /Poison status.*(?:extra 40|40 extra) damage/i.test(String(cardObj.card_text||cardObj.printed_text||''))){
-      return [{component_id:'S0-THF-015-POISON-40',trigger_timing:'after_primary_resolution',automatic:true,requires_primary_hit:true,trigger_if_primary_damage_zero:true,trigger_on_block:true,trigger_on_dodge:false,condition:{type:'target_has_status',status:'Poison'},effect:{type:'damage',value:40,damage_type:'Magical'},defense_interaction:{passive_damage_reduction:'apply_by_damage_type'},opens_response_window:false}];
-    }
     // S0 Tornado Elementalist/Elemental Lord branch: DODGE still deals 40.
     // Mage Rank I does not inherit this exception; a Negate is not a Dodge.
     if(cardObj&&cardObj.card_id==='S0-MAG-008' && /If this attack is dodged, it still deals 40 damage/i.test(String(cardObj.card_text||cardObj.printed_text||''))){
@@ -8342,9 +8335,15 @@ function showAppliedStatus(hero,n){
     n+=s0WingsOfValorBonus(state,hero);
     return n;
   }
+  function v23ConditionalAttackBonus(c,target){
+    if(!c||!target)return 0;
+    if(c.card_id==='S0-WAR-010'&&hasStatus(target,'Bleed'))return 20;
+    if(c.card_id==='S0-THF-015'&&hasStatus(target,'Poison'))return 40;
+    return 0;
+  }
   function v23AttackDamageFromPrinted(state,c,hero,target,printed){
     var times=hero&&activeTimedAttachmentForHero(state,hero,'S0-EVT-005')?2:1;
-    return Number(printed||0)*times+v23AttackFlatBonus(state,c,hero);
+    return Number(printed||0)*times+v23ConditionalAttackBonus(c,target)+v23AttackFlatBonus(state,c,hero);
   }
   function isExecuteEffect(c){ return !!(c && (c.card_id==='S0-WAR-018' || (Array.isArray(c.effect) && c.effect.some(function(e){ return e.kind==='defeat_target_if_hp_threshold'; })))); }
   function executeCostBySource(c, sourceHero){
@@ -8493,11 +8492,12 @@ function showAppliedStatus(hero,n){
     }
     return Number(base||0);
   }
-  function castingModifierBreakdown(state,c,sourceHero,targetHero){
+  function castingModifierBreakdown(state,c,sourceHero,targetHero,conditionalOverride){
     var out=[],actual=damageTypeForActionSource(c,sourceHero),label=explicitAttackLabel(c),
       physicalAttack=actual==='Physical',magicalAttack=actual==='Magical',
       normalAttack=physicalAttack||magicalAttack,heroCard=card(heroIdFrom(sourceHero)),classAbility=resolvedClassAbility(sourceHero);
     function add(sourceType,sourceId,sourceName,amount,reason){amount=Number(amount||0);if(amount)out.push({source_type:sourceType,source_card_id:sourceId||null,source_name:sourceName||sourceId||sourceType,amount:amount,reason:reason||('+'+amount+' damage')});}
+    var conditional=conditionalOverride==null?v23ConditionalAttackBonus(c,targetHero):Number(conditionalOverride||0);if(conditional)add('Status',c.card_id,cardName(c)+' - '+(c.card_id==='S0-WAR-010'?'Bleed':'Poison'),conditional,(c.card_id==='S0-WAR-010'?'Target has Bleed':'Target has Poison')+' → +'+conditional+' Attack damage');
     var passive=passiveAttackDamageBonus(c,sourceHero); if(passive)add('Hero Ability',heroIdFrom(sourceHero),classAbility&&classAbility.name||cardName(heroCard),passive,'Active Hero ability modifies '+actual+' Attack damage');
     if(enrageAppliesToAttack(c,sourceHero))add('Attachment','S0-WAR-012','Enrage',20,'Enrage +20 Physical Attack damage');
     if(v23SingleAttack(c,sourceHero,state)&&physicalAttack&&activeTimedAttachmentForHero(state,sourceHero,'S0-CLE-004'))add('Attachment','S0-CLE-004','Blessing of Might',20,'Blessing of Might +20 Physical Attack damage');
@@ -8520,7 +8520,7 @@ function showAppliedStatus(hero,n){
     return {source_card_id:heroIdFrom(sourceHero),source_name:cardName(heroCard),source_class:hc,source_rank:'Rank '+heroRank(sourceHero),row_used:row,match_type:row===hc?'Exact match':'Highest matching Class/Rank row',base_label:base?('Base '+dtype+' damage'):'Base effect',base_value:Number(base||0),row_text:rowText};
   }
   function namedDamageModifiersForResponse(rw,sourceHero){
-    var p=rw&&rw.post||{},mods=clone(p.modifier_breakdown||[]),c=card(rw&&rw.card_id);if(!mods.length&&sourceHero&&c){mods=castingModifierBreakdown(appState,c,sourceHero,sideHeroes(appState,rw.target_side)[rw.target_lane]);var printed=printedClassDamage(c,sourceHero),known=mods.reduce(function(n,m){return n+Number(m.amount||0);},0),delta=Number(rw.damage||0)-Number(printed||0)-known;if(delta){var surge=Number(rw.action&&rw.action.magical_surge_bonus||0);if(surge){var surgeAbility=resolvedClassAbility(sourceHero),surgeName=surgeAbility&&surgeAbility.name||'Magical Surge';mods.push({source_type:'Hero Ability',source_card_id:heroIdFrom(sourceHero),source_name:surgeName,amount:surge,reason:surgeName+' +'+surge+' Magical Attack damage'});delta-=surge;}if(delta)mods.push({source_type:'Runtime',source_card_id:null,source_name:'Other legal modifier',amount:delta,reason:'Other legal modifier '+(delta>=0?'+':'')+delta+' damage'});}}
+    var p=rw&&rw.post||{},mods=clone(p.modifier_breakdown||[]),c=card(rw&&rw.card_id);if(!mods.length&&sourceHero&&c){mods=castingModifierBreakdown(appState,c,sourceHero,sideHeroes(appState,rw.target_side)[rw.target_lane],p.conditional_attack_bonus);var printed=printedClassDamage(c,sourceHero),known=mods.reduce(function(n,m){return n+Number(m.amount||0);},0),delta=Number(rw.damage||0)-Number(printed||0)-known;if(delta){var surge=Number(rw.action&&rw.action.magical_surge_bonus||0);if(surge){var surgeAbility=resolvedClassAbility(sourceHero),surgeName=surgeAbility&&surgeAbility.name||'Magical Surge';mods.push({source_type:'Hero Ability',source_card_id:heroIdFrom(sourceHero),source_name:surgeName,amount:surge,reason:surgeName+' +'+surge+' Magical Attack damage'});delta-=surge;}if(delta)mods.push({source_type:'Runtime',source_card_id:null,source_name:'Other legal modifier',amount:delta,reason:'Other legal modifier '+(delta>=0?'+':'')+delta+' damage'});}}
     return mods;
   }
   function pvpStampResolvedAttackLog(state,side,evt){
@@ -9502,6 +9502,7 @@ function showAppliedStatus(hero,n){
   function openAttackResponseWindow(state, action, payload){
     var c=card(action.card_id); var source=sideHeroes(state,action.source_side)[action.source_lane]; var target=sideHeroes(state,action.target_side)[action.target_lane];
     if(target && isLegacyModeHero(target)){ pushLog(state,'Attack target is Legacy Mode and is not a legal attack target. '+cardName(c)+' is canceled by target validator.'); state.pending=null; state.responseWindow=null; checkGameEnd(state); return; }
+    if(c&&['S0-WAR-010','S0-THF-015'].includes(c.card_id))payload.conditional_attack_bonus=v23ConditionalAttackBonus(c,target);
     var incoming={damage:Number(payload.damage||0), damage_type:damageTypeForActionSource(c,source), attack_type:attackType(c)||'Single Target', cannot_dodge:attackCannotBeDodged(c,source)||s0AttackHasGrantedSureHit(state,source), cannot_block:attackCannotBeBlocked(c,source), card_id:action.card_id, source_side:action.source_side, source_lane:action.source_lane, target_side:action.target_side, target_lane:action.target_lane};
     state.responseWindow={kind:'incoming_attack', response_window_token:'RW:'+String(action.card_id||'')+':'+String(action.source_side||'')+':'+String(action.source_lane||'')+':'+String(action.target_side||'')+':'+String(action.target_lane||'')+':'+Date.now(), response_owner:action.target_side, card_id:action.card_id, source_side:action.source_side, source_lane:action.source_lane, target_side:action.target_side, target_lane:action.target_lane, damage:incoming.damage, damage_type:incoming.damage_type, attack_type:incoming.attack_type, cannot_dodge:incoming.cannot_dodge, cannot_block:incoming.cannot_block, options:responseOptionsFor(state, action.target_side, incoming), selected:null, post:payload, action:clone(action)};
     if(payload && payload.return_to_source_hand_after_double_casting) state.responseWindow.return_to_source_hand=true;
@@ -10178,7 +10179,14 @@ function showAppliedStatus(hero,n){
       if(kind==='cover_up'){
         swapBoardStateLanes(appState,rw.target_side,protectedLane,coverLane);
         heroes=sideHeroes(appState,rw.target_side);
-        rw.target_lane=protectedLane; target=heroes[protectedLane]; coverUp=true; responseName=cardName(rc)+' swaps into '+protectedLane+' and redirects the attack';
+        rw.target_lane=protectedLane; target=heroes[protectedLane];
+        var bonusAttack=card(rw.card_id);
+        if(bonusAttack&&['S0-WAR-010','S0-THF-015'].includes(bonusAttack.card_id)){
+          var redirectedBonus=v23ConditionalAttackBonus(bonusAttack,target),conditionalDelta=redirectedBonus-Number(rw.post?.conditional_attack_bonus??v23ConditionalAttackBonus(bonusAttack,protectedHero));
+          rw.damage=Math.max(0,Number(rw.damage||0)+conditionalDelta);
+          if(rw.post){rw.post.damage=rw.damage;rw.post.conditional_attack_bonus=redirectedBonus;}
+        }
+        coverUp=true; responseName=cardName(rc)+' swaps into '+protectedLane+' and redirects the attack';
       }
       else if(kind==='dodge'){ dodged=true; responseName=cardName(rc)+' dodges incoming damage'; }
       else if(kind==='absolute_reflect'){
@@ -16480,9 +16488,9 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     }
     // Explicit special-case secondary damage still has its own trigger and
     // must not be mistaken for the primary incoming damage number.
-    if(attack&&target&&(id==='S0-THF-015'||id==='S0-MAG-008'&&['Elementalist','Elemental Lord'].indexOf(cls)>=0)){
+    if(attack&&target&&id==='S0-MAG-008'&&['Elementalist','Elemental Lord'].indexOf(cls)>=0){
       if(id==='S0-MAG-008')text=text.replace(/If this attack is dodged, it still deals 40 damage\.?/i,'').trim();
-      var f=conditionalFollowUpsForCard(c)[0];if(f){var amt=conditionalFollowUpEffectValue(f.effect,source),red=defensiveFormationBonus(state,rw.target_side,side,f.effect.damage_type),imm=!!activeAttachmentForSide(state,rw.target_side,'S0-CLE-025')||['S0-CLE-031','S0-MAG-011','S0-MAG-030','S0-MAG-031'].some(function(a){return hasActiveAttachmentForHero(state,target,a);});append((id==='S0-THF-015'?'On hit if Poisoned: +':'On DODGE: ')+(imm?0:Math.max(0,amt-red))+' Magical damage.');}
+      var f=conditionalFollowUpsForCard(c)[0];if(f){var amt=conditionalFollowUpEffectValue(f.effect,source),red=defensiveFormationBonus(state,rw.target_side,side,f.effect.damage_type),imm=!!activeAttachmentForSide(state,rw.target_side,'S0-CLE-025')||['S0-CLE-031','S0-MAG-011','S0-MAG-030','S0-MAG-031'].some(function(a){return hasActiveAttachmentForHero(state,target,a);});append('On DODGE: '+(imm?0:Math.max(0,amt-red))+' Magical damage.');}
     }
     return text.replace(/\s+\./g,'.').replace(/\.{2,}/g,'.').trim();
   }
@@ -16558,7 +16566,11 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
         if(restrictions.length)modifiers.push(restrictions.join(' / '));
         var calc=incoming.calculation||{},committed=Number(rw.damage||0);
         if(incoming.declared_formula)modifiers.push(incoming.declared_formula.replace(/ (?:Physical|Magical) Damage$/i,''));
-        else if(printed>0&&committed!==printed)modifiers.push((committed>printed?'+':'')+(committed-printed)+' Attack');
+        else if(printed>0&&committed!==printed){
+          var conditionBonus=Number(rw.post?.conditional_attack_bonus??v23ConditionalAttackBonus(c,rw.target_side&&rw.target_lane?sideHeroes(s,rw.target_side)[rw.target_lane]:null));
+          if(conditionBonus)modifiers.push('+'+conditionBonus+(c.card_id==='S0-WAR-010'?' Bleed':' Poison'));
+          var otherBonus=committed-printed-conditionBonus;if(otherBonus)modifiers.push((otherBonus>0?'+':'')+otherBonus+' Attack');
+        }
         if(calc.burn_damage)modifiers.push('+'+calc.burn_damage+' Burn');
         if(calc.passive_block)modifiers.push('-'+calc.passive_block+' Passive');
         if(calc.active_reduction)modifiers.push('-'+calc.active_reduction+' Active');
