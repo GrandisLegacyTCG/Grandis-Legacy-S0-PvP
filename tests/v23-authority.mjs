@@ -239,15 +239,15 @@ for(const seat of [1,2])for(const magic of [false,true])for(const partial of [fa
 // Lucien v2.3 approved January balance update. Drive the same public intent
 // path and exact-Mana payment contract as the PvP client for both seats.
 for(const seat of [1,2])for(const spec of [
- {id:'S0-MAG-023',rank:3,infusion:true,surge:true,burn:7,damage:80},
- {id:'S0-MAG-023',rank:2,infusion:true,surge:true,burn:4,damage:80},
+ {id:'S0-MAG-023',rank:3,infusion:true,surge:true,burn:6,damage:70},
+ {id:'S0-MAG-023',rank:2,infusion:true,surge:true,burn:4,damage:50},
  {id:'S0-MAG-024',rank:3,infusion:true,surge:false,burn:6,area:true},
- {id:'S0-MAG-020',rank:3,infusion:true,surge:true,burn:3,casting:true,damage:90},
- {id:'S0-MAG-020',rank:2,infusion:true,surge:true,burn:2,casting:true,damage:90},
- {id:'S0-THF-021',rank:3,infusion:true,surge:true,burn:3,damage:80,converted:true},
- {id:'S0-MAG-023',rank:3,infusion:true,surge:true,burn:0,damage:80,dodge:true,previewBurn:7},
- {id:'S0-MAG-023',rank:3,infusion:true,surge:true,burn:7,damage:80,debt:true},
- {id:'S0-MAG-021',rank:3,infusion:true,surge:true,burn:3,damage:70,steal:true},
+ {id:'S0-MAG-020',rank:3,infusion:true,surge:false,burn:3,casting:true,damage:60},
+ {id:'S0-MAG-020',rank:2,infusion:true,surge:false,burn:3,casting:true,damage:60},
+ {id:'S0-THF-021',rank:3,infusion:true,surge:true,burn:2,damage:70,converted:true},
+ {id:'S0-MAG-023',rank:3,infusion:true,surge:true,burn:0,damage:70,dodge:true,previewBurn:6},
+ {id:'S0-MAG-023',rank:3,infusion:true,surge:true,burn:6,damage:70,debt:true},
+ {id:'S0-MAG-021',rank:3,infusion:true,surge:true,burn:2,damage:50,steal:true},
 ]){
  const a=new Authority(root);a.start({player1DeckKey:startingKeys[1],player2DeckKey:startingKeys[2]});a.completeOpening(seat,'HEADS');
  const raw=a._canonicalForServerOnly(),s=raw.appState,side=seat===1?'PLAYER':'AI',prefix=seat===1?'player':'ai',other=seat===1?'ai':'player',enemy=seat===1?'AI':'PLAYER';
@@ -272,14 +272,15 @@ for(const seat of [1,2])for(const spec of [
  const prepay=a.testPaymentPreview(seat,{selected_shard_uids:uids,use_magical_surge:spec.surge,selected_surge_mana_uid:surgeUid});
  const prepayExpect=spec.previewBurn??spec.burn;
  assert(spec.casting?prepay===null:prepay&&prepay.effect.includes('MANA BURN '+prepayExpect),'Outgoing payment preview '+JSON.stringify(prepay));
- if(spec.steal){assert(prepay.effect.includes('MANA STEAL 2')&&prepay.effect.includes('MANA BURN 3'));assert(prepay.effect.includes('Mana Debt +1')&&prepay.effect.includes('Mana Debt +2'),'Combined distinct resource effects must not double-count debt');}
+ if(spec.steal){assert(prepay.effect.includes('MANA STEAL 2')&&prepay.effect.includes('MANA BURN 2'));assert(prepay.effect.includes('Mana Debt +1')&&prepay.effect.includes('Mana Debt +2'),'Combined distinct resource effects must not double-count debt');}
  if(spec.area){assert(prepay.effect.includes('all 3 hits connect')&&prepay.effect.includes('2 per hit'),'Outgoing area conditional total and per-hit amount');assert.throws(()=>a.applyIntent(seat,'commitExactManaPaymentChoice',[uids,true,s[prefix+'ManaPoolCards'][payer.pending.cost].uid]));}
 
+ if(spec.casting)assert.throws(()=>a.applyIntent(seat,'commitExactManaPaymentChoice',[uids,true,s[prefix+'ManaPoolCards'][payer.pending.cost].uid]));
  a.applyIntent(seat,'commitExactManaPaymentChoice',[uids,spec.surge,surgeUid]);
  const remaining=12-uids.length-Number(spec.surge);
  assert.equal(a._canonicalForServerOnly().appState[prefix+'ManaPoolCards'].length,remaining,'Paid card+optional surcharge exactly once');
  if(spec.casting){
-  let castRaw=a._canonicalForServerOnly(),pc=castRaw.appState.pendingCastings[0];assert(pc);assert.equal(pc.magical_surge_bonus,20);assert.equal(pc.v23_surge_burn,spec.rank===2?0:1);
+  let castRaw=a._canonicalForServerOnly(),pc=castRaw.appState.pendingCastings[0];assert(pc);assert.equal(Number(pc.magical_surge_bonus||0),0);assert.equal(Number(pc.v23_surge_burn||0),0);
   pc.counters=1;pc.forced_release=true;castRaw.appState.round=5;
   // Casting is paid in the declaration turn; the release is a later legal action.
   a.injectTestFixture(castRaw);const release=view(seat).pvpLocalRuneforgedReleaseActions.find(x=>x.card_id===spec.id);assert(release,'Casting release action missing');
@@ -326,13 +327,13 @@ for(const seat of [1,2])for(const spec of [
  const losses=after.presentationEvents.filter(e=>e.type==='MANA_LOSS_COMMITTED'&&e.loss_kind==='OPPONENT_REMOVE'&&e.effect_card_id===spec.id);
  assert.equal(losses.length,1,'One committed physical loss event');assert.equal(losses[0].removed_count,spec.burn);
  assertManaPlayed(a,seat,spec,[['BURN',spec.burn,0,0]]);
- if(spec.id==='S0-MAG-023'&&spec.rank===3&&spec.burn===7){
+ if(spec.id==='S0-MAG-023'&&spec.rank===3&&spec.burn===6){
   const log1=view(1).log,log2=view(2).log;
   assert.deepEqual(log1,log2,'Both seats see same fixed Player names and public center-lane history');
   const attacker='Player '+seat,defenderName='Player '+(3-seat);
   assert(log1.some(x=>x.includes(attacker+' Center')&&x.includes('Aether Slash')),'Public Attack action absent');
-  assert(log1.some(x=>x.includes(defenderName+' Center')&&x.includes('takes 80 damage')),'Public damage line absent '+JSON.stringify(log1));
-  assert(log1.some(x=>x.includes(attacker+' uses Mana Burn')&&x.includes(defenderName+' returns 7 Mana Shards')),'Public actual Mana Burn total absent');
+  assert(log1.some(x=>x.includes(defenderName+' Center')&&x.includes('takes 70 damage')),'Public damage line absent '+JSON.stringify(log1));
+  assert(log1.some(x=>x.includes(attacker+' uses Mana Burn')&&x.includes(defenderName+' returns 6 Mana Shards')),'Public actual Mana Burn total absent');
   assert(!JSON.stringify(log1).includes('-lucien-'),'No private shard UID in Battle Log');
  }
 
@@ -429,4 +430,51 @@ for(const seat of [1,2])for(const spec of [
   assert.deepEqual(namedBonus.map(x=>x.amount),primed&&mode!=='redirect'?[spec.bonus]:[],'Card Played records exactly the pre-Response conditional modifier; '+JSON.stringify(event.damage_by_hero));
  }
  console.log('PASS combined conditional damage '+spec.id+' '+spec.hero+' '+mode+' seat '+seat+' HP loss '+expected);
+}
+
+// Source sync 2027-01-02: discard-only recovery, note return to deck and
+// conditional heal on the exact physical action/payment path for both seats.
+for(const seat of [1,2])for(const spec of [
+ {id:'S0-THF-006',hero:'S0-THF-H001',phase:'Deploy',cost:1,discard:['S0-WAR-001','S0-THF-003','S0-THF-019','S0-THF-011','S0-THF-007']},
+ {id:'S0-CLE-030',hero:'S0-CLE-H008',phase:'Deploy',cost:6,discard:['S0-CLE-026','S0-CLE-027','S0-WAR-001'],heal:30},
+ {id:'S0-CLE-030',hero:'S0-CLE-H009',phase:'Deploy',cost:6,discard:['S0-CLE-026','S0-CLE-027','S0-WAR-001'],heal:50},
+ {id:'S0-CLE-024',hero:'S0-WAR-H008',phase:'Battle',cost:9,discard:[],heal:20,damage:80},
+ {id:'S0-CLE-024',hero:'S0-WAR-H009',phase:'Battle',cost:9,discard:[],heal:30,damage:100},
+]){
+ const a=new Authority(root);a.start({player1DeckKey:startingKeys[1],player2DeckKey:startingKeys[2]});a.completeOpening(seat,'HEADS');
+ const raw=a._canonicalForServerOnly(),s=raw.appState,side=seat===1?'PLAYER':'AI',prefix=seat===1?'player':'ai',other=seat===1?'ai':'player',enemy=seat===1?'AI':'PLAYER';
+ s.turn=side;s.phase=spec.phase;s.round=4;s.pending=null;s.responseWindow=null;s.gameOver=false;s.pvpTurnReady=true;
+ for(const key of [prefix,other])for(const lane of ['LEFT','CENTER','RIGHT'])Object.assign(s[key+'Heroes'][lane],{card_id:key===prefix&&lane==='CENTER'?spec.hero:'S0-WAR-H001',hp:key===prefix?50:200,maxHp:200,exhausted:false,statuses:[],attachments:[null,null],class_ability_used_turn:null});
+ s[prefix+'Hand']=[spec.id];s[other+'Hand']=[];s.racial=s.aiRacial=0;
+ s[prefix+'Deck']=['S0-ARC-001','S0-WAR-001'];s[prefix+'Discard']=spec.discard.slice();
+ s[prefix+'ManaPoolCards']=Array.from({length:12},(_,i)=>({uid:prefix+'-jan2-'+i,kind:'MANA',class_name:'',owner_side:side}));s[seat===1?'mana':'aiMana']=12;
+ a.injectTestFixture(raw);
+ const view=(i)=>{const b=viewerSafeBoard(a._viewForMaskingOnly(i),{seat:i,revision:a.revision,secret:Buffer.alloc(32)});assertViewerSafeBoard(b);return b.appState};
+ a.applyIntent(seat,'beginPlayFromHand',[0]);a.applyIntent(seat,'chooseHeroFromBoard',['PLAYER','CENTER']);
+ if(spec.damage)a.applyIntent(seat,'chooseHeroFromBoard',['AI','CENTER']);
+ for(let step=0;step<5;step++){
+  let p=view(seat).pending;if(!p||p.type==='response_window')break;
+  if(p.type==='mana_shard_payment_choice'){
+   assert.equal(p.cost,spec.cost);a.applyIntent(seat,'commitManaShardPaymentChoice',[]);
+  }else if(p.type==='card_search_choice'){
+   assert.equal(p.zone,'discard');
+   const ids=p.candidates.map(x=>x.card_id);
+   assert.deepEqual(ids,spec.id==='S0-THF-006'?['S0-THF-003','S0-THF-007']:['S0-CLE-026','S0-CLE-027']);
+   const draft={indices:spec.id==='S0-THF-006'?[1]:[0,1],zone:p.zone,source:p.source_card_id,resolveTo:p.resolve_to||'',token:p.commit_token||''};
+   assert.throws(()=>a.applyIntent(3-seat,'commitExactCardSearchChoice',[draft]));
+   a.applyIntent(seat,'commitExactCardSearchChoice',[draft]);
+  }else throw new Error('unexpected pending '+p.type);
+ }
+ if(spec.damage){assert.equal(view(3-seat).responseWindow.damage,spec.damage);a.applyIntent(3-seat,'responsePassNoStuck',[]);}
+ const after=a._canonicalForServerOnly().appState;
+ assert(!after.pending&&!after.responseWindow,'no unresolved choice');
+ assert.equal(after[prefix+'ManaPoolCards'].length,12-spec.cost);
+ assert(after[prefix+'Discard'].includes(spec.id));
+ if(spec.id==='S0-THF-006'){
+  assert.deepEqual(after[prefix+'Hand'],['S0-THF-007']);assert(!after[prefix+'Discard'].includes('S0-THF-007'));assert.deepEqual(after[prefix+'Deck'],['S0-ARC-001','S0-WAR-001']);
+ }else if(spec.id==='S0-CLE-030'){
+  assert.equal(after[prefix+'Hand'].length,0);assert.deepEqual(after[prefix+'Deck'].slice().sort(),['S0-ARC-001','S0-CLE-026','S0-CLE-027','S0-WAR-001'].sort());
+  for(const lane of ['LEFT','CENTER','RIGHT'])assert.equal(after[prefix+'Heroes'][lane].hp,50+spec.heal);
+ }else assert.equal(after[prefix+'Heroes'].CENTER.hp,50+spec.heal);
+ console.log('PASS Jan2 exact source effect',spec.id,spec.hero,'seat',seat);
 }

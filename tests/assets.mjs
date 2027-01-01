@@ -40,6 +40,7 @@ assert.equal(Object.keys(review).length,250);assert.equal(Object.keys(manifest).
 for(const c of defs.cards){assert.ok(review[c.card_id],c.card_id);assert.equal(c.asset.sha256,manifest[c.card_id].sha256);}
 for(const [id,m] of Object.entries(manifest))assert.equal(createHash('sha256').update(readFileSync(join(root,'battle/card-art',id+'.webp'))).digest('hex'),m.sha256,id);
 const tc={window:{}};vm.runInNewContext(readFileSync(join(root,'battle/runtime/pvp-card-thumbnails.js'),'utf8'),tc);
+vm.runInNewContext(readFileSync(join(root,"battle/runtime/card-thumbnails-20270102.js"),"utf8"),tc);
 assert.equal(Object.keys(tc.window.GL_PVP_CARD_THUMBNAILS).length,256);
 assert.deepEqual(Object.keys(tc.window.GL_PVP_CARD_THUMBNAILS).sort(),Object.keys(manifest).sort());
 for(const [id,src] of Object.entries(tc.window.GL_PVP_CARD_THUMBNAILS)){
@@ -48,8 +49,8 @@ for(const [id,src] of Object.entries(tc.window.GL_PVP_CARD_THUMBNAILS)){
 }
 assert.ok(existsSync(join(root,'engine/assets/audio/battle/ReviveR7.wav')));
 assert.equal(live.GL_DB166_REVIEW_CARDS['S0-MAG-028'].name,'Intimidate');
-assert.match(live.GL_DB166_REVIEW_CARDS['S0-MAG-026'].text,/MANA BURN 2/);
-assert.equal(live.GL_DB166_REVIEW_CARDS['S0-THF-026'].cost,'4 Mana');
+assert.match(live.GL_DB166_REVIEW_CARDS['S0-MAG-026'].text,/MANA BURN 1/);
+assert.equal(live.GL_DB166_REVIEW_CARDS['S0-THF-026'].cost,'3 Mana');
 assert.match(live.GL_DB166_REVIEW_CARDS['S0-WAR-026'].text,/50 PIERCING/);
 assert.match(live.GL_DB166_REVIEW_CARDS['S0-ARC-024'].rows[0].text,/RANGE/);
 const loaders=docPaths.map(doc=>readFileSync(join(root,doc),'utf8')).concat(readFileSync(join(root,'../server/headless-rc32.mjs'),'utf8')).join('\n');

@@ -17,7 +17,7 @@
   var GL_LAB_MANA_ASSET={Generic:'/card-art/S0-MAN-001.webp',Warrior:'/card-art/S0-MAN-002.webp',Mage:'/card-art/S0-MAN-003.webp',Cleric:'/card-art/S0-MAN-004.webp',Thief:'/card-art/S0-MAN-005.webp',Archer:'/card-art/S0-MAN-006.webp'};
   var GL_SHARED_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
   var GL_REMOTE_CARD_BASE='https://grandislegacytcg.github.io/shared/season1/v1/cards/';
-  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-stage4':'gl-s0-pvp-v2.3-20261231';
+  var GL_ASSET_REV=IS_TUTORIAL_APP?'gl-tutorial-s0-stage4':'gl-s0-pvp-v2.3-20270102';
   var GL_CARD_ZOOM_ID=null;
   var GL_LAST_PLAYER_TURN_BANNER_KEY='', GL_PLAYER_TURN_BANNER_TIMER=null;
   var GL_MODAL_HOVER_GUARD_BOUND=false;
@@ -108,7 +108,7 @@
   function preloadCriticalVisualAssets(){
     return Promise.all([
       '/assets/ui/Racial-Token-Head.webp','/assets/ui/Racial-Token-Tail.webp',
-      '/pvp/assets/ui/back-main.webp','/pvp/assets/ui/back-legacy.webp',
+      '/assets/ui/back-main.webp','/assets/ui/back-legacy.webp',
       '/card-art/S0-MAN-001.webp'
     ].map(preloadVisualAsset));
   }
@@ -2089,7 +2089,7 @@ function showAppliedStatus(hero,n){
     if(item&&item.parallel_items&&item.parallel_items.length){ runParallelVisualAnimationItem(item,layer); return; }
     if(!layer || !item || !item.from || !item.steps || !item.steps.length){ GL_ANIMATION_RUNNING=false; syncAnimationScrollLock(); runVisualItemCallback(item); if(appState&&matchStarted&&!SUPPRESS_RENDER) render(); setTimeout(runVisualAnimationQueue,0); return; }
     GL_ANIMATION_RUNNING=true; syncAnimationScrollLock(); if(appState&&matchStarted&&!SUPPRESS_RENDER) render();
-    var img=document.createElement('img'); img.className='gl-flying-card'; img.src=item.src||'/pvp/assets/ui/back-main.webp'; img.alt=''; img.dataset.animationId=String(item.id);
+    var img=document.createElement('img'); img.className='gl-flying-card'; img.src=item.src||'/assets/ui/back-main.webp'; img.alt=''; img.dataset.animationId=String(item.id);
     var w=Math.min(86,Math.max(54,item.from.width||72)), h=Math.round(w*1.4); img.style.width=w+'px'; img.style.height=h+'px'; img.style.left=(item.from.left+(item.from.width-w)/2)+'px'; img.style.top=(item.from.top+(item.from.height-h)/2)+'px'; layer.appendChild(img);
     var origin=visualRectCenter({left:parseFloat(img.style.left)||0,top:parseFloat(img.style.top)||0,width:w,height:h});
     var ghostAlpha=item.ghost?0.74:1;
@@ -2128,7 +2128,7 @@ function showAppliedStatus(hero,n){
     if(!remaining){GL_ANIMATION_RUNNING=false;syncAnimationScrollLock();runVisualItemCallback(item);setTimeout(runVisualAnimationQueue,0);return;}
     function oneDone(img){removeVisualNode(img);remaining--;if(remaining>0)return;GL_ANIMATION_RUNNING=false;syncAnimationScrollLock();runVisualItemCallback(item);if(appState&&matchStarted&&!SUPPRESS_RENDER)render();setTimeout(runVisualAnimationQueue,10);}
     var prepared=parts.map(function(part,idx){
-      var img=document.createElement('img');img.className='gl-flying-card';img.src=part.src||'/pvp/assets/ui/back-main.webp';img.alt='';img.dataset.animationId=String(item.id)+'-'+idx;
+      var img=document.createElement('img');img.className='gl-flying-card';img.src=part.src||'/assets/ui/back-main.webp';img.alt='';img.dataset.animationId=String(item.id)+'-'+idx;
       var w=Math.min(86,Math.max(54,part.from.width||72)),h=Math.round(w*1.4);img.style.width=w+'px';img.style.height=h+'px';img.style.left=(part.from.left+(part.from.width-w)/2)+'px';img.style.top=(part.from.top+(part.from.height-h)/2)+'px';layer.appendChild(img);
       var origin=visualRectCenter({left:parseFloat(img.style.left)||0,top:parseFloat(img.style.top)||0,width:w,height:h}),dest=visualRectCenter(part.to),frames=[{translate:'0px 0px',scale:'1',opacity:1},{translate:(dest.x-origin.x)+'px '+(dest.y-origin.y)+'px',scale:'.78',opacity:.12}];
       return {img:img,frames:frames,ready:prepareImageForPaint(img)};
@@ -2171,7 +2171,7 @@ function showAppliedStatus(hero,n){
         to=captureVisualRect('[data-zone-side="'+side+'"][data-zone-type="Main Deck"] .zoneCard');
     if(!from||!to)return false;
     for(var i=0;i<count;i++){
-      queueVisualCardMotion('/pvp/assets/ui/back-main.webp',from,[{rect:to}],285,{ghost:true,play_sound:i===0,eager_start:true});
+      queueVisualCardMotion('/assets/ui/back-main.webp',from,[{rect:to}],285,{ghost:true,play_sound:i===0,eager_start:true});
     }
     return true;
   }
@@ -2330,7 +2330,7 @@ function showAppliedStatus(hero,n){
     if(typeof requestAnimationFrame==='function')requestAnimationFrame(function(){requestAnimationFrame(apply);});else setTimeout(apply,0);
     return true;
   }
-  function queueDrawMotion(side,cardId,handIndex,options){options=options||{};if(!animationDocumentReady())return false;var from=captureVisualRect('[data-zone-side="'+side+'"][data-zone-type="Main Deck"] .zoneCard');if(!from)return false;var token=addHiddenDrawToken(side,cardId,handIndex,options.event_id);if(appState&&matchStarted&&!SUPPRESS_RENDER)render();var to=captureHandSlotRect(side,handIndex);if(!to){removeHiddenDrawToken(side,token);return false;}return queueVisualCardMotion('/pvp/assets/ui/back-main.webp',from,[{rect:to}],Number(options.duration||390),{play_sound:options.play_sound!==false,onFinish:function(){removeHiddenDrawToken(side,token);if(typeof options.onFinish==='function')options.onFinish();}});}
+  function queueDrawMotion(side,cardId,handIndex,options){options=options||{};if(!animationDocumentReady())return false;var from=captureVisualRect('[data-zone-side="'+side+'"][data-zone-type="Main Deck"] .zoneCard');if(!from)return false;var token=addHiddenDrawToken(side,cardId,handIndex,options.event_id);if(appState&&matchStarted&&!SUPPRESS_RENDER)render();var to=captureHandSlotRect(side,handIndex);if(!to){removeHiddenDrawToken(side,token);return false;}return queueVisualCardMotion('/assets/ui/back-main.webp',from,[{rect:to}],Number(options.duration||390),{play_sound:options.play_sound!==false,onFinish:function(){removeHiddenDrawToken(side,token);if(typeof options.onFinish==='function')options.onFinish();}});}
   function queueDrawEvents(events,state,options){
     options=options||{};
     events=(events||[]).filter(function(e){return e&&e.type==='CARD_DRAWN';});
@@ -2367,7 +2367,7 @@ function showAppliedStatus(hero,n){
       if(index>=groups.length){finishSequence();return;}
       var group=groups[index++],latest=group.filter(function(e){return e.side==='PLAYER';}).sort(function(a,b){return Number(a.hand_index)-Number(b.hand_index);}).pop();
       function animateVisibleTarget(){
-        var parts=group.map(function(e){return{event:e,src:'/pvp/assets/ui/back-main.webp',from:captureVisualRect('[data-zone-side="'+e.side+'"][data-zone-type="Main Deck"] .zoneCard'),to:captureHandSlotRect(e.side,e.hand_index)};});
+        var parts=group.map(function(e){return{event:e,src:'/assets/ui/back-main.webp',from:captureVisualRect('[data-zone-side="'+e.side+'"][data-zone-type="Main Deck"] .zoneCard'),to:captureHandSlotRect(e.side,e.hand_index)};});
         function done(){revealGroup(group);setTimeout(runNext,50);}
         if(parts.every(function(part){return part.from&&part.to;})){
           if(parts.length>1)queueParallelVisualCardMotions(parts.map(function(part){return{src:part.src,from:part.from,to:part.to};}),360,{play_sound:true,onFinish:done});
@@ -2690,8 +2690,11 @@ function showAppliedStatus(hero,n){
     }
     if(name==='Mana Surge'||name==='Arcane Surge'){
       var cost=num(/spend\s+(\d+)\s+additional Mana Shard/i);if(cost===null)cost=num(/MANA SHARD\s*[×x]\s*(\d+)/i);var amount=num(/increase the Magical (?:Attack )?damage by\s*(\d+)/i);
-      if(cost===null||amount===null)return null;
-      return {type:'optional_attack_additional_cost',trigger:'this_hero_uses_Magical_Attack',additional_cost:{mana_shard:cost},damage_modifier:damageModifier(amount,'Magical'),mana_burn_on_hit:num(/MANA BURN\s*(\d+)/i)||0,exclude_area_attacks:true,once_per_turn:true};
+      if(cost===null)return null;
+      var burn=num(/MANA BURN\s*(\d+)/i)||0;
+      if(amount===null)amount=num(/increase its damage by\s*(\d+)/i)||0;
+      if(!amount&&!burn)return null;
+      return {type:'optional_attack_additional_cost',trigger:'this_hero_uses_Magical_Attack',additional_cost:{mana_shard:cost},damage_modifier:damageModifier(amount,'Magical'),mana_burn_on_hit:burn,exclude_area_attacks:true,exclude_casting_attacks:true,once_per_turn:true};
     }
     if(name==='Holy Resurgence'||name==='Radiant Oblivion'){
       var cost=num(/spend\s+(\d+)\s+Mana Shard/i),heal=num(/heal one of your Heroes for\s*\+?(\d+)\s*HP/i);
@@ -2811,7 +2814,7 @@ function showAppliedStatus(hero,n){
     if(!path || /^(?:data:|blob:)/i.test(path) || path.indexOf(GL_SHARED_CARD_BASE)===0 || /[?&]v=gl-pvp-/i.test(path)) return path;
     return path+(path.indexOf('?')===-1?'?':'&')+'v='+encodeURIComponent(GL_ASSET_REV);
   }
-  function thumbFor(cardId){ var e=manifestEntry(cardId), a=cardAssetEntry(cardId); var p=(e && (e.local_thumb_path || e.fallback_thumb_path || e.thumb_url)) || (a && (a.local_thumbnail_path || a.thumbnail_url || a.image_url || a.artwork_url)) || '/pvp/assets/ui/back-main.webp'; return withAssetRevision(p); }
+  function thumbFor(cardId){ var e=manifestEntry(cardId), a=cardAssetEntry(cardId); var p=(e && (e.local_thumb_path || e.fallback_thumb_path || e.thumb_url)) || (a && (a.local_thumbnail_path || a.thumbnail_url || a.image_url || a.artwork_url)) || '/assets/ui/back-main.webp'; return withAssetRevision(p); }
   function fullFor(cardId){ var e=manifestEntry(cardId), a=cardAssetEntry(cardId), p=''; if(!e && !a) return thumbFor(cardId); p=(e && ((e.verified_local_full_path || '') || e.local_full_path || e.local_thumb_path || e.fallback_thumb_path || e.thumb_url || e.full_url)) || (a && (a.local_thumbnail_path || a.image_url || a.artwork_url || a.thumbnail_url)) || ''; return p?withAssetRevision(p):thumbFor(cardId); }
   function heroIdentity(c){ var id=c.identity || {}; var bits=[]; if(id.race) bits.push(id.race); if(id.display_class || id.class) bits.push(id.display_class || id.class); if(id.rank) bits.push(rankLabel(id.rank)); return bits.join(' · ') || 'Hero'; }
   function legacyAbilitySummary(c){
@@ -3874,7 +3877,7 @@ function showAppliedStatus(hero,n){
   }
   function queueImmediateShardGainPresentation(state,side,drawn,reason){
     drawn=(drawn||[]).filter(Boolean);if(!drawn.length||state!==appState||!matchStarted||SUPPRESS_RENDER||!animationDocumentReady())return false;
-    drawn.forEach(function(sh){addHiddenManaDrawToken(side,sh.uid);});render();var index=0,back='/pvp/assets/ui/back-shard.webp';
+    drawn.forEach(function(sh){addHiddenManaDrawToken(side,sh.uid);});render();var index=0,back='/assets/ui/back-shard.webp';
     function next(){if(index>=drawn.length)return;var sh=drawn[index++];nextVisualFrame(function(){var from=captureVisualRect('[data-zone-side="'+side+'"][data-zone-type="Shard Deck"] .zoneCard'),to=captureVisualRect('.gl-lab-mana-card[data-mana-side="'+side+'"][data-mana-uid="'+sh.uid+'"]');function done(){removeHiddenManaDrawToken(side,sh.uid,{suppressRender:true});if(appState&&matchStarted&&!SUPPRESS_RENDER)render();if(index<drawn.length)setTimeout(next,55);}if(from&&to)queueVisualCardMotion(back,from,[{rect:to}],390,{play_sound:true,eager_start:true,onFinish:done});else done();});}next();return true;
   }
   function logManaDrawBatch(state,side,count,reason,requested){
@@ -3907,7 +3910,7 @@ function showAppliedStatus(hero,n){
   function queueOpeningManaDrawEvents(events,state,options){
     options=options||{};events=(events||[]).filter(function(e){return e&&e.type==='MANA_DRAWN';});if(!events.length){if(typeof options.onComplete==='function')options.onComplete();return false;}
     var groups=[];for(var i=0;i<GL_LAB_START_MANA_CARDS;i++){var g=events.filter(function(e){return Number(e.group_index)===i;});if(g.length)groups.push(g);}
-    var index=0,queued=false,back='/pvp/assets/ui/back-shard.webp';
+    var index=0,queued=false,back='/assets/ui/back-shard.webp';
     function finish(){revealAllOpeningMana(events);if(typeof options.onComplete==='function')options.onComplete();}
     function runNext(){
       if(index>=groups.length){finish();return;}
@@ -3947,7 +3950,7 @@ function showAppliedStatus(hero,n){
     }
     if(!animationDocumentReady()){var immediate=commitReservedManaDraw(state,reservation);if(!SUPPRESS_RENDER)render();if(typeof options.onComplete==='function')options.onComplete(immediate);return false;}
     if(appState&&matchStarted&&!SUPPRESS_RENDER)render();var queued=false;
-    nextVisualFrame(function(){var from=captureVisualRect('[data-zone-side="'+reservation.side+'"][data-zone-type="Shard Deck"] .zoneCard'),to=captureVisualRect('.gl-lab-mana-card[data-mana-side="'+reservation.side+'"][data-mana-pending-id="'+reservation.id+'"]'),back='/pvp/assets/ui/back-shard.webp';
+    nextVisualFrame(function(){var from=captureVisualRect('[data-zone-side="'+reservation.side+'"][data-zone-type="Shard Deck"] .zoneCard'),to=captureVisualRect('.gl-lab-mana-card[data-mana-side="'+reservation.side+'"][data-mana-pending-id="'+reservation.id+'"]'),back='/assets/ui/back-shard.webp';
       function done(){var shard=commitReservedManaDraw(state,reservation);syncCounts(state);if(appState&&matchStarted&&!SUPPRESS_RENDER)render();if(typeof options.onComplete==='function')options.onComplete(shard);}
       if(from&&to){queued=queueVisualCardMotion(back,from,[{rect:to}],390,{play_sound:true,eager_start:true,onFinish:done});}else done();});return queued;
   }
@@ -4098,7 +4101,7 @@ function showAppliedStatus(hero,n){
   function manaPaymentSurgeSummary(state,p){
     if(!state||!p||p.type!=='mana_shard_payment_choice')return null;
     var action=p.action||{},side=action.source_side||action.side||p.side,hero=sideHeroes(state,side)[action.source_lane],c=card(p.card_id),profile=magicalSurgeProfile(hero);
-    if(!profile||!Number(profile.amount||0)||hero.class_ability_used_turn===runtimeTurnStamp(state))return null;
+    if(!profile||!(profile.amount||profile.burn)||hero.class_ability_used_turn===runtimeTurnStamp(state))return null;
     var selected=(p.selected_shard_uids||[]).map(String),pool=manaPoolCardsForSide(state,side),remaining=pool.filter(function(sh){return selected.indexOf(String(sh.uid))===-1;});
     var magical=actionIsMagicalAttackForSource(c,hero,state),plan=computeExactManaPayment(state,p.side,c,p.cost,selected),surgeCost=Number(profile.cost||1),spare=remaining.length>=surgeCost;
     // The extra Mana must be a specific, visible physical Mana card. Prefer regular
@@ -4106,8 +4109,8 @@ function showAppliedStatus(hero,n){
     var reserved=remaining.find(function(sh){return String(sh.uid)===String(p.selected_surge_mana_uid||'');});
     var suggested=remaining.filter(function(sh){return sh.kind!=='CLASS';})[0]||remaining[0];
     var surgeUid=reserved?String(reserved.uid):(suggested?String(suggested.uid):null);
-    var reason=!magical?(attackActsAsAreaForSource(state,c,hero)?'Area Attacks cannot use this ability.':'This card is not a Magical Attack.'):!plan.ok?'Select a valid Mana payment first.':!spare?'Not enough additional Mana after paying the card cost.':'';
-    return {name:profile.name,bonus:Number(profile.amount),cost:surgeCost,available:magical&&plan.ok&&spare,selected:!!p.use_magical_surge,reason:reason,magical:magical,remaining:remaining.length,surge_mana_uid:surgeUid};
+    var reason=!magical?(isCastingCard(c)?'Casting Attacks cannot use this ability.':attackActsAsAreaForSource(state,c,hero)?'Area Attacks cannot use this ability.':'This card is not a Magical Attack.'):!plan.ok?'Select a valid Mana payment first.':!spare?'Not enough additional Mana after paying the card cost.':'';
+    return {name:profile.name,bonus:Number(profile.amount),burn:Number(profile.burn),cost:surgeCost,available:magical&&plan.ok&&spare,selected:!!p.use_magical_surge,reason:reason,magical:magical,remaining:remaining.length,surge_mana_uid:surgeUid};
   }
   function toggleManaPaymentSurgeChoice(){
     if(!appState||!appState.pending||appState.pending.type!=='mana_shard_payment_choice')return false;
@@ -4536,7 +4539,7 @@ function showAppliedStatus(hero,n){
   // using the canonical structured draw_cards effect to exclude effect Draw
   // such as God's Blessing. This detects all printed CONDITION Draw cards.
   function mandatoryConditionDrawCount(c){
-    if(!c || ['S0-ARC-028','S0-ARC-029','S0-CLE-030'].includes(c.card_id)||!/\bCONDITION\b/i.test(String(c.card_text||'')))return 0;
+    if(!c || ['S0-ARC-028','S0-ARC-029'].includes(c.card_id)||!/\bCONDITION\b/i.test(String(c.card_text||'')))return 0;
     if(Array.isArray(c.effect)&&c.effect.some(function(e){return e&&e.kind==='draw_cards';}))return 0;
     var prefix=String(c.card_text||'').split(/\b(?:DEAL\s+(?:AREA\s+)?(?:PHYSICAL|MAGICAL)\s+DAMAGE|\b\d+\s+HEAL\b)\b/i)[0];
     var m=/\bDraw\s+(\d+)\s+cards?\b/i.exec(prefix);
@@ -4604,13 +4607,13 @@ function showAppliedStatus(hero,n){
       }
       action.s0_discard_condition_picks=chosen;action._s0_condition_complete=true;return false;
     }
-    state.pending={type:'card_search_choice',side:side,decision_side:side,zone:'discard',source_card_id:c.card_id,resolve_to:'s0_condition_precommit',action:clone(action),candidates:candidates,selected_index:null,selected_indices:[],multi_select:true,max_count:spec.anyZol?candidates.length:required,required_count:required,title:cardName(c)+' — CONDITION',instruction:'Return '+(spec.anyZol?'at least 1 Zol':Object.keys(S0_NOTE_CARD_IDS).filter(function(k){return spec[k];}).map(function(k){return spec[k]+' '+k;}).join(', '))+' from Discard Pile to '+(['S0-ARC-028','S0-ARC-029','S0-CLE-030'].includes(c.card_id)?'Hand':'Main Deck')+'. Mana will only be paid after this choice is valid.',confirm_text:'Confirm CONDITION'};
+    state.pending={type:'card_search_choice',side:side,decision_side:side,zone:'discard',source_card_id:c.card_id,resolve_to:'s0_condition_precommit',action:clone(action),candidates:candidates,selected_index:null,selected_indices:[],multi_select:true,max_count:spec.anyZol?candidates.length:required,required_count:required,title:cardName(c)+' — CONDITION',instruction:'Return '+(spec.anyZol?'at least 1 Zol':Object.keys(S0_NOTE_CARD_IDS).filter(function(k){return spec[k];}).map(function(k){return spec[k]+' '+k;}).join(', '))+' from Discard Pile to '+(['S0-ARC-028','S0-ARC-029'].includes(c.card_id)?'Hand':'Main Deck')+'. Mana will only be paid after this choice is valid.',confirm_text:'Confirm CONDITION'};
     syncCounts(state);renderCardSearchChoice();render();return true;
   }
   function consumeS0DiscardCondition(state,side,c,action){
     if(!discardConditionSpec(c)||action._s0_condition_committed)return 0;
     if(!validateSelectedDiscardCondition(state,side,c,action))throw new Error('Season 0 discard CONDITION changed before atomic commit');
-    var pile=sideDiscard(state,side),toHand=['S0-ARC-028','S0-ARC-029','S0-CLE-030'].includes(c.card_id),deck=toHand?sideHand(state,side):deckForSide(state,side),picked=action.s0_discard_condition_picks.slice();
+    var pile=sideDiscard(state,side),toHand=['S0-ARC-028','S0-ARC-029'].includes(c.card_id),deck=toHand?sideHand(state,side):deckForSide(state,side),picked=action.s0_discard_condition_picks.slice();
     picked.sort(function(a,b){return b.discard_index-a.discard_index;});
     var beforePileCount=pile.length,beforeDeckCount=deck.length;
     picked.forEach(function(item){
@@ -4713,6 +4716,7 @@ function showAppliedStatus(hero,n){
     if(isLastResortCard(c)&&state){ var active=LANE_ORDER.filter(function(l){var h=sideHeroes(state,side)[l];return h&&Number(h.hp||0)>0&&!isLegacyModeHero(h);}); if(active.length!==1) reasons.push('Last Resort requires exactly 1 active allied Hero'); }
     if(isForgedAllianceCard(c)&&state&&Number(state[side==='PLAYER'?'racial':'aiRacial']||0)>=RACIAL_TOKEN_CAP) reasons.push('Forged Alliance cannot be used at the Racial Coin cap');
     if(isRelentlessLevelingCard(c)&&state){ var source=sourceLane&&sideHeroes(state,side)[sourceLane], hand=sideHand(state,side)||[]; var hasLegal=hand.some(function(id){return id!==cardId&&nonUltimateSkillCard(card(id))&&(!source||heroCanReceiveExpCard(source,card(id)));}); if(!hasLegal) reasons.push('Relentless Leveling requires a legal non-Ultimate Skill in hand'); }
+    if(isSixthSenseCard(c)&&state&&!sideDiscard(state,side).some(function(id){return sixthSenseEligible(card(id));})) reasons.push('Sixth Sense requires a Yellow non-Ultimate Skill costing 4 Mana or less in Discard Pile');
     if(isDejaVuCard(c)&&state && !(sideDiscard(state,side)||[]).some(function(id){return nonUltimateSkillCard(card(id));})) reasons.push('Déjà vu requires a non-Ultimate Skill in Discard Pile');
     if(c&&c.card_id==='S0-CLE-012'&&state && (sideHand(state,side)||[]).length<2) reasons.push("God's Blessing requires 1 other card in hand to discard");
     if(sourceLane){ var sh=sideHeroes(state,side)[sourceLane]; if(isLegacyModeHero(sh)) reasons.push('Legacy Mode cannot use Skill, Item, Racial, Class, or Tribute actions'); }
@@ -7888,6 +7892,7 @@ function showAppliedStatus(hero,n){
   function isThiefSkillCard(c){ return !!(c && /^S0-THF-/.test(c.card_id||'')); }
   function isStealCard(c){ return c && c.card_id==='S0-THF-005'; }
   function isSixthSenseCard(c){ return c && c.card_id==='S0-THF-006'; }
+  function sixthSenseEligible(c){return !!(c&&/^S0-THF-/.test(c.card_id)&&nonUltimateSkillCard(c)&&typeof cardCost(c)==='number'&&cardCost(c)<=4);}
   function isPoisonMistCard(c){ return c && c.card_id==='S0-THF-011'; }
   function isWildfireCard(c){ return c && c.card_id==='S0-MAG-013'; }
   function isSmokeScreenCard(c){ return c && c.card_id==='S0-THF-004'; }
@@ -8040,6 +8045,7 @@ function showAppliedStatus(hero,n){
     if(itemRequiresReadyHealTarget(cardObj) && !!hero.exhausted) return false;
     return Number(hero.hp||0)<Number(hero.maxHp||100);
   }
+  function divineJudgementHeal(c,sourceHero){var m=/HEAL this Hero by \+?(\d+) HP/i.exec(branchEffectText(c,sourceHero));return m?Number(m[1]):0;}
   function firstHealAmountForSource(c, sourceHero){
     var e=(Array.isArray(c.effect)&&c.effect.find(function(x){return x.kind==='heal' || x.kind==='heal_target_hero' || x.kind==='heal_allied_heroes' || x.kind==='heal_all_allied_heroes';}));
     if(!e) return 0;
@@ -8388,14 +8394,14 @@ function showAppliedStatus(hero,n){
   function hasAetherInfusion(hero,state){ return hasActiveAttachmentForHero(state||appState,hero,'S0-MAG-022'); }
   function aetherInfusionEligibleAttack(c,sourceHero,state){return !!(c&&sourceHero&&isAttackCard(c)&&!isCastingCard(c)&&!attackActsAsAreaForSource(state||appState,c,sourceHero));}
   function physicalAttackConvertedByAether(c, sourceHero,state){ return !!(aetherInfusionEligibleAttack(c,sourceHero,state) && hasAetherInfusion(sourceHero,state) && /Physical Attack/i.test(cardSubtype(c)||'')); }
-  function actionIsMagicalAttackForSource(c, sourceHero,state){ return !!(c&&isAttackCard(c)&&!attackActsAsAreaForSource(state||appState,c,sourceHero)&&damageTypeForActionSource(c,sourceHero,state)==='Magical'); }
+  function actionIsMagicalAttackForSource(c, sourceHero,state){ return !!(c&&isAttackCard(c)&&!isCastingCard(c)&&!attackActsAsAreaForSource(state||appState,c,sourceHero)&&damageTypeForActionSource(c,sourceHero,state)==='Magical'); }
   function damageTypeForActionSource(c, sourceHero,state){ return physicalAttackConvertedByAether(c,sourceHero,state)?'Magical':currentDamageType(c,sourceHero); }
-  function aetherInfusionBurnPerHit(state,c,sourceHero){return aetherInfusionEligibleAttack(c,sourceHero,state)&&hasAetherInfusion(sourceHero,state)&&actionIsMagicalAttackForSource(c,sourceHero,state)?2:0;}
-  function magicalSurgeProfile(sourceHero){ var classAbility=resolvedClassAbility(sourceHero),action=classAbility&&classAbility.action||{}; if(action.type!=='optional_attack_additional_cost') return null; var add=action.additional_cost||{},mod=action.damage_modifier||{}; return {cost:Number((action.cost&&action.cost.mana)||add.mana_shard||action.additional_mana_cost||1),amount:Number((action.effect&&action.effect.attack_damage_bonus)||mod.amount||action.amount||action.damage_bonus||0),name:(classAbility&&classAbility.name)||'Mana Surge'}; }
+  function aetherInfusionBurnPerHit(state,c,sourceHero){return aetherInfusionEligibleAttack(c,sourceHero,state)&&hasAetherInfusion(sourceHero,state)&&actionIsMagicalAttackForSource(c,sourceHero,state)?Number((/MANA BURN\s*(\d+)/i.exec(branchEffectText(card('S0-MAG-022'),sourceHero))||[])[1]||0):0;}
+  function magicalSurgeProfile(sourceHero){ var classAbility=resolvedClassAbility(sourceHero),action=classAbility&&classAbility.action||{}; if(action.type!=='optional_attack_additional_cost') return null; var add=action.additional_cost||{},mod=action.damage_modifier||{}; return {cost:Number((action.cost&&action.cost.mana)||add.mana_shard||action.additional_mana_cost||1),amount:Number((action.effect&&action.effect.attack_damage_bonus)||mod.amount||action.amount||action.damage_bonus||0),burn:Number(action.mana_burn_on_hit||0),name:(classAbility&&classAbility.name)||'Mana Surge'}; }
   function magicalSurgeBonusAmount(sourceHero){ var p=magicalSurgeProfile(sourceHero); return p?Number(p.amount||0):0; }
   function magicalSurgeChoiceAvailable(state, action, sourceHero, c){
     if(!state || !action || !sourceHero || !actionIsMagicalAttackForSource(c,sourceHero,state)) return false;
-    var profile=magicalSurgeProfile(sourceHero); if(!profile || !profile.amount||sourceHero.class_ability_used_turn===runtimeTurnStamp(state)) return false;
+    var profile=magicalSurgeProfile(sourceHero); if(!profile || !(profile.amount||profile.burn)||sourceHero.class_ability_used_turn===runtimeTurnStamp(state)) return false;
     var spendSide=action.source_side||action.side||'PLAYER';
     return manaPoolCardsForSide(state,spendSide).length>=Number(profile.cost||1);
   }
@@ -8417,7 +8423,7 @@ function showAppliedStatus(hero,n){
   }
   function maybeApplyMagicalSurge(state, action, sourceHero, c){
     if(!state || !action || !sourceHero || !action.use_magical_surge || !actionIsMagicalAttackForSource(c,sourceHero,state) || action._v23_surge_paid || sourceHero.class_ability_used_turn===runtimeTurnStamp(state)) return 0;
-    var profile=magicalSurgeProfile(sourceHero), bonus=profile?Number(profile.amount||0):0, extraCost=profile?Number(profile.cost||1):0; if(!bonus) return 0;
+    var profile=magicalSurgeProfile(sourceHero), bonus=profile?Number(profile.amount||0):0, extraCost=profile?Number(profile.cost||1):0; if(!profile||!(bonus||profile.burn)) return 0;
     var surgeSide=action.source_side||action.side||'PLAYER';
     var surgeName=profile&&profile.name||'Magical Surge';
     // Human PAY chooses the exact extra Mana (and animates it). Keep the old
@@ -8425,8 +8431,8 @@ function showAppliedStatus(hero,n){
     var paid=action.selected_mana_surge_uid&&extraCost===1?spendSelectedSurgeMana(state,surgeSide,action.selected_mana_surge_uid,surgeName):(!action.selected_mana_surge_uid?spendManaCardsAtOneEach(state,surgeSide,extraCost,surgeName):false);
     if(!paid){pushLog(state,surgeName+' was chosen but the additional Mana was unavailable. No bonus applied.');return 0;}
     action.magical_surge_bonus=bonus;action._v23_surge_paid=true;sourceHero.class_ability_used_turn=runtimeTurnStamp(state);action.v23_surge_burn=Number(resolvedClassAbility(sourceHero).action.mana_burn_on_hit||0);
-    pushLog(state,surgeName+' spends '+extraCost+' additional Mana. '+cardName(card(sourceHero.card_id))+' selected Magical Attack gains +'+bonus+' damage.');
-    return bonus;
+    pushLog(state,surgeName+' spends '+extraCost+' additional Mana. '+(bonus?'Magical Attack gains +'+bonus+' damage. ':'')+(profile.burn?'MANA BURN '+profile.burn+' on hit.':''));
+    return bonus||true;
   }
   function archerSingleTargetAttackCard(c){ return !!(c && (c.card_id==='S0-ARC-002'||c.card_id==='S0-ARC-007') && isAttackCard(c) && isSingleTargetAttack(c)); }
   function tripleShotStatusForState(state, hero, cardId){
@@ -10642,7 +10648,7 @@ function showAppliedStatus(hero,n){
     var poolSelector=side==='AI'?'.opponent-mana-pool ':'.player-mana-pool ';
     shards.forEach(function(sh,idx){
       var safeUid=String(sh.uid||'').replace(/"/g,'\\"'),from=captureVisualRect(poolSelector+'.mana-card[data-uid="'+safeUid+'"]')||captureVisualRect('.gl-lab-mana-card[data-mana-side="'+side+'"][data-mana-uid="'+safeUid+'"]');
-      if(from)setTimeout(function(){queueVisualCardMotion('/pvp/assets/ui/back-shard.webp',from,[{rect:target}],390,{play_sound:idx===0,eager_start:true});},idx*55);
+      if(from)setTimeout(function(){queueVisualCardMotion('/assets/ui/back-shard.webp',from,[{rect:target}],390,{play_sound:idx===0,eager_start:true});},idx*55);
     });return true;
   }
   function manaDebtKeyForSide(side){return side==='PLAYER'?'manaDebt':'aiManaDebt';}
@@ -10767,7 +10773,7 @@ function showAppliedStatus(hero,n){
     if(isHolyRingCard(c) && heroClass(sourceHero)==='Saint'){ drawOne(state,sourceSide,false); pushLog(state, cardName(c)+' Attachment gives '+cardName(card(sourceHero.card_id))+' attack-target prevention until the owner next Draw Phase.'); }
     if(isHolySlashCard(c) && dealtDamage){ healHeroIfLegal(state,sourceHero,20,c,sourceHero,'Holy Slash successful HP damage'); }
     if(c.card_id==='S0-CLE-008') healAllAlliedHeroes(state,sourceSide,10,c,sourceHero,'Holy Blast after Attack');
-    if(c.card_id==='S0-CLE-024' && dealtDamage){healHeroIfLegal(state,sourceHero,30,c,sourceHero,'Divine Judgement dealt HP damage');}
+    if(c.card_id==='S0-CLE-024' && dealtDamage){healHeroIfLegal(state,sourceHero,divineJudgementHeal(c,sourceHero),c,sourceHero,'Divine Judgement dealt HP damage');}
 
   }
   function transferManaShard(state, side, c){
@@ -11084,7 +11090,7 @@ function showAppliedStatus(hero,n){
     syncCounts(state); renderCardSearchChoice(); render(); return true;
   }
   function resolveSixthSense(state, side, c, hostSide, hostLane, attachmentSlot, commitToken){
-    return startCardSearchChoice(state,{side:side, zone:'deck', sourceCard:c, commit_token:commitToken, host_side:hostSide, host_lane:hostLane, attachmentSlot:attachmentSlot, predicate:legalDefSkillCard, title:'Sixth Sense — Choose DEF Skill', instruction:'Choose 1 legal DEF Response Skill from your deck and add it to your hand. The deck shuffles after this search.', confirm_text:'Add DEF Skill'});
+    return startCardSearchChoice(state,{side:side, zone:'discard', sourceCard:c, commit_token:commitToken, host_side:hostSide, host_lane:hostLane, attachmentSlot:attachmentSlot, predicate:sixthSenseEligible, title:'Sixth Sense — Return Yellow Skill', instruction:'Choose 1 non-Ultimate Yellow Skill Card costing 4 Mana or less from your Discard Pile and return it to your Hand.', confirm_text:'Return Skill'});
   }
   function applyPoisonMist(state, side, sourceHero, c){
     var targetSide=side==='PLAYER'?'AI':'PLAYER', count=0; LANE_ORDER.forEach(function(lane){ var h=sideHeroes(state,targetSide)[lane]; if(h && Number(h.hp||0)>0){ var r=applyStatusEffectToHero({kind:'inflict_status', status:'Poison', duration_turns:2, raw_duration:'2'},h,sourceHero,'Poison Mist',c); if(r && !/^Prevented /i.test(r)){ count++; } } });
@@ -13088,7 +13094,7 @@ function getActivatedHeroAbilities(state, side, lane){
     if(!animationDocumentReady()){var immediate=commitReservedMainDeckDraw(state,reservation);if(!SUPPRESS_RENDER)render();if(typeof options.onComplete==='function')options.onComplete(immediate);return false;}
     if(appState&&matchStarted&&!SUPPRESS_RENDER)render();var queued=false;
     nextVisualFrame(function(){
-      var from=captureVisualRect('[data-zone-side="'+reservation.side+'"][data-zone-type="Main Deck"] .zoneCard'),to=captureHandSlotRect(reservation.side,reservation.hand_index),back='/pvp/assets/ui/back-main.webp';
+      var from=captureVisualRect('[data-zone-side="'+reservation.side+'"][data-zone-type="Main Deck"] .zoneCard'),to=captureHandSlotRect(reservation.side,reservation.hand_index),back='/assets/ui/back-main.webp';
       function done(){var result=commitReservedMainDeckDraw(state,reservation);syncCounts(state);if(appState&&matchStarted&&!SUPPRESS_RENDER)render();if(typeof options.onComplete==='function')options.onComplete(result);}
       if(from&&to){queued=queueVisualCardMotion(back,from,[{rect:to}],390,{play_sound:true,onFinish:done});}else done();
     });return queued;
@@ -13604,7 +13610,7 @@ function getActivatedHeroAbilities(state, side, lane){
     if(!IS_TUTORIAL_APP)bindLocalGameResultActions();
   }
   function cardTile(id, options){ options=options||{}; var c=card(id); var cost=cardCost(c); var subtitle=options.subtitle || cardSubtype(c) || cardFamily(c); return '<button class="card-tile '+esc(options.cls||'')+'" type="button" data-preview="'+esc(id)+'"><img src="'+esc(thumbFor(id))+'" alt="'+esc(cardName(c))+' thumbnail"><span class="card-tile-name">'+esc(cardName(c))+'</span><span class="card-tile-meta">'+esc(subtitle)+(cost!==''?' · Mana '+esc(cost):'')+'</span></button>'; }
-  function hiddenCardBack(entry,fanIndex,fanCount){entry=entry||{index:fanIndex,hidden:false};var style=fanStyle(fanIndex,fanCount,'AI');return'<span class="opponent-hand-slot '+(entry.hidden?'hand-slot-placeholder':'')+'" data-hand-side="AI" data-hand-slot-index="'+Number(entry.index)+'" style="'+style+'">'+(entry.hidden?'':'<img class="back" src="/pvp/assets/ui/back-main.webp" alt="Hidden opponent Main Deck card '+(Number(entry.index)+1)+'">')+'</span>'; }
+  function hiddenCardBack(entry,fanIndex,fanCount){entry=entry||{index:fanIndex,hidden:false};var style=fanStyle(fanIndex,fanCount,'AI');return'<span class="opponent-hand-slot '+(entry.hidden?'hand-slot-placeholder':'')+'" data-hand-side="AI" data-hand-slot-index="'+Number(entry.index)+'" style="'+style+'">'+(entry.hidden?'':'<img class="back" src="/assets/ui/back-main.webp" alt="Hidden opponent Main Deck card '+(Number(entry.index)+1)+'">')+'</span>'; }
   function badge(label, detail){ return '<button class="state-badge" type="button" data-info-title="'+esc(label)+'" data-info-body="'+esc(detail||label)+'">'+esc(label)+'</button>'; }
   function legacyOverlayInfo(hero){
     if(!hero || !isLegacyModeHero(hero)) return '';
@@ -14578,7 +14584,7 @@ function getActivatedHeroAbilities(state, side, lane){
     var expStack=terminalDefeated?'':v54HeroExpStack(h);
     var stage;
     if(terminalDefeated){
-      stage='<div class="hero-stage terminal-defeated-stage"><div class="hero-card-anchor"><button class="hero-card hero-main terminal-defeated-card" type="button" disabled aria-label="Defeated Hero card back"><img class="heroImg terminal-defeated-card-back" src="/pvp/assets/ui/back-main.webp" alt="Defeated Hero"></button>'+health+'</div><div class="heroActions"></div></div>';
+      stage='<div class="hero-stage terminal-defeated-stage"><div class="hero-card-anchor"><button class="hero-card hero-main terminal-defeated-card" type="button" disabled aria-label="Defeated Hero card back"><img class="heroImg terminal-defeated-card-back" src="/assets/ui/back-main.webp" alt="Defeated Hero"></button>'+health+'</div><div class="heroActions"></div></div>';
     }else{
       var mobileAction=v540MobileActionTrigger(side,lane,h,c,false);stage='<div class="hero-stage">'+statusLayer+mobileAction+'<div class="hero-card-composition"><div class="hero-card-anchor"><div class="hero-card-physical-stack '+(h.exhausted?'is-exhausted':'is-ready')+'"><button class="hero-card hero-main" type="button" data-preview="'+esc(id)+'"><img class="heroImg" src="'+esc(thumbFor(id))+'" alt="'+esc(cardName(c))+'"></button>'+expStack+'</div>'+health+'</div></div><div class="heroActions">'+actions+'</div></div>';
     }
@@ -14586,7 +14592,7 @@ function getActivatedHeroAbilities(state, side, lane){
   }
   function resourceZone(side,type,count,clickable,extraClass,regen,topCardId,racialCount){
     var isMana=type==='Shard Pool',isShardDeck=type==='Shard Deck',isMain=type==='Main Deck',isLegacy=type==='Legacy Deck',isDiscard=type==='Discard Pile';
-    var icon=isMana?'/card-art/S0-MAN-001.webp':(isShardDeck?'/pvp/assets/ui/back-shard.webp':(isLegacy?'/pvp/assets/ui/back-legacy.webp':(isDiscard?(topCardId?thumbFor(topCardId):''):'/pvp/assets/ui/back-main.webp')));
+    var icon=isMana?'/card-art/S0-MAN-001.webp':(isShardDeck?'/assets/ui/back-shard.webp':(isLegacy?'/assets/ui/back-legacy.webp':(isDiscard?(topCardId?thumbFor(topCardId):''):'/assets/ui/back-main.webp')));
     var emptyDiscard=isDiscard&&!topCardId;
     var cls='zone '+(isMana?'zone--mana':isShardDeck?'zone--shard-deck':isLegacy?'zone--legacy':isDiscard?'zone--discard':'zone--card')+' '+(emptyDiscard?'zone--empty-discard ':'')+(extraClass||'');
     var attrs=' data-zone-side="'+esc(side)+'" data-zone-type="'+esc(type)+'"';
@@ -14638,7 +14644,7 @@ function getActivatedHeroAbilities(state, side, lane){
   }
   function labResourceZone(side,type,count,clickable,topCardId){
     var isMain=type==='Main Deck',isLegacy=type==='Legacy Deck',isDiscard=type==='Discard Pile',isManaDeck=type==='Shard Deck';
-    var icon=isManaDeck?'/pvp/assets/ui/back-shard.webp':(isLegacy?'/pvp/assets/ui/back-legacy.webp':(isDiscard?(topCardId?thumbFor(topCardId):''):'/pvp/assets/ui/back-main.webp'));
+    var icon=isManaDeck?'/assets/ui/back-shard.webp':(isLegacy?'/assets/ui/back-legacy.webp':(isDiscard?(topCardId?thumbFor(topCardId):''):'/assets/ui/back-main.webp'));
     var attrs=' data-zone-side="'+esc(side)+'" data-zone-type="'+esc(type)+'"';
     if(isDiscard)attrs+=' data-discard-side="'+esc(side)+'"';
     if(isLegacy&&side==='PLAYER')attrs+=' data-legacy-side="PLAYER"';
@@ -14712,7 +14718,7 @@ function getActivatedHeroAbilities(state, side, lane){
     var root=$('app');
     root.innerHTML=''+
       '<main class="deck-setup-screen runtime-ui-v14-setup">'+
-        '<header class="ai-lobby-topbar">'+(IS_TUTORIAL_APP?'<div class="ai-lobby-logo"><img src="/engine/assets/lobby/grandis-legacy-logo.webp" alt="Grandis Legacy"></div>':'<a class="ai-lobby-logo" href="https://grandislegacytcg.github.io/" aria-label="Grandis Legacy homepage"><img src="/engine/assets/lobby/grandis-legacy-logo.webp" alt="Grandis Legacy"></a>')+'<div class="ai-lobby-heading"><h1>'+(IS_TUTORIAL_APP?'NON-SCRIPTED — TUTORIAL GAMEPLAY':'VS AI LOBBY')+'</h1></div>'+(IS_TUTORIAL_APP?'':'<nav class="ai-lobby-actions" aria-label="Grandis Legacy applications"><a id="aiLobbyDeckBuilderButton" class="ai-lobby-btn ai-lobby-btn--outline" href="https://grandislegacytcg.github.io/Grandis-Legacy-Deck-Builder/style-1/">GO TO DECK BUILDER</a><a id="aiLobbyTutorialButton" class="ai-lobby-btn ai-lobby-btn--outline" href="https://grandislegacytcg.github.io/Grandis-Legacy-VS-AI/tutorial/">GO TO TUTORIAL</a><a id="aiLobbyPvpButton" class="ai-lobby-btn ai-lobby-btn--blue" href="https://grandislegacytcg.github.io/pvp/">GO TO PVP LOBBY</a></nav>')+'</header>'+
+        '<header class="ai-lobby-topbar">'+(IS_TUTORIAL_APP?'<div class="ai-lobby-logo"><img src="/assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"></div>':'<a class="ai-lobby-logo" href="https://grandislegacytcg.github.io/" aria-label="Grandis Legacy homepage"><img src="/assets/site/web-s0/logo-transparent.webp" alt="Grandis Legacy"></a>')+'<div class="ai-lobby-heading"><h1>'+(IS_TUTORIAL_APP?'NON-SCRIPTED — TUTORIAL GAMEPLAY':'VS AI LOBBY')+'</h1></div>'+(IS_TUTORIAL_APP?'':'<nav class="ai-lobby-actions" aria-label="Grandis Legacy applications"><a id="aiLobbyDeckBuilderButton" class="ai-lobby-btn ai-lobby-btn--outline" href="https://grandislegacytcg.github.io/Grandis-Legacy-Deck-Builder/style-1/">GO TO DECK BUILDER</a><a id="aiLobbyTutorialButton" class="ai-lobby-btn ai-lobby-btn--outline" href="https://grandislegacytcg.github.io/Grandis-Legacy-VS-AI/tutorial/">GO TO TUTORIAL</a><a id="aiLobbyPvpButton" class="ai-lobby-btn ai-lobby-btn--blue" href="https://grandislegacytcg.github.io/pvp/">GO TO PVP LOBBY</a></nav>')+'</header>'+
         '<section class="deck-setup-shell">'+deckSetupHtml()+'</section>'+ 
       '</main>';
     closeChoice();
@@ -15364,7 +15370,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     if(SUPPRESS_RENDER || !$('choiceOverlay')) return;
     $('choiceTitle').textContent=p.title||((cardName(card(p.source_card_id)))+' — Choose Opponent Hand'); $('choiceConfirm').style.display=''; $('choiceConfirm').textContent=toDeck?'Shuffle Selected into Deck':'Discard Selected Card'; $('choiceConfirm').disabled=typeof p.selected_index!=='number';
     var instruction=p.instruction||(toDeck?'Choose 1 opponent hand card to shuffle into their Main Deck.':'Choose 1 opponent hand card to discard.');
-    $('choiceBody').innerHTML='<p class="choice-instruction">'+esc(instruction)+'</p><div class="choice-grid card-search-choice-grid">'+choices.map(function(x,idx){ var sel=p.selected_index===idx, revealed=!!p.reveal_cards, img=revealed?thumbFor(x.card_id):'/pvp/assets/ui/back-main.webp', label=revealed?cardName(card(x.card_id)):('Opponent Card '+(idx+1)); return '<article class="card-search-choice '+(sel?'selected':'')+'"><button class="discard-preview" type="button" '+(revealed?'data-preview="'+esc(x.card_id)+'"':'data-opponent-hand-choice="'+idx+'"')+'><img src="'+esc(img)+'" alt="'+esc(label)+'"><span>'+esc(label)+'</span></button><button class="discard-select" type="button" data-opponent-hand-choice="'+idx+'">'+(sel?'Selected':'Select')+'</button></article>'; }).join('')+'</div>';
+    $('choiceBody').innerHTML='<p class="choice-instruction">'+esc(instruction)+'</p><div class="choice-grid card-search-choice-grid">'+choices.map(function(x,idx){ var sel=p.selected_index===idx, revealed=!!p.reveal_cards, img=revealed?thumbFor(x.card_id):'/assets/ui/back-main.webp', label=revealed?cardName(card(x.card_id)):('Opponent Card '+(idx+1)); return '<article class="card-search-choice '+(sel?'selected':'')+'"><button class="discard-preview" type="button" '+(revealed?'data-preview="'+esc(x.card_id)+'"':'data-opponent-hand-choice="'+idx+'"')+'><img src="'+esc(img)+'" alt="'+esc(label)+'"><span>'+esc(label)+'</span></button><button class="discard-select" type="button" data-opponent-hand-choice="'+idx+'">'+(sel?'Selected':'Select')+'</button></article>'; }).join('')+'</div>';
     $('choiceOverlay').classList.add('open');
   }
   function selectOpponentHandChoice(idx){
@@ -16399,7 +16405,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
       if(target){var hl=withHealCleanse(healingLine(heal,false,'',target),heal,false,target);if(id==='S0-ITM-002'&&healValue(target,heal)>0)hl+='\nExhaust Target';return hl;}
     }
     if(attack&&id==='S0-CLE-008')text=withHealCleanse(healingLine(10,true,'After Attack: '),10,true);
-    if(attack&&(id==='S0-CLE-020'||id==='S0-CLE-024')&&source){var n=id==='S0-CLE-020'?20:30;text=withHealCleanse(healingLine(n,false,'On HP damage: ',source),n,false,source);}
+    if(attack&&(id==='S0-CLE-020'||id==='S0-CLE-024')&&source){var n=id==='S0-CLE-020'?20:divineJudgementHeal(c,source);text=withHealCleanse(healingLine(n,false,'On HP damage: ',source),n,false,source);}
     if(!incoming&&continuation&&id==='S0-CLE-025'){
       text='All allies: INVINCIBLE until next own turn.';
       if(heroClass(source||responseUser)==='Crusader')append(healingLine(20,true));
@@ -16422,7 +16428,7 @@ var desktopMarkup='<div class="gl-lab-authority '+(state.turn==='AI'?'turn-ai':'
     // number of eligible hidden cards in an opponent-facing preview.
     if(!incoming&&id==='S0-ARC-028')text=text.replace(/Add 1 "Vae" from your deck to your hand\.?/i,'Add 1 Vae from Deck if available.');
     if(!incoming&&id==='S0-CLE-028')text=text.replace(/Add 1 "Zol" from your deck to your hand\.?/i,'Add 1 Zol from Deck if available.');
-    if(!incoming&&id==='S0-THF-006')return 'Add up to '+Math.min(1,deckN)+' Defense Skill from Deck.';
+    if(!incoming&&id==='S0-THF-006')return 'Return 1 Yellow non-Ultimate Skill costing 4 Mana or less from Discard to Hand.';
     // Ordinary draw is capped by available Main Deck cards. Searches remain
     // qualified where eligible identities are still private before resolution.
     var draws=firstDrawCount(c);
